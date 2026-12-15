@@ -83,3 +83,8 @@ Balapan piksel 2D lokal (tanpa duel online, sama seperti aslinya): 10 sirkuit (2
 - Preferensi, tuning, setelan F2, dan rekor disimpan di memori tab. Untuk menyimpannya ke akun: patch Rules (lihat `docs/MIGRASI.md` Tahap 9) lalu `VITE_PIKSEL_SYNC=1`.
 
 > **Nusantara Sirna (Game 5) disembunyikan dari hub untuk sementara** (kartu dihapus dari `src/hub.ts`). Belum ada kode game-nya; tambahkan kartu `nusantara` lagi saat game siap.
+
+## Deploy ke GitHub Pages
+Pages harus memakai hasil build (`dist`), bukan source. Workflow `.github/workflows/pages.yml` membangun dan men-deploy otomatis tiap push ke `main`.
+1. Repo → Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+2. (Opsional, untuk fitur cloud) Settings → Secrets and variables → Actions → tambahkan secret `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`. Tanpa secret, game tetap jalan tanpa sinkron cloud/duel online.
