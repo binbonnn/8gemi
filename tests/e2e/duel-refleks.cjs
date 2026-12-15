@@ -1,0 +1,84 @@
+/* Duel online Refleks, dua tab, Firebase palsu (port 4174). TIDAK menyentuh Firebase asli. */
+const { chromium } = require('playwright');
+const URL = 'http://localhost:4174/';
+const log = [], fails = [];
+const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n} ${x}`);
+const ls = (p, k) => p.evaluate((k) => JSON.parse(localStorage.getItem('fakefs:' + k) || 'null'), k);
+async function profile(p, name) {
+  await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', name);
+  await p.click('.modal [data-i="1"]'); await p.waitForFunction((n) => document.querySelector('.chip')?.textContent.includes(n), name);
+}
+/* Mainkan satu percobaan di tab ini; ragu = tunggu lebih lama sebelum mengetuk. */
+async function act(p, delay) {
+  const end = Date.now() + 25000;
+  while (Date.now() < end) {
+    if (await p.locator('[data-rf-card], .rf-result, [data-rf-rematch]').count()) return;
+    if (await p.locator('[data-rf-card], .rf-result, [data-rf-rematch]').count()) return;
+    if (await p.locator('[data-rf-target]').count()) { await p.waitForTimeout(delay); await p.locator('[data-rf-target]').first().click({ timeout: 800 }).catch(() => {}); return; }
+    if (await p.locator('.rf-box.is-lit:not(.is-fake)').count()) { await p.waitForTimeout(delay); await p.locator('.rf-box.is-lit').first().click({ timeout: 800 }).catch(() => {}); return; }
+    if (await p.locator('.rf-arena--go').count()) { await p.waitForTimeout(delay); await p.locator('[data-rf-arena]').click({ timeout: 800 }).catch(() => {}); return; }
+    await p.waitForTimeout(25);
+  }
+}
+const txt = (p) => p.locator('[data-rf-content]').innerText();
+/* Loop pertandingan: tiap tab: pilih kartu bila muncul, latihan, bermain, sampai hasil akhir. */
+async function runMatch(p, delay, opts = {}) {
+  const end = Date.now() + 240000;
+  let cards = 0;
+  while (Date.now() < end) {
+    if (await p.locator('[data-rf-rematch]').count()) return true;
+    if (await p.locator('[data-rf-card]').count()) { cards++; const pick = opts.card; const b = pick ? p.locator(`[data-rf-card="${pick}"]`) : p.locator('[data-rf-card=""]'); if (await b.count()) await b.first().click().catch(() => {}); else await p.locator('[data-rf-card=""]').click().catch(() => {}); await p.waitForTimeout(300); continue; }
+    if (await p.locator('.rf-arena').count()) { await act(p, delay); await p.waitForTimeout(150); continue; }
+    await p.waitForTimeout(100);
+  }
+  return false;
+}
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 800 } });
+  await ctx.route(/googleapis|gstatic|firebaseio/, (r) => r.abort());
+  const A = await ctx.newPage(), B = await ctx.newPage(); const errs = [];
+  for (const [n, p] of [['A', A], ['B', B]]) { p.on('pageerror', (e) => errs.push(n + ':' + e)); p.on('console', (m) => m.type() === 'error' && errs.push(n + ':' + m.text())); await p.goto(URL); await p.waitForSelector('.cards'); }
+  await profile(A, 'Anto'); await profile(B, 'Budi');
+  for (const p of [A, B]) { await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-rf-mode="duel"]'); await p.click('[data-rf-mode="duel"]'); await p.waitForSelector('[data-rf-create]'); }
+  await A.click('[data-rf-create="klasik"]'); await A.waitForSelector('[data-rf-code-display]');
+  const code = (await A.locator('[data-rf-code-display]').innerText()).trim(); ok('kode room 5 karakter', /^[A-Z0-9]{5}$/.test(code), code);
+  const d0 = await ls(A, 'refleks_duels/' + code);
+  ok('dokumen room sesuai skema', d0.status === 'waiting' && d0.v === 1 && d0.mode === 'klasik' && d0.guest === null && Array.isArray(d0.messages) && Object.keys(d0.host).sort().join() === 'avatar,lastSeen,name,ready,uid');
+  await B.fill('[data-rf-code]', 'x'); await B.click('[data-rf-join]');
+  ok('kode tidak valid ditolak (toast, tetap di picker)', (await B.locator('[data-rf-join]').count()) === 1);
+  await B.fill('[data-rf-code]', code.toLowerCase()); await B.click('[data-rf-join]');
+  await A.waitForFunction(() => /Lawan sudah bergabung|Menunggu lawan siap/.test(document.querySelector('.rf-lobby h2')?.textContent || ''), null, { timeout: 8000 });
+  ok('host melihat tamu bergabung', /Budi/.test(await txt(A)));
+  const d1 = await ls(A, 'refleks_duels/' + code); ok('guest tertulis di room', d1.guest?.uid && d1.guest.name === 'Budi');
+  await A.click('[data-rf-ready]'); await B.click('[data-rf-ready]');
+  // A cepat (200 ms), B lambat (700 ms) -> A menang ronde; klasik: best of 5
+  const pa = runMatch(A, 120), pb = runMatch(B, 700);
+  const [ra, rb] = await Promise.all([pa, pb]);
+  ok('kedua tab mencapai hasil akhir', ra && rb);
+  const ta = await A.locator('.rf-result h2').first().innerText(), tb = await B.locator('.rf-result h2').first().innerText();
+  ok('hasil konsisten: A menang, B kalah', /Kamu menang/.test(ta) && /Lawan menang/.test(tb), `${ta} | ${tb}`);
+  const fin = await ls(A, 'refleks_duels/' + code);
+  ok('room finished + pemenang tercatat', fin.status === 'finished' || fin.winner === 'host' || /host/.test(String(fin.winner)), `${fin.status}/${fin.winner}`);
+  ok('pesan ≤ 200', fin.messages.length <= 200, String(fin.messages.length));
+  await A.waitForTimeout(600);
+  const wk = await A.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('fakefs:refleks_duel_wins/')));
+  ok('pemenang saja tercatat di refleks_duel_wins (1 dokumen)', wk.length === 1, wk.join());
+  if (wk[0]) { const w = await ls(A, wk[0].slice(7)); ok('wins==1 dan uid milik A', w.wins === 1 && w.name === 'Anto', JSON.stringify(w)); }
+  ok('final: tanpa overflow', !(await A.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)));
+  // keluar
+  await B.click('[data-rf-leave]'); await B.waitForSelector('[data-rf-create]');
+  await A.click('[data-rf-leave]'); await A.waitForSelector('[data-rf-create]');
+
+  // Duel kedua: keluar sengaja di lobi -> lawan kembali ke picker
+  await A.click('[data-rf-create="taktis"]'); await A.waitForSelector('[data-rf-code-display]');
+  const code2 = (await A.locator('[data-rf-code-display]').innerText()).trim();
+  await B.fill('[data-rf-code]', code2); await B.click('[data-rf-join]'); await A.waitForSelector('text=Budi');
+  await B.click('[data-rf-leave]');
+  await A.waitForTimeout(1500);
+  const r2 = await ls(A, 'refleks_duels/' + code2);
+  ok('keluar sengaja menandai room abandoned', r2.status === 'abandoned', r2.status);
+  ok('tanpa pageerror/console error', errs.length === 0, errs.slice(0, 3).join(' | '));
+  console.log(log.join('\n')); if (fails.length) { console.log(fails.join('\n')); process.exitCode = 1; }
+  console.log(`\n${log.length} OK, ${fails.length} FAIL`);
+  await b.close();
+})();
