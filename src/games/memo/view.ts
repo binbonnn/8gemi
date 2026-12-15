@@ -1,4 +1,5 @@
 import { router, type Route } from '../../core/router';
+import { MODE_LENGKAP } from '../../core/features';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
 import { confetti, countdown, modal, toast } from '../../core/ui';
@@ -53,6 +54,7 @@ export function memoRoute(): Route {
 
 /* ===================== Lobi ===================== */
 function lobby(c: Ctl): void {
+  const L = MODE_LENGKAP;
   reset(c);
   const guest = !store.isRegistered();
   const best = store.board('memo')[0];
@@ -62,14 +64,14 @@ function lobby(c: Ctl): void {
     <section class="panel hero">
       <p class="kicker">Memori kosmik · 6 mode</p>
       <h2>Ingat. Kenali. Kalahkan lupa.</h2>
-      <p>Enam mode, lima modifier, tantangan harian, Endless, dan Boss lima fase. Ronde dibuat dari seed sehingga bisa diulang persis.</p>
+      <p>${L ? 'Enam mode, lima modifier, tantangan harian, Endless, dan Boss lima fase. Ronde dibuat dari seed sehingga bisa diulang persis.' : 'Pilih mode, kesulitan, dan jumlah ronde. Main solo untuk latihan, atau tantang teman lewat duel online.'}</p>
       ${guest ? '<p class="note" role="note">Mode tamu: skor hanya tersimpan selama tab terbuka. Buat profil di Beranda agar masuk papan global dan pencapaian.</p>' : ''}
-      <div class="stats">
+      ${L ? `<div class="stats">
         <div class="stat"><span>Rekor lokal</span><strong>${best ? formatScore(best.score ?? 0) : '—'}</strong></div>
         <div class="stat"><span>Harian lokal</span><strong>${daily ? formatScore(daily.score ?? 0) : '—'}</strong></div>
         <div class="stat" data-daily-status><span>Harian hari ini</span><strong class="tiny">${played ? `Sudah dimainkan · ${formatScore(played.score)} poin` : 'Belum dimainkan'}</strong></div>
         <div class="stat"><span>Seed hari ini</span><strong class="tiny">${esc(dailySeed().slice(-10))}</strong></div>
-      </div>
+      </div>` : ''}
     </section>
     <section class="panel">
       <h2>Pilih mode</h2>
@@ -84,31 +86,32 @@ function lobby(c: Ctl): void {
       <fieldset class="seg" aria-label="Jumlah ronde"><legend class="sr">Jumlah ronde</legend>
         ${ROUNDS.map((n) => `<button type="button" class="seg__b${prefs.rounds === n ? ' is-on' : ''}" data-rounds="${n}" aria-pressed="${prefs.rounds === n}">${n} ronde</button>`).join('')}
       </fieldset>
-      <div class="memo-mods" role="group" aria-label="Modifier latihan">
+      ${L ? `<div class="memo-mods" role="group" aria-label="Modifier latihan">
         ${MOD_IDS.map((id) => { const on = prefs.mods.includes(id); return `<button type="button" class="seg__b${on ? ' is-on' : ''}" data-mod="${id}" aria-pressed="${on}" title="${esc(modInfo(id).desc)}"><span aria-hidden="true">${MOD_GLYPH[id] ?? '✦'}</span> ${esc(modInfo(id).name)}</button>`; }).join('')}
       </div>
-      <p class="tiny muted" data-modnote>${esc(modNote())}</p>
+      <p class="tiny muted" data-modnote>${esc(modNote())}</p>` : ''}
       <div class="row">
-        <button class="btn btn--primary btn--lg" type="button" data-start="practice">▶ Mulai latihan</button>
-        <button class="btn" type="button" data-start="daily">◈ Tantangan harian</button>
+        <button class="btn btn--primary btn--lg" type="button" data-start="practice">▶ ${L ? 'Mulai latihan' : 'Main solo'}</button>
+        ${L ? `<button class="btn" type="button" data-start="daily">◈ Tantangan harian</button>
         <button class="btn btn--ghost" type="button" data-start="endless">∞ Endless</button>
-        <button class="btn btn--ghost" type="button" data-start="boss">☠ Boss 5 fase</button>
+        <button class="btn btn--ghost" type="button" data-start="boss">☠ Boss 5 fase</button>` : ''}
       </div>
     </section>
     ${duelSection()}
     <section class="panel memo-prof" data-memo-prof aria-live="polite"><h2>Profil Memo</h2>${guest
       ? '<p class="tiny muted">Mode tamu: profil Memo tidak disimpan. Buat profil di Beranda untuk mendaftarkan nama dan mengumpulkan pencapaian.</p>'
       : cloudEnabled() ? '<p class="muted" role="status" data-prof-body>Memuat profil…</p>' : '<p class="tiny muted">Mode lokal: profil global tidak aktif.</p>'}</section>
-    <section class="panel"><h2>Aturan</h2><ul class="rules">
+    <section class="panel"><h2>Aturan</h2>${!L ? '<ul class="rules"><li>Main solo: nyawa dan petunjuk tak terbatas, tidak masuk papan global.</li><li>Duel: dua pemain mendapat ronde yang sama, tanpa petunjuk dan tanpa nyawa. Skor tertinggi menang.</li><li>Skor ronde: dasar 100 × kesulitan × kombo, bonus kecepatan, dan bonus sempurna.</li></ul>' : ''}${L ? `<ul class="rules">
       <li>Latihan: nyawa dan petunjuk tak terbatas, modifier boleh dipilih, tidak masuk papan global.</li>
       <li>Harian, Endless, dan Boss: 3 nyawa dan 3 petunjuk. Harian 10 ronde, Boss 5 fase × 2 ronde, Endless naik tingkat tiap 4 ronde.</li>
       <li>Skor ronde: dasar 100 × kesulitan × kombo, bonus kecepatan, bonus tanpa petunjuk, dan bonus sempurna. Petunjuk memotong 20 poin.</li>
       <li>Modifier di luar latihan muncul otomatis sesuai aturan inti.</li>
-    </ul></section>
-    <section class="panel"><h2>Papan lokal</h2><div data-board-local>${boardList(store.board('memo').slice(0, 5))}</div></section>
-    <section class="panel"><h2>Papan global · mode terpilih</h2><div data-board-global><p class="muted" role="status">Memuat papan…</p></div></section>`);
-  const box = c.host.querySelector<HTMLElement>('[data-board-global]')!;
-  if (!cloudEnabled()) box.innerHTML = '<p class="tiny muted">Mode lokal: papan global tidak aktif.</p>';
+    </ul>` : ''}</section>
+    ${L ? `<section class="panel"><h2>Papan lokal</h2><div data-board-local>${boardList(store.board('memo').slice(0, 5))}</div></section>
+    <section class="panel"><h2>Papan global · mode terpilih</h2><div data-board-global><p class="muted" role="status">Memuat papan…</p></div></section>` : ''}`);
+  const box = c.host.querySelector<HTMLElement>('[data-board-global]');
+  if (!box) { /* tampilan sederhana: solo tidak tercatat, tanpa papan */ }
+  else if (!cloudEnabled()) box.innerHTML = '<p class="tiny muted">Mode lokal: papan global tidak aktif.</p>';
   else void fetchBoard(remoteKey({ type: 'standard', mode: prefs.mode, diff: prefs.diff, plannedRounds: prefs.rounds, dateKey: null })).then((r) => {
     if (!box.isConnected) return;
     box.innerHTML = !r.ok ? `<p class="tiny muted">Papan global belum bisa dimuat: ${esc(r.reason)}</p>` : r.rows.length ? boardList(r.rows) : '<p class="empty">Belum ada skor untuk kategori ini.</p>';

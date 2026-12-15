@@ -2,3 +2,5 @@ node_modules
 dist
 dist-fake
 .env
+dist-simple
+tests/e2e/.score.cjs

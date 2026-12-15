@@ -10,7 +10,7 @@ const CARDS: Card[] = [
   { id: 'multiply', glyph: '×', title: 'Perkalian 1–10', blurb: 'Adu cepat keypad. 10, 20, atau 30 soal.', ready: true },
   { id: 'knowledge', glyph: '?', title: 'Pengetahuan Dasar', blurb: 'Ronde 60 detik, empat pilihan, ada pembahasan.', ready: true },
   { id: 'advmath', glyph: '✦', title: 'Perkalian Lanjutan', blurb: 'Soal berat, hint berbatas waktu, penalti kumulatif.', ready: true },
-  { id: 'memo', glyph: '🧠', title: 'Memo Mayhem', blurb: 'Enam mode memori, harian, Endless, dan Boss.', ready: true },
+  { id: 'memo', glyph: '🧠', title: 'Memo Mayhem', blurb: 'Enam mode memori, solo dan duel online.', ready: true },
   { id: 'refleks', glyph: '⚡', title: 'Duel Refleks', blurb: 'Empat tantangan refleks, solo dan duel online.', ready: true },
   { id: 'kata', glyph: '🚀', title: 'Tebak Kata Angkasa', blurb: 'Tebak kata rahasia, solo dan duel online.', ready: true },
   { id: 'susun', glyph: '🔤', title: 'Susun Kata', blurb: 'Susun huruf jadi kata, solo dan duel online.', ready: true },

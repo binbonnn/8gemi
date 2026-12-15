@@ -1,4 +1,5 @@
 import { router, type Route } from '../../core/router';
+import { MODE_LENGKAP } from '../../core/features';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
 import { toast, modal } from '../../core/ui';
@@ -101,22 +102,24 @@ function mount(c: Ctl): void {
     layar = 'home';
     const pr = susunPrefs(), st = pr.stats, hari = C.wibDateKey(new Date()), sudah = st.harian[hari];
     const tertinggi = Math.max(0, ...Object.entries(st.level).filter(([, v]) => v > 0).map(([k]) => Number(k)));
-    const modes = [
-      ['bebas', '✦', 'Latihan Bebas', '90 detik, rak 6–8 huruf, tanpa batas. Skor terbaik masuk papan.'],
+    const L = MODE_LENGKAP;
+    const semua = [
+      ['bebas', '✦', L ? 'Latihan Bebas' : 'Main solo', '90 detik, rak 6–8 huruf, tanpa batas. Skor terbaik masuk papan.'],
       ['harian', '◷', 'Tantangan Harian', sudah ? 'Sudah dimainkan hari ini · lihat hasilmu.' : 'Rak sama untuk semua pemain, sekali per hari WIB.'],
       ['level', '⬡', '30 Level', `Rak deterministik dan aturan bertingkat. Tertinggi: ${tertinggi}/30.`],
       ['panjang', '↗', 'Kata Panjang', '120 detik, hanya kata 5+ huruf yang dihitung.'],
       ['race', '⚔', 'Race Unik', 'Tiga ronde, kata Unik ×1,5. Perlu profil terdaftar.'],
       ['coop', '♟', 'Co-op Bersama', '120 detik, satu daftar kata untuk berdua. Perlu profil terdaftar.'],
-      ['stats', '◫', 'Statistik', 'Rekor, lencana, kata terpanjang, dan streak harian.']
+      ['stats', '◫', 'Statistik', L ? 'Rekor, lencana, kata terpanjang, dan streak harian.' : 'Rekor, lencana, dan kata terpanjang.']
     ] as const;
+    const modes = semua.filter(([id]) => L || id === 'bebas' || id === 'race' || id === 'coop' || id === 'stats');
     paint(`<section class="su-hero"><p class="kicker">Anagram Race</p><h2>Susun kata sebelum raknya dingin.</h2>
       <p>Tujuh ubin, 90 detik. Setiap kata memakai nilai huruf dan pengali panjang; kata kunci yang memakai semua huruf memberi bonus 50. Huruf Emas berpindah di detik 30 dan 60.</p>
       ${store.isRegistered() ? '' : '<p class="note" role="note">Mode tamu: statistik hanya tersimpan selama tab terbuka. Race dan Co-op memerlukan profil.</p>'}</section>
       <div class="su-modes">${modes.map(([id, ic, nm, ds]) => `<button class="su-mode" type="button" data-su="mode" data-v="${id}"><span class="su-mode__icon" aria-hidden="true">${ic}</span><strong>${esc(nm)}</strong><small>${esc(ds)}</small></button>`).join('')}</div>
       <section class="su-settings"><div class="su-settings__group"><span class="su-settings__label">Ukuran rak (Bebas)</span>${[6, 7, 8].map((n) => `<button class="su-toggle" type="button" data-su="ukuran" data-v="${n}" aria-pressed="${pr.ukuran === n}">${n} huruf</button>`).join('')}</div>
       <div class="su-settings__group"><button class="su-toggle" type="button" data-su="toggle" data-v="haptics" aria-pressed="${pr.haptics}">Getar</button><button class="su-toggle" type="button" data-su="toggle" data-v="colorBlind" aria-pressed="${pr.colorBlind}">Penanda buta warna</button></div></section>
-      <p class="su-note">Ronde selesai: ${S.totalRonde(st)} · Skor terbaik Bebas: ${st.bebasBest} · Streak harian: ${S.harianStreak(st)} · Lencana: ${st.badges.length}/${S.BADGES.length} · Kata terpanjang: ${esc(st.longest || '—')}</p>`);
+      <p class="su-note">Ronde selesai: ${S.totalRonde(st)} · Skor terbaik Bebas: ${st.bebasBest} ${L ? '· Streak harian: ' + S.harianStreak(st) + ' ' : ''}· Lencana: ${st.badges.length}/${S.BADGES.length} · Kata terpanjang: ${esc(st.longest || '—')}</p>`);
   }
   function renderLevels(): void {
     layar = 'levels';

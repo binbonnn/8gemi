@@ -1,4 +1,5 @@
 import { router, type Route } from '../../core/router';
+import { MODE_LENGKAP } from '../../core/features';
 import { store } from '../../core/store';
 import { toast } from '../../core/ui';
 import { esc } from '../../core/util';
@@ -135,7 +136,7 @@ function mount(c: Ctl): void {
   }
   const bintang = (n: number): string => [1, 2, 3, 4].map((i) => `<span aria-hidden="true">${i <= n ? '★' : '☆'}</span>`).join('');
   function homeHtml(): string {
-    const p = pikselPrefs(), cfg = activeConfig(), st = p.stats;
+    const p = pikselPrefs(), cfg = activeConfig(), st = p.stats, L = MODE_LENGKAP;
     const kartu = T.DAFTAR.map((d, i) => {
       const t = T.byId(d.id), rekor = p.rekor[d.id], aktif = d.id === p.trackId;
       return `<button class="pk-track${aktif ? ' is-active' : ''}" type="button" data-pk="pilih" data-track="${esc(d.id)}" aria-pressed="${aktif}">
@@ -145,19 +146,18 @@ function mount(c: Ctl): void {
     }).join('');
     return `<div class="pk-home"><section class="pk-hero"><p class="pk-tag">10 sirkuit · ${LAP_TOTAL} lap</p>
       <h2 class="pk-title">Pilih sirkuit, lalu bakar aspalnya.</h2>
-      <p>Sepuluh lintasan panjang dengan tikungan, checkpoint, dan dinding. Keyboard dan sentuh, serta panel F2 untuk menyetel rasa kemudi.</p>
+      <p>Sepuluh lintasan panjang dengan tikungan, checkpoint, dan dinding. Keyboard dan sentuh${L ? ', serta panel F2 untuk menyetel rasa kemudi' : ''}.</p>
       <div class="row pk-hero__actions">
-        <button class="btn btn--primary btn--lg" type="button" data-pk="drive">Mulai balapan</button>
-        <button class="btn" type="button" data-pk="latihan">Latihan A1</button>
-        <button class="btn" type="button" data-pk="debug">Setelan F2</button>
+        <button class="btn btn--primary btn--lg" type="button" data-pk="drive">${L ? 'Mulai balapan' : 'Main solo'}</button>
+        ${L ? '<button class="btn" type="button" data-pk="latihan">Latihan A1</button>\n        <button class="btn" type="button" data-pk="debug">Setelan F2</button>' : ''}
         <button class="btn btn--ghost" type="button" data-pk="gas-manual" aria-pressed="${p.gasManual}">Gas Manual: ${p.gasManual ? 'aktif' : 'mati'}</button></div></section>
       <section class="pk-pick" aria-label="Pemilih sirkuit"><h2>Pilih sirkuit</h2><div class="pk-track-list">${kartu}</div></section>
-      <div class="pk-info-grid">
+      ${L ? `<div class="pk-info-grid">
         <article class="pk-info"><h2>Kontrol</h2><p><b>W/↑</b> gas · <b>S/↓</b> rem dan mundur · <b>A/D</b> atau <b>←/→</b> belok · <b>Spasi</b> drift · <b>Shift</b> nitro · <b>R</b> reset · <b>P</b> jeda · <b>F2</b> setelan.</p>
           <p class="muted">Di layar sentuh: belok di kiri, Rem/Drift/Nitro di kanan. Gas otomatis <span data-pk-gas-info>${p.gasManual ? 'mati (Gas Manual aktif)' : 'aktif'}</span>.</p></article>
         <article class="pk-info"><h2>Titik awal L4.1</h2><p>Puncak <b>${cfg.fisika.kecepatanPuncak} px/s</b>, akselerasi <b>${cfg.fisika.akselerasi} px/s²</b>, rem <b>${cfg.fisika.rem} px/s²</b>.</p>
           <p class="muted">Sesi latihan: ${st.sesiA1 || 0} · balapan: ${st.balapan || 0}.</p></article></div>
-      <p class="pk-warning">Rasa kemudi belum dinilai pemilik. Panel F2 disediakan supaya konstanta bisa disetel tanpa membaca kode.</p></div>`;
+      <p class="pk-warning">Rasa kemudi belum dinilai pemilik. Panel F2 disediakan supaya konstanta bisa disetel tanpa membaca kode.</p>` : ''}</div>`;
   }
   function driveHtml(): string {
     const s = sesi!, p = pikselPrefs();
@@ -170,7 +170,7 @@ function mount(c: Ctl): void {
       <div class="pk-nitro"><span>Nitro</span><div class="pk-nitro__track"><i data-pk-nitro></i></div></div>
       <div class="pk-meter" data-pk-meter>FPS —</div>
       <div class="pk-pause" data-pk-pause hidden><strong>Dijeda</strong><span>Tekan P atau tombol Lanjut.</span><button class="btn btn--primary" type="button" data-pk="jeda">Lanjut</button></div></div>
-      <div class="pk-toolbar"><button class="btn btn--ghost" type="button" data-pk="jeda">Jeda (P)</button><button class="btn btn--ghost" type="button" data-pk="reset">Reset (R)</button><button class="btn btn--ghost" type="button" data-pk="debug">Setelan (F2)</button><button class="btn btn--ghost" type="button" data-pk="selesai">${s.latihan ? 'Selesai uji' : 'Hentikan balapan'}</button></div>
+      <div class="pk-toolbar"><button class="btn btn--ghost" type="button" data-pk="jeda">Jeda (P)</button><button class="btn btn--ghost" type="button" data-pk="reset">Reset (R)</button>${MODE_LENGKAP ? '<button class="btn btn--ghost" type="button" data-pk="debug">Setelan (F2)</button>' : ''}<button class="btn btn--ghost" type="button" data-pk="selesai">${s.latihan ? 'Selesai uji' : 'Hentikan balapan'}</button></div>
       <div class="pk-controls" aria-label="Tombol kemudi"><div class="pk-controls__side"><button class="pk-btn" type="button" data-pk-input="kiri" aria-label="Belok kiri">◀</button><button class="pk-btn" type="button" data-pk-input="kanan" aria-label="Belok kanan">▶</button></div>
         <div class="pk-controls__side">${gas}<button class="pk-btn" type="button" data-pk-input="rem" aria-label="Rem dan mundur">REM</button><button class="pk-btn" type="button" data-pk-input="drift" aria-label="Rem tangan untuk drift">DRIFT</button><button class="pk-btn pk-btn--nitro" type="button" data-pk-input="nitro" aria-label="Nitro">NITRO</button></div></div>
       <p class="pk-hint muted">Lewati checkpoint berurutan untuk menghitung lap; R mengembalikan mobil ke garis terdekat dengan penalti ${s.cfg.fisika.resetPenalti} detik.</p>
@@ -188,7 +188,7 @@ function mount(c: Ctl): void {
         ${lat ? '' : `<div><span>Rekor sirkuit</span><b>${pikselPrefs().rekor[s.track.id] ? detik(pikselPrefs().rekor[s.track.id]) : '—'}</b></div>`}</div>
       ${h.baru ? '<p class="pk-info pk-new" role="status">Rekor baru untuk sirkuit ini!</p>' : ''}
       ${h.rekorDitolak ? '<p class="pk-warning" role="status">Rekor tidak dicatat: konstanta F2 berbeda dari bawaan. Tekan Kembalikan bawaan di F2 agar rekor sah.</p>' : ''}
-      <div class="row"><button class="btn btn--primary" type="button" data-pk="ulang">${lat ? 'Coba lagi' : 'Ulangi sirkuit'}</button><button class="btn" type="button" data-pk="debug">Setelan F2</button><button class="btn" type="button" data-pk="home">Pilih sirkuit</button></div></div>`;
+      <div class="row"><button class="btn btn--primary" type="button" data-pk="ulang">${lat ? 'Coba lagi' : 'Ulangi sirkuit'}</button>${MODE_LENGKAP ? '<button class="btn" type="button" data-pk="debug">Setelan F2</button>' : ''}<button class="btn" type="button" data-pk="home">Pilih sirkuit</button></div></div>`;
   }
 
   /* ---------- loop ---------- */
@@ -424,7 +424,7 @@ function mount(c: Ctl): void {
   }
   on(window, 'keydown', (e) => {
     if (router.current().route !== 'piksel') return;
-    if (e.code === 'F2') { e.preventDefault(); toggleDebug(); return; }
+    if (e.code === 'F2') { if (MODE_LENGKAP) { e.preventDefault(); toggleDebug(); } return; }
     if (e.code === 'Escape') { toggleDebug(false); return; }
     const tg = e.target as HTMLElement | null;
     if (tg && /^(INPUT|TEXTAREA)$/.test(tg.tagName)) return;

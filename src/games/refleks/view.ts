@@ -1,4 +1,5 @@
 import { router, type Route } from '../../core/router';
+import { MODE_LENGKAP } from '../../core/features';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
 import { enabled as cloudEnabled, fetchBoard } from '../../core/cloud';
@@ -66,25 +67,26 @@ function mount(c: Ctl, code?: string): void {
     const day = dailyKey();
     const played = store.getDaily('refleks-' + day);
     const wins = store.duelWins('refleks').reduce((a, r) => a + r.wins, 0);
+    const L = MODE_LENGKAP;
     const mode = (id: string, glyph: string, title: string, desc: string, badge: string) =>
       `<button class="rf-mode" type="button" data-rf-mode="${id}"><span class="rf-mode__glyph" aria-hidden="true">${glyph}</span><span class="rf-mode__body"><strong>${esc(title)}</strong><small>${esc(desc)}</small></span><span class="rf-mode__badge">${esc(badge)}</span></button>`;
     const toggle = (k: string, label: string, on: boolean) => `<button class="chip${on ? ' is-active' : ''}" type="button" data-rf-toggle="${k}" aria-pressed="${on}">${label}</button>`;
     paint(c, `<section class="panel hero rf-hero">
       <p class="kicker">Arena reaksi</p><h2>Empat cara untuk cepat.</h2>
-      <p>Menunggu, membidik, menahan diri, memilih benar. Waktu diukur di perangkatmu sendiri.</p>
+      <p>Menunggu, membidik, menahan diri, memilih benar. Main solo atau duel online. Waktu diukur di perangkatmu sendiri.</p>
       ${store.isRegistered() ? '' : '<p class="note" role="note">Mode tamu: skor hanya tersimpan selama tab terbuka. Buat profil di Beranda untuk papan global dan duel online.</p>'}
       <div class="stats">
         <div class="stat"><span>Gelar</span><strong class="tiny">${esc(p.bestT1 ? K.rankTitle(p.bestT1) : 'Belum ada')}</strong></div>
         <div class="stat"><span>Rekor solo</span><strong>${solo ? fmtInt(solo.score ?? 0) : '—'}</strong></div>
-        <div class="stat" data-daily-status><span>Harian hari ini</span><strong class="tiny">${played ? `Sudah dimainkan · ${fmtInt(played.score)} poin` : 'Belum dimainkan'}</strong></div>
+        ${L ? `<div class="stat" data-daily-status><span>Harian hari ini</span><strong class="tiny">${played ? `Sudah dimainkan · ${fmtInt(played.score)} poin` : 'Belum dimainkan'}</strong></div>` : ''}
         <div class="stat"><span>Menang duel</span><strong>${wins}</strong></div>
-        <div class="stat"><span>Rekor harian</span><strong>${daily ? fmtInt(daily.score ?? 0) : '—'}</strong></div>
+        ${L ? `<div class="stat"><span>Rekor harian</span><strong>${daily ? fmtInt(daily.score ?? 0) : '—'}</strong></div>` : ''}
         <div class="stat"><span>Offset</span><strong class="tiny" data-rf-offset>${p.calibration} ms</strong></div>
       </div></section>
     <section class="panel"><h2>Pilih mode</h2><div class="rf-modes">
-      ${mode('uji', '◎', 'Uji Reaksi', '5 percobaan dari satu tantangan. Rata-rata, median, dan konsistensi.', 'SOLO')}
-      ${mode('maraton', '∞', 'Maraton 60 Detik', 'Keempat tantangan bergilir. Kombo sampai ×5.', 'SOLO')}
-      ${mode('harian', '◷', 'Harian', '7 percobaan dari benih WIB yang sama untuk semua.', 'HARIAN')}
+      ${mode('uji', '◎', 'Main solo', '5 percobaan dari satu tantangan. Rata-rata, median, dan konsistensi.', 'SOLO')}
+      ${L ? mode('maraton', '∞', 'Maraton 60 Detik', 'Keempat tantangan bergilir. Kombo sampai ×5.', 'SOLO') : ''}
+      ${L ? mode('harian', '◷', 'Harian', '7 percobaan dari benih WIB yang sama untuk semua.', 'HARIAN') : ''}
       ${mode('duel', '⚔', 'Duel Online', 'Klasik, Campur, atau Taktis dengan kartu rahasia.', 'ONLINE')}
       ${mode('stat', '▤', 'Statistik', 'Rekor per tantangan dan papan global.', 'DATA')}
     </div>

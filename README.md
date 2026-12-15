@@ -88,3 +88,9 @@ Balapan piksel 2D lokal (tanpa duel online, sama seperti aslinya): 10 sirkuit (2
 Pages harus memakai hasil build (`dist`), bukan source. Workflow `.github/workflows/pages.yml` membangun dan men-deploy otomatis tiap push ke `main`.
 1. Repo → Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 2. (Opsional, untuk fitur cloud) Settings → Secrets and variables → Actions → tambahkan secret `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`. Tanpa secret, game tetap jalan tanpa sinkron cloud/duel online.
+
+## Menu game: Main solo + Duel/Party
+Bawaan: tiap game hanya menampilkan **Main solo** (mode dasar) dan **Duel / Party**, seperti Game 1–3. Statistik, lencana, dan profil tetap ada.
+Disembunyikan (kodenya tetap ada): Memo (Harian, Endless, Boss, modifier, papan), Refleks (Maraton, Harian), Kata (Misi Harian, Ekspedisi), Susun (Harian, 30 Level, Kata Panjang), Piksel (Latihan A1, panel F2).
+Untuk menampilkan semuanya, build dengan `VITE_MODE_LENGKAP=1` (saklar ada di `src/core/features.ts`). Tes e2e lama dijalankan pada build lengkap; `tests/e2e/menu-sederhana.cjs` menguji tampilan sederhana (port 4181, `vite preview -c vite.fake.config.ts --outDir dist-simple`).
+Catatan Memo: Main solo = Latihan (tanpa skor), jadi papan lokal/global Memo disembunyikan di tampilan sederhana.
