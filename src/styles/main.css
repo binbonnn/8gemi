@@ -12,6 +12,8 @@
   --r: 1rem;
   --ease: cubic-bezier(.22,1,.36,1);
   --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
 }
 :root[data-theme="multiply"] { --accent: #ff8a5b; }
 :root[data-theme="knowledge"] { --accent: #5de0c2; }
@@ -673,3 +675,166 @@ a.card:hover { box-shadow: var(--shadow-glass), 0 0 0 1px var(--accent); }
 .card__glyph { display: inline-grid; place-items: center; width: 3rem; height: 3rem; border-radius: .875rem; font-size: 1.5rem; line-height: 1; background: color-mix(in srgb, var(--accent) 24%, rgba(255,255,255,.7)); box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 6px 14px -8px color-mix(in srgb, var(--accent) 80%, #172036); }
 a.card { position: relative; overflow: hidden; }
 a.card::after { content: ""; position: absolute; right: -2.5rem; top: -2.5rem; width: 7rem; height: 7rem; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 34%, transparent), transparent); pointer-events: none; }
+
+[hidden] { display: none !important; }
+
+/* ============ Layar tunggal: mode main muat satu layar tanpa scroll ============ */
+/* Penanda mode main lewat :has(), tanpa JS. Hanya aktif di layar pendek, layar tinggi tetap lega. */
+@media (max-height: 60rem) {
+  .game-shell:has(.keypad, .opts, .memo-stage, .ka-keyboard, .su-playhead, .rf-arena, .pk-drive) { gap: .5rem; padding-block: .375rem calc(.375rem + var(--safe-b)); }
+  .game-shell:has(.keypad, .opts, .memo-stage, .ka-keyboard, .su-playhead, .rf-arena, .pk-drive) .game-bar { flex-wrap: nowrap; gap: .5rem; padding: .125rem .5rem; }
+  .game-shell:has(.keypad, .opts, .memo-stage, .ka-keyboard, .su-playhead, .rf-arena, .pk-drive) .game-bar h1 { flex: 1 1 0; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .game-shell:has(.keypad, .opts, .memo-stage, .ka-keyboard, .su-playhead, .rf-arena) .stats { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .375rem; }
+  .game-shell:has(.keypad, .opts, .memo-stage, .ka-keyboard, .su-playhead, .rf-arena) .stat { padding: .25rem .5rem; min-width: 0; }
+  .game-shell:has(.keypad, .opts, .memo-stage, .ka-keyboard, .su-playhead, .rf-arena) .stat :is(span, dt, small) { font-size: .6875rem; line-height: 1.2; overflow-wrap: anywhere; }
+  .game-shell:has(.keypad, .opts, .memo-stage, .ka-keyboard, .su-playhead, .rf-arena) .stat :is(strong, dd) { font-size: 1.0625rem; line-height: 1.2; }
+  .game-shell:has(.keypad, .opts) .panel { padding: .625rem .75rem; gap: .5rem; }
+  .game-shell:has(.keypad) .q__text { font-size: clamp(1.125rem, 5vw, 1.5rem); }
+  .game-shell:has(.keypad) .answer { min-height: 3rem; font-size: 1.75rem; }
+  .game-shell:has(.keypad) .keypad { gap: .375rem; }
+  .game-shell:has(.opts) .q__text { font-size: clamp(.9375rem, 4vw, 1.125rem); line-height: 1.25; }
+  .game-shell:has(.opts) .q { gap: .375rem; }
+  .game-shell:has(.opts) .opt { gap: .375rem; }
+  .game-shell:has(.opts) .opts { gap: .375rem; }
+  .game-shell:has(.opts) .opt { min-height: 2.75rem; padding: .375rem .75rem; gap: .5rem; }
+  .game-shell:has(.opts) .hints { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .375rem; }
+  .game-shell:has(.opts) .hint { padding: .25em .375em; min-width: 0; }
+  .game-shell:has(.opts) .hint small, .game-shell:has(.opts) .hint em { font-size: .6875rem; }
+  .game-shell:has(.memo-stage) .memo-hud { padding: .5rem .75rem; gap: .375rem; }
+  .game-shell:has(.memo-stage) .memo-hud .row { gap: .375rem; }
+  .game-shell:has(.memo-stage) .memo-stage { min-height: 0; padding: .625rem; }
+  .game-shell:has(.memo-stage) .memo-tools { gap: .5rem; }
+  .game-shell:has(.ka-keyboard) { --tile: clamp(1.75rem, min(11.5vw, (100dvh - 23rem) / 6), 3.5rem); }
+  .game-shell:has(.ka-keyboard) .ka-legend { display: none; }
+  .game-shell:has(.ka-keyboard) .ka-playhead h2 { font-size: 1rem; line-height: 1.2; margin: 0; }
+  .game-shell:has(.ka-keyboard) .ka-playhead { gap: .25rem; }
+  .game-shell:has(.ka-keyboard) .ka-board { gap: .25rem; }
+  .ka-content:has(.ka-keyboard) { gap: .375rem; }
+  .game-shell:has(.ka-keyboard) .ka-keyboard { gap: .25rem; }
+  .game-shell:has(.su-playhead) .su-content { gap: .5rem; }
+  .game-shell:has(.pk-drive) .pk-hint { display: none; }
+  .game-shell:has(.pk-drive) .pk-toolbar .btn { min-height: var(--tap); padding-block: .25em; }
+}
+
+/* Landscape ponsel: dua kolom (info kiri, kontrol kanan), header tipis. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .game-shell:has(.keypad, .opts, .memo-stage, .ka-keyboard, .su-playhead, .rf-arena, .pk-drive) { width: min(100% - 1rem - var(--safe-l, 0px) - var(--safe-r, 0px), 62rem); gap: .375rem; padding-block: .25rem; }
+  .game-shell:has(.keypad, .opts, .memo-stage, .ka-keyboard, .su-playhead, .rf-arena, .pk-drive) .game-bar h1 { display: none; }
+  .game-shell:has(.keypad, .opts, .memo-stage, .ka-keyboard, .su-playhead, .rf-arena) .game-bar { padding: 0; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  .game-shell:has(.keypad, .opts) .bar { display: none; }
+  /* G1: soal kiri, keypad kanan */
+  .game-shell:has(.keypad) .q { grid-template-columns: minmax(0, 1fr) minmax(0, 15rem); column-gap: .75rem; align-items: center; }
+  .game-shell:has(.keypad) .q > * { grid-column: 1; }
+  .game-shell:has(.keypad) .q > .keypad { grid-column: 2; grid-row: 1 / span 4; max-width: none; align-self: center; }
+  .game-shell:has(.keypad) .answer { min-height: 2.75rem; font-size: 1.5rem; }
+  .game-shell:has(.keypad) .q__text { font-size: 1.25rem; }
+  .game-shell:has(.keypad) .feedback { min-height: 0; }
+  /* G2/G3: soal + hint kiri, opsi kanan */
+  .game-shell:has(.opts) .q { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: .75rem; align-items: start; }
+  .game-shell:has(.opts) .q > * { grid-column: 1; }
+  .game-shell:has(.opts) .q > .opts { grid-column: 2; grid-row: 1 / span 5; }
+  .game-shell:has(.opts) .opt { min-height: 2.75rem; padding: .25rem .625rem; font-size: .875rem; }
+  .game-shell:has(.opts) .q__text { font-size: .9375rem; line-height: 1.25; }
+  .game-shell:has(.opts) .q__meta { font-size: .75rem; }
+  .game-shell:has(.opts) .hint { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: .25rem; }
+  .game-shell:has(.opts) .stat { padding: .125rem .5rem; }
+  .game-shell:has(.opts) .panel { padding: .375rem .625rem; gap: .25rem; }
+  /* Susun: info kiri, rak + tombol kanan */
+  .su-content:has(.su-playhead) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: .75rem; row-gap: .375rem; align-content: start; }
+  .su-content:has(.su-playhead) > * { grid-column: 1; }
+  .su-content:has(.su-playhead) > .su-board { grid-column: 2; grid-row: 1 / span 4; align-self: start; }
+  .su-content:has(.su-playhead) > .su-controls { grid-column: 2; grid-row: 5 / span 2; align-self: start; }
+  .su-content:has(.su-playhead) > .su-board { grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr)); gap: .25rem; }
+  .su-content:has(.su-playhead) .su-tile { aspect-ratio: auto; min-height: 2.75rem; }
+  .su-content:has(.su-playhead) .su-found { padding: .25rem .5rem; gap: .125rem; max-height: 5rem; }
+  .game-shell:has(.su-playhead) { position: relative; }
+  .game-shell:has(.su-playhead) .game-bar { position: absolute; top: .25rem; right: 0; z-index: 2; }
+  .su-content:has(.su-playhead) > .su-board { margin-top: 2.75rem; }
+  .su-content:has(.su-playhead) { row-gap: .25rem; }
+  .su-content:has(.su-playhead) .su-entry { min-height: 2.75rem; padding: .25rem .5rem; }
+  .su-content:has(.su-playhead) .su-note:empty { display: none; }
+  .su-content:has(.su-playhead) .su-note { font-size: .8125rem; line-height: 1.25; }
+  /* Memo / Kata / Susun / Refleks: kurangi ruang vertikal */
+  .game-shell:has(.memo-stage) .memo-hud .row, .game-shell:has(.memo-stage) .memo-hud .bar { display: none; }
+  .game-shell:has(.ka-keyboard) { --tile: clamp(1.25rem, calc((100dvh - 5.75rem) / 6), 2.5rem) }
+  .ka-content:has(.ka-keyboard) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; column-gap: .75rem; row-gap: .25rem; }
+  .ka-content:has(.ka-keyboard) > * { grid-column: 2; min-width: 0; }
+  .ka-content:has(.ka-keyboard) > .ka-board { grid-column: 1; grid-row: 1 / span 6; align-self: start; }
+  .game-shell:has(.ka-keyboard) .ka-key { min-height: 2.75rem; }
+  .game-shell:has(.rf-arena) .rf-arena { min-height: 0; }
+  /* Piksel: setir kiri | layar | gas kanan, toolbar di atas tengah */
+  .game-shell:has(.pk-drive) { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); column-gap: .5rem; align-items: start; }
+  .game-shell:has(.pk-drive) .pk-content, .game-shell:has(.pk-drive) .pk-drive { display: contents; }
+  .game-shell:has(.pk-drive) .game-bar { grid-column: 1; grid-row: 1; padding: 0; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  .game-shell:has(.pk-drive) .pk-toolbar { grid-column: 2; grid-row: 1; justify-content: center; flex-wrap: nowrap; }
+  .game-shell:has(.pk-drive) .pk-stage { grid-column: 2; grid-row: 2; justify-self: center; max-width: min(100%, calc((100dvh - 4.25rem) * 16 / 9)); }
+  .game-shell:has(.pk-drive) .pk-controls { display: contents; }
+  .game-shell:has(.pk-drive) .pk-controls__side { flex-direction: column; flex-wrap: nowrap; grid-row: 1 / span 2; align-self: end; align-content: end; flex: none; }
+  .game-shell:has(.pk-drive) .pk-controls__side:first-child { grid-column: 1; grid-row: 2; }
+  .game-shell:has(.pk-drive) .pk-controls__side:last-child { grid-column: 3; grid-row: 1 / span 2; align-self: stretch; justify-content: flex-end; }
+  .game-shell:has(.pk-drive) .pk-btn { flex: 0 0 auto; min-height: var(--tap); min-width: 3.25rem; padding: .25em .5em; }
+}
+
+/* Teks terang di arena gelap Refleks (tema terang mengubah --text jadi gelap). */
+.rf-arena--wait { color: #fff; }
+.rf-arena--wait :is(p, strong, span, small, em) { color: inherit; }
+
+/* ============ Motion: hidup tapi tidak ramai ============ */
+/* Token (skill ux-motion): fast 150ms, base 250ms, slow 350ms maks. Hanya transform + opacity. Tak ada linear. */
+:root {
+  --motion-instant: 100ms; --motion-fast: 150ms; --motion-base: 250ms; --motion-slow: 350ms;
+  --ease-out: cubic-bezier(.22, 1, .36, 1); --ease-in-out: cubic-bezier(.65, 0, .35, 1); --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+@keyframes view-in { from { opacity: 0; transform: translateY(.5rem); } to { opacity: 1; transform: none; } }
+@keyframes card-in { from { opacity: 0; transform: translateY(.75rem) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes ok-pop { 0% { transform: scale(1); } 45% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@keyframes soft-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(.5rem); } to { opacity: 1; transform: none; } }
+@keyframes bg-drift { from { transform: translate3d(-1.5%, -1%, 0) scale(1.02); } to { transform: translate3d(1.5%, 1.2%, 0) scale(1.06); } }
+@keyframes glyph-float { from { transform: translateY(0); } to { transform: translateY(-.25rem); } }
+
+/* 1. Pindah halaman: satu momen, 250ms. */
+#app.is-entering { animation: view-in var(--motion-base) var(--ease-out) backwards; }
+/* 2. Kartu hub masuk berurutan sekali (maks 8, jeda 40ms). */
+#app.is-entering[data-route="hub"] .cards > .card { animation: card-in var(--motion-base) var(--ease-out) backwards; }
+#app.is-entering[data-route="hub"] .cards > :nth-child(2) { animation-delay: 40ms; }
+#app.is-entering[data-route="hub"] .cards > :nth-child(3) { animation-delay: 80ms; }
+#app.is-entering[data-route="hub"] .cards > :nth-child(4) { animation-delay: 120ms; }
+#app.is-entering[data-route="hub"] .cards > :nth-child(5) { animation-delay: 160ms; }
+#app.is-entering[data-route="hub"] .cards > :nth-child(6) { animation-delay: 200ms; }
+#app.is-entering[data-route="hub"] .cards > :nth-child(7) { animation-delay: 240ms; }
+#app.is-entering[data-route="hub"] .cards > :nth-child(n+8) { animation-delay: 280ms; }
+
+/* 3. Tekan: turun cepat (100ms), balik memantul halus. Hover hanya di perangkat yang punya kursor. */
+.btn, .opt, .key, .ka-key, .pk-btn, .su-controls button, .su-tile, .seg__b, .rf-box, .rf-mode, .rf-format, .rf-card, .memo-mode, .memo-cell, .hint, a.card {
+  transition-property: transform, background-color, border-color, box-shadow, opacity;
+  transition-duration: var(--motion-base); transition-timing-function: var(--ease-spring);
+}
+.btn:active, .opt:active, .ka-key:active, .su-controls button:active, .seg__b:active, .rf-mode:active, .rf-format:active, .rf-card:active, .memo-mode:active, .memo-cell:active, .hint:active { transform: scale(.96); transition-duration: var(--motion-instant); transition-timing-function: var(--ease-out); }
+@media (hover: hover) {
+  .btn:hover:not(:disabled), .opt:hover:not(:disabled), .memo-mode:hover, .rf-mode:hover, .rf-format:hover, .rf-card:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 52%, #172036); }
+  .btn:hover:not(:disabled):active, .opt:hover:not(:disabled):active { transform: scale(.96); }
+  a.card:hover .card__glyph { transform: scale(1.1) rotate(-4deg); }
+}
+.card__glyph { display: inline-block; transition: transform var(--motion-base) var(--ease-spring); }
+
+/* 4. Umpan balik jawaban: tegas, sekali, berhenti. */
+.opt.is-correct, .answer.is-correct { animation: ok-pop var(--motion-base) var(--ease-spring); }
+.opt.is-wrong { animation: shake 300ms var(--ease-out); }
+.feedback.is-correct, .feedback.is-wrong, .memo-feedback { animation: soft-in var(--motion-fast) var(--ease-out); }
+.modal__panel, .pk-rotate__card, .pk-debug__inner { animation: sheet-in var(--motion-base) var(--ease-out); }
+.modal, .countdown, .pk-pause { animation: soft-in var(--motion-fast) var(--ease-out); }
+
+/* 5. Latar bernapas pelan (transform saja, lapisan sendiri). Mati saat game kanvas berjalan. */
+body::before { inset: -6%; animation: bg-drift 40s var(--ease-in-out) infinite alternate; will-change: transform; }
+body:has(.pk-drive)::before { animation: none; will-change: auto; }
+.hub .card__glyph, [data-route="hub"] .card__glyph { animation: glyph-float 3.2s var(--ease-in-out) infinite alternate; }
+[data-route="hub"] .cards > :nth-child(even) .card__glyph { animation-delay: -1.6s; }
+a.card:hover .card__glyph { animation-play-state: paused; }
+
+/* 6. Kurangi gerak: tak ada drift/float, transisi cuma pudar. */
+@media (prefers-reduced-motion: reduce) {
+  body::before, [data-route="hub"] .card__glyph { animation: none !important; }
+  #app.is-entering, #app.is-entering .cards > .card { animation: soft-in var(--motion-fast) var(--ease-out) backwards !important; }
+  .btn:hover, .opt:hover, a.card:hover { transform: none; }
+}

@@ -77,6 +77,9 @@ function apply(route: string, params: Record<string, string>): void {
   routes.get(current.route)?.cleanup?.();
   root.replaceChildren();
   root.dataset.route = route;
+  // Transisi halaman: kelas dipasang ulang tiap pindah rute, dicabut setelah selesai agar repaint dalam game tak memutar ulang animasi.
+  root.classList.remove('is-entering'); void root.offsetWidth; root.classList.add('is-entering');
+  window.setTimeout(() => root.classList.remove('is-entering'), 700);
   document.documentElement.dataset.theme = route === 'hub' ? 'hub' : route;
   current = { route, params };
   document.title = (r.title ? r.title + ' · ' : '') + 'Game Hub';
