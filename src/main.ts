@@ -1,4 +1,5 @@
 import './styles/main.css';
+import './styles/arcade.css';
 import { router, ROUTE_LOADERS } from './core/router';
 import { store } from './core/store';
 import { audio } from './core/audio';

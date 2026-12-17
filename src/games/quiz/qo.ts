@@ -6,6 +6,7 @@ import { boardConfig } from '../../engine/rank';
 
 import '../../styles/qo.generated.css';
 import '../../styles/qo-extra.css';
+import '../../styles/qo-arcade.css';
 
 export const AVATARS = ['😀', '😎', '🥳', '🤠', '🐱', '🐶', '🦊', '🐼', '🦁', '🐸', '🐵', '🤖'];
 

@@ -1,0 +1,168 @@
+/* Tema Playful Retro Arcade (rasio 60-30-10). Dimuat setelah main.css: memetakan ulang token lama ke palet baru, lalu menata komponen.
+   Satuan: rem untuk teks/spasi, px hanya untuk border tebal (3px/2px), bayangan solid, dan radius tetap sesuai brief. */
+@font-face { font-family: 'Fredoka'; font-weight: 600; font-style: normal; font-display: swap; src: url('../assets/fonts/fredoka-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka'; font-weight: 700; font-style: normal; font-display: swap; src: url('../assets/fonts/fredoka-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Nunito'; font-weight: 500; font-style: normal; font-display: swap; src: url('../assets/fonts/nunito-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Nunito'; font-weight: 700; font-style: normal; font-display: swap; src: url('../assets/fonts/nunito-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Nunito'; font-weight: 800; font-style: normal; font-display: swap; src: url('../assets/fonts/nunito-latin-800-normal.woff2') format('woff2'); }
+
+:root {
+  --bg-main: #FFF8F0; --card-bg: #FFFFFF;
+  --primary: #D5181F; --primary-dark: #9E0E14;
+  --secondary: #FFB703; --accent-blue: #219EBC;
+  --text-dark: #1D2B44;
+  --font-display: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --font-body: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Token lama -> palet baru (komponen lama otomatis ikut). */
+  --bg: var(--bg-main); --surface: var(--card-bg); --surface-2: #FFF1DD; --surface-3: var(--card-bg);
+  --text: var(--text-dark); --muted: #4B5875; --line: var(--text-dark);
+  --brand: var(--primary); --accent: var(--secondary); --info: var(--accent-blue);
+  --ok: #0B7A4B; --bad: var(--primary); --warn: #8A5A00;
+  --font: var(--font-body);
+  --shadow-glass: 0 6px 0 var(--text-dark);
+}
+:root[data-theme] { --accent: var(--secondary); }
+
+body { font-family: var(--font-body); background-color: var(--bg-main); color: var(--text-dark); }
+/* Latar krem polos dengan pola titik retro halus (60%). */
+body::before { background: radial-gradient(rgba(29,43,68,.09) 1.5px, transparent 1.6px) 0 0 / 1.5rem 1.5rem, var(--bg-main); }
+h1, h2, h3, .btn, .chip, .seg__b, .kicker, .badge, .card h2 { font-family: var(--font-display); letter-spacing: .3px; }
+h1 { color: var(--primary); }
+h2, h3 { color: var(--text-dark); }
+.kicker { color: #0F6A82; font-weight: 700; } /* biru aksen versi gelap: kontras teks kecil >= 4.5 */
+.link { color: #0F6A82; font-weight: 700; }
+:focus-visible { outline: 3px solid var(--text-dark); outline-offset: 2px; box-shadow: 0 0 0 5px var(--secondary); }
+.skip { background: var(--primary); color: #fff; font-family: var(--font-display); }
+
+/* Angka dinamis: lebar stabil. */
+.stat strong, .stat dd, .answer, .q__meta, .gain, .countdown__n, .board__rank, .board li > :last-child, .key, .mtable, .is-num, time, output { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+
+/* Kartu, panel, modal, toast */
+.card, .panel, .modal__panel, .toast {
+  background: var(--card-bg); color: var(--text-dark); border: 3px solid var(--text-dark); border-radius: 16px; box-shadow: 0 6px 0 var(--text-dark);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.card p, .card .muted { color: var(--muted); }
+.card h2 { color: var(--text-dark); }
+a.card:hover { transform: translateY(-2px); box-shadow: 0 8px 0 var(--text-dark); border-color: var(--text-dark); }
+a.card:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--text-dark); }
+.card__glyph { color: var(--primary); }
+.card.is-soon { opacity: .6; border-style: dashed; box-shadow: none; }
+.hero { background: var(--card-bg); }
+.panel .panel, .stat, .board li, .answer { box-shadow: none; }
+.stat, .board li, .answer { background: var(--surface-2); border: 2px solid var(--text-dark); border-radius: 12px; color: var(--text-dark); }
+.board li.is-mine { background: var(--secondary); outline: 0; }
+.board__rank { color: var(--text-dark); }
+.stat span, .stat dt, .q__meta, .board small, .tiny, .foot { color: var(--muted); }
+.note { background: #FFF1CC; border: 2px solid var(--text-dark); color: var(--text-dark); }
+.warn { background: #FFE3E0; border: 2px solid var(--text-dark); color: var(--text-dark); }
+.empty { color: var(--muted); }
+.bar, .meter { background: var(--surface-2); border: 2px solid var(--text-dark); }
+.bar i { background: var(--primary); }
+.meter div { background: var(--secondary); }
+
+/* Modal */
+.modal { background: rgba(29,43,68,.5); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.modal__panel h2 { color: var(--primary); }
+.countdown { background: rgba(255,248,240,.94); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.countdown__n { color: var(--primary); text-shadow: 0 .25rem 0 var(--text-dark); }
+.countdown small { color: var(--muted); }
+.toast { box-shadow: 0 4px 0 var(--text-dark); }
+.toast p { color: var(--muted); }
+
+/* Tombol: bawaan putih bertepi tebal, utama merah, kuning untuk sekunder/badge */
+.btn { background: var(--card-bg); color: var(--text-dark); border: 3px solid var(--text-dark); border-radius: 12px; box-shadow: 0 4px 0 var(--text-dark); font-weight: 700; transition: transform .1s, box-shadow .1s, background-color .1s; }
+.btn:hover { background: var(--secondary); }
+.btn:active { transform: translateY(4px); box-shadow: 0 0 0 var(--text-dark); }
+.btn:disabled { box-shadow: 0 2px 0 var(--text-dark); transform: none; }
+.btn--primary { background: var(--primary); color: #fff; border-color: var(--text-dark); box-shadow: 0 5px 0 var(--primary-dark); }
+.btn--primary:hover { background: var(--primary); filter: brightness(1.08); }
+.btn--primary:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--primary-dark); }
+.btn--danger { background: var(--primary-dark); color: #fff; border-color: var(--text-dark); }
+.btn--ghost { background: transparent; box-shadow: none; border-width: 2px; }
+.btn--ghost:hover { background: var(--secondary); }
+.chip { background: var(--secondary); color: var(--text-dark); border: 2px solid var(--text-dark); font-weight: 700; }
+.seg__b { background: var(--card-bg); color: var(--text-dark); border: 2px solid var(--text-dark); font-weight: 700; font-family: var(--font-display); }
+.seg__b.is-on { background: var(--secondary); color: var(--text-dark); border-color: var(--text-dark); box-shadow: 0 3px 0 var(--text-dark); }
+.field input { background: #fff; border: 3px solid var(--text-dark); border-radius: 12px; color: var(--text-dark); }
+.field__err { color: var(--primary-dark); }
+.avatar { background: #fff; border: 2px solid var(--text-dark); }
+.avatar.is-on { background: var(--secondary); border-color: var(--text-dark); box-shadow: 0 3px 0 var(--text-dark); }
+
+/* Keypad & pilihan jawaban */
+.key { background: var(--card-bg); color: var(--text-dark); border: 3px solid var(--text-dark); border-radius: 12px; box-shadow: 0 4px 0 var(--text-dark); font-weight: 700; transition: transform .1s, box-shadow .1s; }
+.key:active { transform: translateY(4px); box-shadow: 0 0 0 var(--text-dark); background: var(--secondary); }
+.key--go { background: var(--primary); color: #fff; box-shadow: 0 4px 0 var(--primary-dark); }
+.key--go:active { background: var(--primary); box-shadow: 0 0 0 var(--primary-dark); }
+.opt { background: var(--card-bg); color: var(--text-dark); border: 3px solid var(--text-dark); border-radius: 12px; box-shadow: 0 4px 0 var(--text-dark); transition: transform .1s, box-shadow .1s, background-color .1s; }
+.opt:hover:not(:disabled) { border-color: var(--text-dark); background: #FFF1CC; }
+.opt:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--text-dark); }
+.opt b { color: var(--primary); font-family: var(--font-display); }
+.opt.is-correct { background: #CDEFD9; border-color: var(--text-dark); }
+.opt.is-wrong { background: #FFD9D6; border-color: var(--text-dark); }
+.cue { color: #0F6A82; font-weight: 700; }
+.hint.is-active { border-color: var(--text-dark); background: var(--secondary); }
+.mtable b { color: var(--primary); }
+.gain.is-bonus { color: var(--text-dark); background: var(--secondary); border-radius: 999px; padding-inline: .5rem; }
+.gain.is-gain { color: var(--ok); } .gain.is-loss, .gain.is-break { color: var(--primary-dark); }
+.is-warning { color: var(--primary-dark); }
+.feedback.is-correct { color: var(--ok); } .feedback.is-wrong { color: var(--primary-dark); }
+
+/* Kartu hub: ikon dalam kotak kuning bertepi tebal; tanpa kilau pastel. */
+a.card::after { display: none; }
+.card__glyph { background: var(--secondary); border: 2px solid var(--text-dark); border-radius: 12px; box-shadow: 0 3px 0 var(--text-dark); color: var(--text-dark); }
+
+/* Komponen khusus game 4–9: tepi tebal bergaya arkade, tanpa mengubah state/warna permainan. */
+.badge { background: var(--secondary); color: var(--text-dark); border: 2px solid var(--text-dark); font-family: var(--font-display); font-weight: 700; }
+.memo-mode, .rf-mode, .su-mode, .rf-card, .rf-format, .su-lobby, .su-wait, .su-rival, .pk-track, .pk-pick, .memo-choice {
+  background: var(--card-bg); color: var(--text-dark); border: 3px solid var(--text-dark); border-radius: 12px; box-shadow: 0 4px 0 var(--text-dark);
+}
+.memo-mode.is-on { border-color: var(--text-dark); background: #FFF1CC; box-shadow: 0 4px 0 var(--text-dark), 0 0 0 3px var(--secondary); }
+.memo-mode__g { color: var(--primary); }
+.su-hero, .su-result, .su-stats, .su-settings, .pk-hero, .pk-info, .pk-result { background: var(--card-bg); border: 3px solid var(--text-dark); border-radius: 16px; box-shadow: 0 6px 0 var(--text-dark); color: var(--text-dark); }
+.su-toggle, .ka-react, .su-react, .su-found, .su-level, .su-controls button, .su-jokerpick button, .pk-btn, .rf-join input, .ka-join input, .ka-suggest input, .su-formlabel input, .pk-debug__field input {
+  border: 2px solid var(--text-dark); border-radius: 12px; color: var(--text-dark);
+}
+.su-toggle, .pk-btn, .su-controls button, .su-jokerpick button { background: var(--card-bg); font-family: var(--font-display); font-weight: 700; box-shadow: 0 3px 0 var(--text-dark); }
+.su-toggle:active, .pk-btn:active, .su-controls button:active, .su-jokerpick button:active { transform: translateY(3px); box-shadow: 0 0 0 var(--text-dark); }
+.su-toggle[aria-pressed="true"], .su-toggle.is-on { background: var(--secondary); }
+.su-tile, .memo-cell { border-color: var(--text-dark); }
+.pk-stage { box-shadow: 0 0 0 3px var(--text-dark); border-radius: 12px; } /* bingkai tanpa mengubah ukuran kanvas 16:9 */
+.pk-track__bintang { color: #8A5A00; }
+.pk-nitro, .rf-arena--wait { color: #fff; }
+
+/* Landskap pendek: kompaksi agar satu layar tanpa scroll (border lebih tipis, jarak lebih rapat) */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .card, .panel, .modal__panel, .toast { border-width: 2px; border-radius: 12px; box-shadow: 0 3px 0 var(--text-dark); }
+  .panel, .card { padding-block: .5rem; }
+  .btn { border-width: 2px; box-shadow: 0 3px 0 var(--text-dark); }
+  .btn--primary { box-shadow: 0 3px 0 var(--primary-dark); }
+  .chip, .badge, .stat, .su-found, .rf-card, .memo-mode, .rf-mode, .su-mode { border-width: 2px; }
+  .su-hero h1, .su-hero h2 { margin-block: 0; }
+}
+@media (orientation: landscape) and (max-height: 32rem) {
+  .su-controls { flex-wrap: nowrap; }
+  .su-controls button { flex-basis: 0; min-width: 0; font-size: .8125rem; padding: .125em .5em; line-height: 1.15; }
+}
+@media (orientation: landscape) and (max-height: 32rem) {
+  .game-shell:has(.ka-keyboard) { --tile: clamp(1.25rem, calc((100dvh - 7.5rem) / 6), 2.5rem); }
+}
+@media (orientation: landscape) and (max-height: 32rem) {
+  .ka-entry__word { line-height: 1.1; min-height: 1.75rem; font-size: 1.375rem; }
+  .ka-entry__hint, .ka-playhead .kicker { line-height: 1.1; font-size: .75rem; }
+  .ka-content:has(.ka-keyboard) { row-gap: .125rem; }
+}
+@media (orientation: landscape) and (max-height: 32rem) {
+  .btn { padding-block: .25em; line-height: 1.2; }
+  .qo .keypad-btn { padding-block: 0; line-height: 1; min-height: 2.75rem; height: 2.75rem; }
+  .game-shell:has(.su-playhead) { padding-bottom: 0; gap: .25rem; }
+}
+@media (orientation: landscape) and (max-height: 32rem) {
+  .memo-tools .btn { padding-block: 0; }
+  .game-shell:has(.memo-stage, .su-playhead) { padding-block: .125rem; gap: .125rem; }
+}
+@media (orientation: landscape) and (max-height: 32rem) {
+  .su-content:has(.su-playhead) { row-gap: .0625rem; }
+  .su-content:has(.su-playhead) .su-found { padding-block: .125rem; }
+}
