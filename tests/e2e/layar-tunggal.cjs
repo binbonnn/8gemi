@@ -12,7 +12,7 @@ const log = [], fails = [];
     await ctx.addInitScript((f) => { document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = f + 'px'; }); }, f);
     const p = await ctx.newPage(); await p.clock.install();
     const open = async (id) => { await p.goto(URL + '#/' + id); await p.reload(); await p.waitForTimeout(250); };
-    const quiz = async (id) => { await open(id); await p.click('[data-start]'); for (let i = 0; i < 14 && !(await p.locator('.q, .opts').count()); i++) { await p.clock.runFor(700); await p.waitForTimeout(120); } };
+    const quiz = async (id) => { await open(id); await p.click('[data-solo]'); if (id !== 'knowledge') await p.click('[data-pick="10"]'); for (let i = 0; i < 14 && !(await p.locator('.keypad-btn:not([disabled]), .advmath-option-btn:not([disabled]), .knowledge-option-btn:not([disabled])').count()); i++) { await p.clock.runFor(700); await p.waitForTimeout(120); } };
     const measure = async (name) => {
       await p.clock.runFor(900);
       const m = await p.evaluate(() => {

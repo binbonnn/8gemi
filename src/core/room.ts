@@ -13,7 +13,7 @@ export interface RoomDoc {
   createdAt: number;
   startAtMillis: number | null;
   winner: Side | 'draw' | null;
-  rematch: null;
+  rematch: { requestedBy: Side; status: 'pending' | 'accepted' | 'declined' } | null;
   count?: number;
   questions: unknown[];
   host: Slot;
@@ -110,4 +110,22 @@ export async function finishRoom(game: DuelGame, code: string, winner: Side | 'd
 /** Hanya tuan room yang boleh menutup. Galat diabaikan: room sudah tertutup atau bukan tuan room. */
 export async function abandonRoom(game: DuelGame, code: string): Promise<void> {
   try { await withTimeout(updateDoc(ref(game, code), { status: 'abandoned' }), 8000, 'Pembatalan melebihi 8 detik.'); } catch { /* abaikan */ }
+}
+
+/** Ajak main lagi. Duel baru baru dimulai setelah lawan setuju. */
+export async function requestRematch(game: DuelGame, code: string, side: Side): Promise<void> {
+  try { await withTimeout(updateDoc(ref(game, code), { rematch: { requestedBy: side, status: 'pending' } }), 12000, 'Ajakan rematch melebihi 12 detik.'); } catch (e) { throw wrap(e); }
+}
+
+export async function answerRematch(game: DuelGame, code: string, status: 'accepted' | 'declined', requestedBy: Side): Promise<void> {
+  try { await withTimeout(updateDoc(ref(game, code), { rematch: { requestedBy, status } }), 12000, 'Jawaban rematch melebihi 12 detik.'); } catch (e) { throw wrap(e); }
+}
+
+/** Tuan room: reset kedua slot dan soal, lalu kembali ke status countdown. */
+export async function restartRoom(game: DuelGame, code: string, questions: unknown[], host: Slot, guest: Slot): Promise<void> {
+  const h = slotFor(game, { uid: String(host.uid), name: String(host.name), avatar: String(host.avatar) });
+  const g = slotFor(game, { uid: String(guest.uid), name: String(guest.name), avatar: String(guest.avatar) });
+  try {
+    await withTimeout(updateDoc(ref(game, code), { status: 'countdown', startAtMillis: null, winner: null, rematch: null, questions: clean(questions), host: h, guest: g }), 15000, 'Memulai ulang duel melebihi 15 detik.');
+  } catch (e) { throw wrap(e); }
 }

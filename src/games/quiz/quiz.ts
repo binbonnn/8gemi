@@ -1,16 +1,20 @@
 import { router, type Route } from '../../core/router';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
-import { confetti, countdown, modal, pulse, type Countdown } from '../../core/ui';
 import { esc } from '../../core/util';
 import { mulberry32 } from '../../engine/rng';
 import { MultiplyHistory, buildCategoryQuestions, type ChoiceQuestion, type MultiplyQuestion } from '../../engine/questions';
 import { AdvancedSession, MultiplySession, RapidSession } from '../../engine/sessions';
 import { G2, G3, formatDuration, formatScore, type HintLevel } from '../../engine/scoring';
-import { boardConfig, type BoardRow } from '../../engine/rank';
+import type { BoardRow } from '../../engine/rank';
 import { CONFIG, boardKey, type GameId, type QuizConfig } from './config';
-import { fillBoard, reportSave, shell } from './shared';
-import { duelSection, handleDuelClick, type DuelCtx, type DuelDeps } from './duel';
+import { loadBoard, reportSave } from './shared';
+import { openDuelMenu, type DuelCtx, type DuelDeps, type OppInfo } from './duel';
+import {
+  AVATARS, avatarPicker, qoConfetti, qoConfirm, qoCountdown, qoModal, qoToast, renderPodium, renderRankList,
+  type QoCountdown, type QoModal, type PodiumFmt
+} from './qo';
+import { insightHtml, insightScore, insightTime, type Insight } from './insight';
 
 type Bank = ChoiceQuestion[];
 const banks: Partial<Record<GameId, Bank>> = {};
@@ -26,84 +30,188 @@ const g3Used = new Set<string>();
 
 const perf = () => performance.now();
 const KEYS: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, a: 0, b: 1, c: 2, d: 3 };
-const LETTERS = ['A', 'B', 'C', 'D'];
+const WARNING_SEC = 180;
 
 interface Ctl {
   host: HTMLElement;
   ac: AbortController;
   timers: Set<ReturnType<typeof setInterval>>;
-  cd: Countdown | null;
-  closeHint: (() => void) | null;
+  cd: QoCountdown | null;
+  layers: Set<QoModal>;
   cleanups: Set<() => void>;
   dead: boolean;
 }
 
 function makeCtl(host: HTMLElement): Ctl {
-  return { host, ac: new AbortController(), timers: new Set(), cd: null, closeHint: null, cleanups: new Set(), dead: false };
+  return { host, ac: new AbortController(), timers: new Set(), cd: null, layers: new Set(), cleanups: new Set(), dead: false };
+}
+function reset(c: Ctl): void {
+  c.timers.forEach((t) => { clearInterval(t); clearTimeout(t); });
+  c.timers.clear();
+  c.cd?.cancel(); c.cd = null;
+  c.layers.forEach((l) => l.close()); c.layers.clear();
+  c.ac.abort(); c.ac = new AbortController();
 }
 function dispose(c: Ctl): void {
   c.dead = true;
-  c.timers.forEach((t) => { clearInterval(t); clearTimeout(t); });
-  c.timers.clear();
-  c.cd?.cancel();
-  c.closeHint?.();
   c.cleanups.forEach((f) => { try { f(); } catch { /* abaikan */ } });
   c.cleanups.clear();
-  c.ac.abort();
+  reset(c);
 }
 const after = (c: Ctl, ms: number, fn: () => void) => {
   const t = setTimeout(() => { c.timers.delete(t); if (!c.dead) fn(); }, ms);
   c.timers.add(t);
 };
 const every = (c: Ctl, ms: number, fn: () => void) => { c.timers.add(setInterval(() => { if (!c.dead) fn(); }, ms)); };
+const layer = (c: Ctl, m: QoModal): QoModal => { c.layers.add(m); void m.closed.then(() => c.layers.delete(m)); return m; };
 
 export function quizRoute(id: GameId): Route {
   let ctl: Ctl | null = null;
   return {
     title: CONFIG[id].title,
-    render(host) { ctl?.dead === false && dispose(ctl); ctl = makeCtl(host); dashboard(CONFIG[id], ctl, CONFIG[id].defaultCount); },
+    render(host) { if (ctl && !ctl.dead) dispose(ctl); ctl = makeCtl(host); dashboard(CONFIG[id], ctl, CONFIG[id].defaultCount); },
     cleanup() { if (ctl) dispose(ctl); ctl = null; router.clearGuard(); }
   };
 }
 
+/* ============================ Teks per game ============================ */
+const META: Record<GameId, { h1: string; sub: string; end: string; viewId: string; dashId: string }> = {
+  multiply: { h1: '🎯 Kuis Perkalian', sub: 'Adu cepat hitung, kejar skor terbaik.', end: '', viewId: 'gameView', dashId: 'dashboardView' },
+  knowledge: { h1: '🧠 Pengetahuan Dasar', sub: 'Kumpulin poin sebanyak mungkin dalam 60 detik.', end: '', viewId: 'knowledgeGameView', dashId: 'knowledgeDashboardView' },
+  advmath: { h1: '✖️ Perkalian 1-10 Lanjutan', sub: 'Selesaikan soal secepat & seteliti mungkin. Waktu tersingkat menang!', end: '', viewId: 'advmathGameView', dashId: 'advmathDashboardView' }
+};
+
+const HELP: Record<GameId, string> = {
+  multiply: `<ol class="help-list">
+    <li>Tekan <strong>Main Solo</strong>, lalu pilih jumlah soal (10, 20, atau 30).</li>
+    <li>Jawab tiap soal pakai keypad angka atau keyboard.</li>
+    <li>Lupa hasil kalinya? Tekan <strong>?</strong> buat lihat tabel perkalian.</li>
+    <li>Ganti tab 10/20/30 Soal di dashboard buat lihat leaderboard masing-masing.</li>
+    <li>Makin cepat dan makin sedikit salah, makin besar peluang masuk leaderboard.</li></ol>`,
+  knowledge: `<ol class="help-list">
+    <li>Kamu punya <strong>60 detik</strong>. Tiap soal ada 4 pilihan jawaban.</li>
+    <li>Poin tergantung <strong>klik ke berapa</strong> kamu nemu jawaban yang benar: klik 1 = <strong>+1</strong>, klik 2 = <strong>+0,7</strong>, klik 3 = <strong>+0,3</strong>.</li>
+    <li>Bingung? Tekan <strong>💡 Hint</strong> biar tinggal 2 opsi. Jawaban benar setelah hint nilainya maksimal <strong>+0,3</strong>.</li>
+    <li>Salah 3 kali (tanpa hint), atau salah lagi setelah hint &rarr; soal <strong>hangus</strong> dan skor <strong>&minus;1</strong>.</li>
+    <li>Skor akhir = jumlah semua poin dalam 60 detik. Kalau seri, yang hint-nya lebih sedikit menang, lalu yang soal hangusnya lebih sedikit.</li></ol>`,
+  advmath: `<ol class="help-list">
+    <li>Pilih <strong>10, 20, atau 30 soal</strong>. Habis countdown, timer jalan terus sampai semua soal selesai (dijawab benar atau hangus).</li>
+    <li><strong>Total waktu = waktu aktual + penalti.</strong> Total waktu paling kecil ada di peringkat teratas.</li>
+    <li>Jawaban salah nambah waktu: <strong>+60</strong> detik (ke-1), <strong>+180</strong> (ke-2), <strong>+300</strong> (ke-3, soal hangus).</li>
+    <li>Hint nambah waktu sekali per tingkat: <strong>Hint 1 +100</strong>, <strong>Hint 2 +200</strong>, <strong>Hint 3 +300</strong>. Akses clue dibatasi 30 / 30 / 45 detik, habis itu hangus.</li>
+    <li><strong>Hint 3</strong> berisi pembahasan lengkap, jadi soal langsung hangus. Tekan <strong>Soal Berikutnya</strong> atau tunggu countdown selesai.</li>
+    <li>Soal hangus nggak bisa dijawab lagi dan tetap dihitung dalam jumlah soal. Nggak ada penalti tambahan selain yang sudah disebut.</li></ol>`
+};
+
+const RULES_G2 = `<details class="score-rules" open>
+  <summary class="score-rules-title">📋 Aturan Skor <span class="score-rules-hint" aria-hidden="true"></span></summary>
+  <ul class="score-rules-grid">
+    <li class="score-rule is-gain"><span class="score-rule-points">+1</span><span class="score-rule-text">Benar di <b>klik 1</b></span></li>
+    <li class="score-rule is-gain"><span class="score-rule-points">+0,7</span><span class="score-rule-text">Benar di <b>klik 2</b></span></li>
+    <li class="score-rule is-gain"><span class="score-rule-points">+0,3</span><span class="score-rule-text">Benar di <b>klik 3</b></span></li>
+    <li class="score-rule is-gain"><span class="score-rule-points">+0,3</span><span class="score-rule-text">Benar setelah <b>💡 Hint</b></span></li>
+    <li class="score-rule is-loss"><span class="score-rule-points">−1</span><span class="score-rule-text"><b>Soal hangus</b> 💀</span></li>
+    <li class="score-rule is-gain"><span class="score-rule-points">+3</span><span class="score-rule-text">Bonus <b>5</b> benar beruntun 🔥</span></li>
+    <li class="score-rule is-gain"><span class="score-rule-points">+7</span><span class="score-rule-text">Bonus <b>10</b> benar beruntun 🔥🔥</span></li>
+    <li class="score-rule is-gain"><span class="score-rule-points">+10</span><span class="score-rule-text">Bonus <b>15, 20, 25…</b> beruntun (maks.) 🔥🔥🔥</span></li>
+  </ul>
+  <p class="score-rules-note">Bonus beruntun cuma kehitung kalau benar di <b>klik 1</b> tanpa Hint, berturut-turut. Salah klik atau pakai Hint bikin beruntun putus. Skor akhir = jumlah semua poin.</p>
+</details>`;
+
+const RULES_G3 = `<details class="score-rules" open>
+  <summary class="score-rules-title">📋 Aturan Waktu &amp; Penalti <span class="score-rules-hint" aria-hidden="true"></span></summary>
+  <p class="score-rules-sub">Peringkat dihitung dari <b>total waktu</b> (waktu aktual + semua penalti). Makin singkat makin bagus.</p>
+  <ul class="score-rules-grid">
+    <li class="score-rule is-loss"><span class="score-rule-points">+60</span><span class="score-rule-text">Salah <b>ke-1</b></span></li>
+    <li class="score-rule is-loss"><span class="score-rule-points">+180</span><span class="score-rule-text">Salah <b>ke-2</b></span></li>
+    <li class="score-rule is-loss"><span class="score-rule-points">+300</span><span class="score-rule-text">Salah <b>ke-3</b> &rarr; soal hangus 💀</span></li>
+    <li class="score-rule is-hint"><span class="score-rule-points">+100</span><span class="score-rule-text"><b>💡 Hint 1</b> · akses 30 dtk</span></li>
+    <li class="score-rule is-hint"><span class="score-rule-points">+200</span><span class="score-rule-text"><b>💡 Hint 2</b> · akses 30 dtk</span></li>
+    <li class="score-rule is-hint"><span class="score-rule-points">+300</span><span class="score-rule-text"><b>🔥 Hint 3</b> · akses 45 dtk &rarr; soal hangus</span></li>
+  </ul>
+  <p class="score-rules-note">Penalti dihitung dalam detik dan langsung nambah ke timer. Soal hangus tetap dihitung sebagai bagian dari jumlah soal.</p>
+</details>`;
+
+const page = (id: string, inner: string, cls = '') => `<div class="qo qo-page ${cls}"><section id="${id}" class="view active">${inner}</section></div>`;
+
+/* ============================ Papan peringkat ============================ */
+const fmtFor = (cfg: QuizConfig): PodiumFmt => cfg.kind === 'rapid'
+  ? { value: (r) => formatScore(r.score ?? 0), meta: (r) => `${r.correct ?? 0} benar` }
+  : { value: (r) => formatDuration((r.timeMs ?? 0) / 1000), meta: (r) => `${r.mistakes ?? 0} salah` };
+
+async function fillLeaderboard(c: Ctl, cfg: QuizConfig, key: string): Promise<void> {
+  const pod = c.host.querySelector<HTMLElement>('.podium');
+  const list = c.host.querySelector<HTMLElement>('.rank-list');
+  const st = c.host.querySelector<HTMLElement>('.leaderboard-status');
+  if (!pod || !list) return;
+  pod.innerHTML = '<div class="leaderboard-loading">Loading leaderboard...</div>'; list.innerHTML = '';
+  const { rows, note } = await loadBoard(key).catch(() => ({ rows: [] as BoardRow[], note: 'Papan belum bisa dimuat.' }));
+  if (c.dead || !pod.isConnected) return;
+  const f = fmtFor(cfg);
+  pod.innerHTML = renderPodium(rows, f);
+  list.innerHTML = renderRankList(rows, key, f);
+  if (st) st.textContent = note;
+}
+
 /* ============================ Dashboard ============================ */
 function dashboard(cfg: QuizConfig, c: Ctl, count: number): void {
-  c.timers.forEach((t) => { clearInterval(t); clearTimeout(t); });
-  c.timers.clear();
-  c.cleanups.forEach((f) => { try { f(); } catch { /* abaikan */ } });
-  c.cleanups.clear();
-  c.ac.abort(); c.ac = new AbortController();
+  reset(c);
   router.clearGuard();
-  const guest = !store.isRegistered();
-  const counts = cfg.counts.length > 1 ? `
-    <fieldset class="seg" aria-label="Jumlah soal"><legend class="sr">Jumlah soal</legend>
-      ${cfg.counts.map((n) => `<button type="button" class="seg__b${n === count ? ' is-on' : ''}" data-count="${n}" aria-pressed="${n === count}">${n} soal</button>`).join('')}
-    </fieldset>` : '';
-  c.host.innerHTML = shell(cfg, `
-    <section class="panel hero">
-      <p class="kicker">${esc(cfg.kicker)}</p>
-      <h2>${esc(cfg.tagline)}</h2>
-      <p>${esc(cfg.description)}</p>
-      ${guest ? '<p class="note" role="note">Mode tamu: skor hanya tersimpan selama tab terbuka. Buat profil di Beranda agar masuk papan global.</p>' : ''}
-      ${counts}
-      <button class="btn btn--primary btn--lg" type="button" data-start>Mulai</button>
-    </section>
-    <section class="panel"><h2>Aturan</h2><ul class="rules">${cfg.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></section>
-    ${duelSection(cfg)}
-    <section class="panel"><h2>Papan peringkat</h2><div data-board></div></section>`);
-  const key = boardKey(cfg, count);
-  void fillBoard(c.host.querySelector<HTMLElement>('[data-board]')!, cfg, key);
+  const m = META[cfg.id];
+  const tabs = cfg.counts.length > 1 ? `<div class="leaderboard-tabs">${cfg.counts.map((n) =>
+    `<button type="button" class="leaderboard-tab${n === count ? ' is-active' : ''}" data-count="${n}">${n} Soal</button>`).join('')}</div>` : '';
+  const sound = store.settings().sound;
+  c.host.innerHTML = page(m.dashId, `
+    <button type="button" class="breadcrumb-back" data-exit>← Semua Game</button>
+    <header class="dashboard-header">
+      <div class="dashboard-heading"><h1>${m.h1}</h1><p class="subtitle">${esc(m.sub)}</p></div>
+      <div class="dashboard-header-actions">
+        <button type="button" class="icon-button" data-qo-sound aria-label="${sound ? 'Matikan suara' : 'Nyalakan suara'}">${sound ? '🔊' : '🔇'}</button>
+        <button type="button" class="icon-button" data-help aria-label="Cara bermain">❔</button>
+      </div>
+      <div class="deco-moon" aria-hidden="true"></div><div class="deco-planet" aria-hidden="true"></div>
+      <svg class="deco-constellation" viewBox="0 0 160 60" aria-hidden="true">
+        <g stroke="rgba(255,255,255,0.35)" stroke-width="1" fill="none"><path d="M8 40 L35 15 L62 30 L95 8 L128 22 L150 12" /></g>
+        <g fill="#ffe9a8"><circle cx="8" cy="40" r="2" /><circle cx="35" cy="15" r="1.6" /><circle cx="62" cy="30" r="2.2" /><circle cx="95" cy="8" r="1.6" /><circle cx="128" cy="22" r="2" /><circle cx="150" cy="12" r="1.6" /></g>
+      </svg>
+    </header>
+    ${cfg.id === 'knowledge' ? RULES_G2 : cfg.id === 'advmath' ? RULES_G3 : ''}
+    <div class="leaderboard-panel">${tabs}<div class="podium"></div><ul class="rank-list"></ul><p class="leaderboard-status" role="status"></p></div>
+    <div class="cta-row">
+      <button type="button" class="btn-playful btn-playful-primary btn-start-game" data-solo>▶️ Main Solo</button>
+      <button type="button" class="btn-playful btn-playful-secondary btn-start-game" data-duel>⚔️ Duel 1v1</button>
+    </div>`);
+  void fillLeaderboard(c, cfg, boardKey(cfg, count));
   c.host.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-exit]')) { void router.go('hub'); return; }
-    if (handleDuelClick(t, cfg, c, duelDeps(cfg, c, count), count)) return;
-    const n = t.closest<HTMLElement>('[data-count]');
-    if (n) { audio.click(); dashboard(cfg, c, Number(n.dataset.count)); return; }
-    const s = t.closest<HTMLButtonElement>('[data-start]');
-    if (s) {
-      s.disabled = true; s.textContent = 'Memuat soal…';
-      void start(cfg, c, count).catch(() => { s.disabled = false; s.textContent = 'Mulai'; });
+    if (t.closest('[data-help]')) { audio.click(); layer(c, qoModal({ title: '📚 Cara Bermain', body: HELP[cfg.id], footer: '<button type="button" class="btn-playful btn-playful-primary" data-dismiss>Oke, paham</button>' })); return; }
+    const snd = t.closest<HTMLElement>('[data-qo-sound]');
+    if (snd) {
+      const v = !store.settings().sound; store.setSetting('sound', v); audio.setEnabled(v); if (v) audio.click();
+      snd.textContent = v ? '🔊' : '🔇'; snd.setAttribute('aria-label', v ? 'Matikan suara' : 'Nyalakan suara'); return;
     }
+    const tab = t.closest<HTMLElement>('.leaderboard-tab[data-count]');
+    if (tab) {
+      const n = Number(tab.dataset.count); audio.click();
+      c.host.querySelectorAll('.leaderboard-tab').forEach((b) => b.classList.toggle('is-active', b === tab));
+      count = n; void fillLeaderboard(c, cfg, boardKey(cfg, n)); return;
+    }
+    if (t.closest('[data-solo]')) {
+      if (cfg.counts.length === 1) { void start(cfg, c, 1); return; }
+      const names: Record<number, [string, string, string]> = { 10: ['🟢', 'Mudah', 'Cocok buat pemanasan'], 20: ['🟡', 'Sedang', 'Level standar, seru dan pas'], 30: ['🔴', 'Sulit', 'Menantang, buktikan kamu jagoannya!'] };
+      const m2 = layer(c, qoModal({
+        title: '🎯 Pilih Jumlah Soal', bodyCls: 'count-option-list',
+        body: cfg.counts.map((n) => `<button type="button" class="count-option-button" data-pick="${n}"><span class="count-option-emoji">${names[n]![0]}</span><span class="count-option-text"><strong>${n} Soal — ${names[n]![1]}</strong><small>${names[n]![2]}</small></span></button>`).join('')
+      }));
+      m2.el.addEventListener('click', (ev) => {
+        const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-pick]');
+        if (!b) return;
+        const n = Number(b.dataset.pick); m2.close(); void start(cfg, c, n);
+      });
+      return;
+    }
+    if (t.closest('[data-duel]')) { audio.click(); openDuelMenu(cfg, c, duelDeps(cfg, c, count), count, (m3) => layer(c, m3)); }
   }, { signal: c.ac.signal });
 }
 
@@ -133,491 +241,543 @@ async function start(cfg: QuizConfig, c: Ctl, count: number): Promise<void> {
   return playAdvanced(cfg, c, count, buildCategoryQuestions(bank, count, g3Used));
 }
 
-/** Pasang penjaga keluar + hitung mundur 3 detik (bisa dilewati) lalu jalankan `begin`. */
-function gate(cfg: QuizConfig, c: Ctl, body: string, onAbort: () => void, begin: () => void, hint: string, duel?: DuelCtx): void {
-  c.ac.abort(); c.ac = new AbortController();
-  c.host.innerHTML = shell(cfg, body);
+/* ============================ Bagian layar main ============================ */
+const topbar = (label: string, timerId: string, timer: string, barId: string, extra = '') => `
+  <div class="game-topbar">
+    <button type="button" class="icon-button" data-back aria-label="Kembali ke dashboard">←</button>
+    <div class="progress-info"><span data-prog>${label}</span><div class="progress-bar-track"><div class="progress-bar-fill" id="${barId}"></div></div></div>
+    <span id="${timerId}" ${extra}>${timer}</span>
+  </div>`;
+
+const oppBar = `
+  <div class="duel-opponent-bar" data-opp-bar style="display:none;">
+    <span class="duel-opponent-avatar" data-opp-avatar>👤</span>
+    <div class="duel-opponent-info"><span class="duel-opponent-name" data-opp-name>Lawan</span>
+      <div class="progress-bar-track duel-opponent-track"><div class="progress-bar-fill duel-opponent-fill" data-opp-fill></div></div></div>
+    <span class="duel-opponent-count" data-opp-count>0</span>
+  </div>
+  <div class="duel-disconnect-banner" data-opp-banner style="display:none;">⚠️ Koneksi lawan kayaknya putus.
+    <button type="button" class="duel-banner-link" data-opp-leave>Kembali ke dashboard</button></div>`;
+
+function paintOpp(c: Ctl, o: OppInfo | null): void {
+  const bar = c.host.querySelector<HTMLElement>('[data-opp-bar]'); if (!bar || !o) return;
+  bar.style.display = '';
+  const set = (s: string, v: string) => { const e = c.host.querySelector(s); if (e && e.textContent !== v) e.textContent = v; };
+  set('[data-opp-avatar]', o.avatar); set('[data-opp-name]', o.name); set('[data-opp-count]', o.label);
+  const f = c.host.querySelector<HTMLElement>('[data-opp-fill]'); if (f) f.style.width = `${Math.max(0, Math.min(100, o.pct))}%`;
+  const b = c.host.querySelector<HTMLElement>('[data-opp-banner]'); if (b) b.style.display = o.gone ? '' : 'none';
+}
+
+/** Penjaga keluar + hitung mundur; `begin` jalan setelah hitungan selesai. */
+function gate(c: Ctl, onAbort: () => void, begin: () => void, duel?: DuelCtx): void {
   router.setGuard({ title: 'Keluar dari permainan?', body: 'Waktu dan progres sesi ini belum disimpan.', confirmLabel: 'Ya, keluar', onAbort: () => { dispose(c); onAbort(); } });
-  c.host.querySelector('[data-exit]')!.addEventListener('click', () => { void router.go('hub'); }, { signal: c.ac.signal });
-  c.cd = duel
-    ? countdown(c.host.querySelector<HTMLElement>('.game-shell')!, { from: Math.min(5, Math.max(1, Math.ceil((duel.startAt - Date.now()) / 1000))), hint, skippable: false })
-    : countdown(c.host.querySelector<HTMLElement>('.game-shell')!, { from: 3, hint });
+  c.cd = qoCountdown(duel ? { startAt: duel.startAt } : {});
   void c.cd.done.then((ok) => { c.cd = null; if (ok && !c.dead) begin(); });
 }
 
+/** Tombol ← / tautan putus: konfirmasi lalu kembali ke dashboard. */
+function bindExit(c: Ctl, onLeave: () => void, duel?: DuelCtx): void {
+  const leave = async (ask: boolean) => {
+    if (ask && !(await qoConfirm({ title: '👀 Mau keluar sekarang?', body: 'Progres game yang lagi jalan bakal hilang kalau kamu keluar sekarang.', yes: 'Ya, keluar' }))) return;
+    if (c.dead) return;
+    router.clearGuard(); duel?.leave(); onLeave();
+  };
+  c.host.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('[data-back]')) { void leave(true); return; }
+    if (t.closest('[data-opp-leave]')) { void leave(false); return; }
+  }, { signal: c.ac.signal });
+}
+
 const noop = () => {};
-const oppLine = (d?: DuelCtx) => (d ? '<p class="opp" data-opp role="status"></p>' : '');
 
 /* ============================ G1 · Perkalian ============================ */
 function playMultiply(cfg: QuizConfig, c: Ctl, count: number, duel?: DuelCtx): void {
+  reset(c);
   const qs = duel ? (duel.questions as MultiplyQuestion[]) : g1History.build(count);
-  const view = (s: MultiplySession) => `
-    <div class="stats" aria-live="off">
-      <div class="stat"><span>Waktu</span><strong data-timer>00:00</strong></div>
-      <div class="stat"><span>Soal</span><strong data-prog>${s.index + 1}/${qs.length}</strong></div>
-      <div class="stat"><span>Kesalahan</span><strong data-mist>${s.mistakes}</strong></div>
-    </div>
-    ${oppLine(duel)}
-    <p class="warn" data-warn hidden role="alert">Sudah lewat 03:00. Tetap tenang, waktu terus berjalan.</p>
-    <section class="panel q">
-      <p class="q__text" data-q>${s.current!.a} × ${s.current!.b} = ?</p>
-      <div class="answer" data-answer aria-live="polite" aria-label="Jawaban kamu">?</div>
-      <p class="feedback" data-fb role="status"></p>
-      <div class="keypad">
-        ${['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => `<button class="key" type="button" data-key="${k}">${k}</button>`).join('')}
-        <button class="key key--alt" type="button" data-key="clear" aria-label="Hapus satu angka">⌫</button>
-        <button class="key" type="button" data-key="0">0</button>
-        <button class="key key--go" type="button" data-key="enter">Jawab</button>
-      </div>
-      <button class="btn btn--ghost" type="button" data-table>💡 Tabel perkalian</button>
-    </section>`;
-
-  let s: MultiplySession;
-  const begin = () => {
-    s = new MultiplySession(qs, perf);
-    paint();
-    every(c, 100, tick);
-    c.ac.abort(); c.ac = new AbortController();
-    bind();
-  };
+  let s: MultiplySession | null = null;
   const $ = <T extends HTMLElement>(sel: string) => c.host.querySelector<T>(sel);
+  c.host.innerHTML = page(META.multiply.viewId, `
+    ${topbar(`Soal 1 dari ${qs.length}`, 'stopwatch', '00:00', 'progressBarFill', 'role="timer"')}
+    ${oppBar}
+    <div class="question-row"><div id="question"></div>
+      <button type="button" class="icon-button circle-button" id="buttonHint" style="display:none;" aria-label="Lihat tabel perkalian">?</button></div>
+    <div class="keypad-wrapper">
+      <input class="answer-input" type="text" inputmode="none" autocomplete="off" placeholder="Jawabanmu..." aria-label="Jawaban" readonly>
+      <div class="keypad">
+        ${'123456789'.split('').map((d) => `<button type="button" class="keypad-btn buttonKeypad" data-digit="${d}">${d}</button>`).join('')}
+        <button type="button" class="keypad-btn keypad-btn-delete buttonDelete" aria-label="Hapus">⌫</button>
+        <button type="button" class="keypad-btn buttonKeypad" data-digit="0">0</button>
+        <button type="button" class="keypad-btn keypad-btn-submit buttonStart">Jawab</button>
+      </div>
+    </div>`);
+  const input = $<HTMLInputElement>('.answer-input')!;
+  const sw = $('#stopwatch')!;
+  sw.style.backgroundColor = 'white';
 
-  function paint() {
-    c.host.innerHTML = shell(cfg, view(s));
-  }
-  function tick() {
-    const el = $('[data-timer]');
-    if (el) { el.textContent = formatDuration(s.elapsedMs / 1000); el.classList.toggle('is-warning', s.warning); }
-    const w = $('[data-warn]');
-    if (w) w.hidden = !s.warning;
+  const showQ = () => {
+    if (!s || !s.current) return;
+    const q = s.current;
+    $('#question')!.textContent = `${q.a} x ${q.b} = ...`;
+    $('#buttonHint')!.style.display = 'inline-flex';
+    $('[data-prog]')!.textContent = `Soal ${Math.min(s.index + 1, qs.length)} dari ${qs.length}`;
+    $('#progressBarFill')!.style.width = `${(s.index / qs.length) * 100}%`;
+    $('.buttonStart')!.textContent = s.index === qs.length - 1 ? 'Selesai' : 'Jawab';
+    input.value = s.input;
+  };
+  const tick = () => {
+    if (!s) return;
+    const sec = Math.floor(s.elapsedMs / 1000);
+    sw.textContent = formatDuration(sec);
+    sw.style.backgroundColor = sec >= WARNING_SEC ? '#dc3545' : `rgba(255, 0, 0, ${sec / WARNING_SEC})`;
     if (duel) {
-      const o = $('[data-opp]'); if (o) o.textContent = duel.opp();
+      paintOpp(c, duel.opp());
       duel.sync({ progress: s.index, mistakes: s.mistakes, correct: s.correct, burned: 0, hints: 0, penaltySec: 0 });
     }
-  }
-  function refreshStats() {
-    const m = $('[data-mist]'); if (m) m.textContent = String(s.mistakes);
-  }
-  function type(d: string) {
-    if (!s.typeDigit(d)) return;
-    const a = $('[data-answer]'); if (a) { a.textContent = s.input; pulse(a, 'is-pop', 200); }
-    audio.click();
-  }
-  function back() {
-    s.backspace();
-    const a = $('[data-answer]'); if (a) a.textContent = s.input || '?';
-    audio.click();
-  }
-  function submit() {
-    const q = s.current;
+  };
+  const type = (d: string) => { if (!s) return; if (s.typeDigit(d)) { input.value = s.input; audio.click(); } };
+  const back = () => { if (!s) return; s.backspace(); input.value = s.input; audio.click(); };
+  const submit = () => {
+    if (!s) return;
     const r = s.submit();
-    const a = $('[data-answer]'), fb = $('[data-fb]');
-    if (r === 'empty') { pulse(a, 'is-shake'); audio.wrong(); if (fb) fb.textContent = 'Ketik jawaban dulu.'; return; }
+    if (r === 'empty') { qoToast('danger', 'Jawabannya masih kosong nih 😉'); return; }
     if (r === 'wrong') {
-      audio.wrong(); pulse(a, 'is-shake');
-      if (a) a.textContent = '?';
-      if (fb) { fb.className = 'feedback is-wrong'; fb.textContent = 'Belum tepat. Tidak ada penalti waktu. Coba lagi.'; }
-      refreshStats();
+      audio.wrong(); input.value = '';
+      input.classList.remove('wiggle-animation'); void input.offsetWidth; input.classList.add('wiggle-animation');
+      after(c, 400, () => input.classList.remove('wiggle-animation'));
       return;
     }
-    if (r === 'correct' && q) {
+    if (r === 'correct') {
       audio.correct();
-      if (a) { a.textContent = String(q.answer); a.classList.add('is-correct'); }
-      if (fb) { fb.className = 'feedback is-correct'; fb.textContent = `✓ Benar! ${q.a} × ${q.b} = ${q.answer}.`; }
-      after(c, 480, () => { if (s.advance()) finish(); else { paint(); } });
+      if (s.advance()) { finish(); return; }
+      showQ();
+      if (duel) duel.sync({ progress: s.index, mistakes: s.mistakes, correct: s.correct, burned: 0, hints: 0, penaltySec: 0 }, true);
     }
-  }
-  function table() {
-    const grid = document.createElement('div');
-    grid.className = 'mtable';
-    grid.innerHTML = Array.from({ length: 10 }, (_, i) => `<section><strong>Tabel ${i + 1}</strong>${
-      Array.from({ length: 10 }, (_, j) => `<span>${i + 1} × ${j + 1} = <b>${(i + 1) * (j + 1)}</b></span>`).join('')}</section>`).join('');
+  };
+  const table = () => {
     audio.hint();
-    void modal({ title: 'Tabel perkalian 1–10', subtitle: 'Hint ini gratis, tidak menambah waktu.', body: grid, wide: true });
-  }
-  function finish() {
-    c.timers.forEach((t) => { clearInterval(t); clearTimeout(t); });
+    const cells = Array.from({ length: 10 }, (_, i) => `<div class="multiplication-cell"><div class="multiplication-title">Tabel ${i + 1}</div>${
+      Array.from({ length: 10 }, (_, j) => `<div class="multiplication-line">${i + 1} x ${j + 1} = <strong>${(i + 1) * (j + 1)}</strong></div>`).join('')}</div>`).join('');
+    layer(c, qoModal({ id: 'hintModal', title: '📖 Tabel Perkalian 1-10', dialogCls: 'modal-xl', body: `<div class="multiplication-grid" id="multiplicationRow">${cells}</div>`,
+      footer: '<button type="button" class="btn-playful btn-playful-primary" data-dismiss>Tutup</button>' }));
+  };
+  const finish = () => {
+    if (!s) return;
+    c.timers.forEach((t) => clearInterval(t)); c.timers.clear();
     router.clearGuard();
-    if (duel) {
-      duel.finish({ progress: qs.length, mistakes: s.mistakes, correct: s.correct, burned: 0, hints: 0, penaltySec: 0, time: Math.round(s.totalMs) / 1000 });
-      return;
-    }
+    if (duel) { duel.finish({ progress: qs.length, mistakes: s.mistakes, correct: s.correct, burned: 0, hints: 0, penaltySec: 0, time: Math.round(s.totalMs) / 1000 }); return; }
     const cand: BoardRow = {
       name: store.profile().name, avatar: store.profile().avatar, timeMs: s.totalMs, score: s.correct, count: qs.length,
       mistakes: s.mistakes, hints: 0, burned: 0, meta: { label: `${s.mistakes} kesalahan` }
     };
     store.recordActivity({ game: 'multiply', label: `${cfg.title} · ${qs.length} soal`, value: formatDuration(s.totalMs / 1000) });
-    result(cfg, c, count, cand, [['Waktu', formatDuration(s.totalMs / 1000)], ['Benar', `${s.correct}/${qs.length}`], ['Kesalahan', String(s.mistakes)], ['Rata-rata/soal', `${(s.totalMs / qs.length / 1000).toFixed(1)} dtk`]], () => playMultiply(cfg, c, count));
-  }
-  function bind() {
-    const sig = c.ac.signal;
-    c.host.addEventListener('click', (e) => {
-      const t = e.target as HTMLElement;
-      if (t.closest('[data-exit]')) { void router.go('hub'); return; }
-      if (t.closest('[data-table]')) { table(); return; }
-      const k = t.closest<HTMLElement>('[data-key]')?.dataset.key;
-      if (!k) return;
-      if (k === 'clear') back(); else if (k === 'enter') submit(); else type(k);
-    }, { signal: sig });
-    document.addEventListener('keydown', (e) => {
-      if (document.querySelector('.modal')) return;
-      if (/^\d$/.test(e.key)) { e.preventDefault(); type(e.key); }
-      else if (e.key === 'Backspace') { e.preventDefault(); back(); }
-      else if (e.key === 'Enter') { e.preventDefault(); submit(); }
-    }, { signal: sig });
-  }
+    void endModal(cfg, c, count, cand, {
+      title: '🎉 Selesai!', saveLabel: '💾 Simpan Skor',
+      stats: `<div class="end-game-stat">⏱️ Waktu: <span>${formatDuration(s.totalMs / 1000)}</span></div><div class="end-game-stat">❌ Kesalahan: <span>${s.mistakes}</span></div>`,
+      insight: (rows) => insightTime(boardKey(cfg, count), cand, rows, 'g1'), again: () => playMultiply(cfg, c, count)
+    });
+  };
 
-  gate(cfg, c, '<p class="muted center" role="status">Bersiap…</p>', duel ? duel.leave : noop, begin, duel ? 'Duel dimulai…' : 'Kuis dimulai…', duel);
+  const sig = c.ac.signal;
+  bindExit(c, () => dashboard(cfg, c, count), duel);
+  c.host.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('#buttonHint')) { table(); return; }
+    const d = t.closest<HTMLElement>('.buttonKeypad'); if (d) { type(d.dataset.digit!); return; }
+    if (t.closest('.buttonDelete')) { back(); return; }
+    if (t.closest('.buttonStart')) submit();
+  }, { signal: sig });
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('.qo-layer .modal')) return;
+    if (/^\d$/.test(e.key)) { e.preventDefault(); type(e.key); }
+    else if (e.key === 'Backspace') { e.preventDefault(); back(); }
+    else if (e.key === 'Enter') { e.preventDefault(); submit(); }
+  }, { signal: sig });
+
+  gate(c, duel ? duel.leave : noop, () => {
+    s = new MultiplySession(qs, perf);
+    showQ(); tick(); every(c, 250, tick);
+  }, duel);
 }
 
 /* ============================ G3 · Lanjutan ============================ */
 function playAdvanced(cfg: QuizConfig, c: Ctl, count: number, qs: ChoiceQuestion[], duel?: DuelCtx): void {
-  let s: AdvancedSession;
+  reset(c);
+  let s: AdvancedSession | null = null;
+  let lastPen = 0;
+  let hintModal: QoModal | null = null;
   const $ = <T extends HTMLElement>(sel: string) => c.host.querySelector<T>(sel);
+  const opts = () => [...c.host.querySelectorAll<HTMLButtonElement>('.advmath-option-btn')];
+  const LV = [1, 2, 3] as HintLevel[];
+  c.host.innerHTML = page(META.advmath.viewId, `
+    ${topbar(`Soal 1 dari ${qs.length}`, 'advmathTimer', '00:00', 'advmathProgressBarFill', 'class="advmath-timer" role="timer" aria-label="Total waktu termasuk penalti"')}
+    <div class="advmath-penalty-row" aria-live="polite"><span class="advmath-penalty-chip" id="advmathPenaltyChip"></span></div>
+    ${oppBar}
+    <div class="question-row"><div id="advmathQuestionText" class="advmath-question-card"></div></div>
+    <div class="advmath-options-grid" id="advmathOptionsGrid">${[0, 1, 2, 3].map((i) => `<button type="button" class="advmath-option-btn" data-idx="${i}" disabled></button>`).join('')}</div>
+    <div class="advmath-burn-banner" id="advmathBurnBanner" style="display:none;" role="status">
+      <span class="advmath-burn-text">💀 Soal hangus. Pindah otomatis dalam <b id="advmathBurnCountdown">0</b> dtk</span>
+      <button type="button" class="btn-playful btn-playful-primary advmath-next-btn" data-next>Soal Berikutnya ▶</button></div>
+    <div class="advmath-hint-row" role="group" aria-label="Petunjuk (nambah waktu)">${LV.map((l) =>
+      `<button type="button" class="advmath-hint-btn" data-level="${l}" disabled><span class="advmath-hint-title">${l === 3 ? '🔥' : '💡'} Hint ${l}</span><span class="advmath-hint-cost">+${G3.hints[l].penalty} detik</span><span class="advmath-hint-status"></span></button>`).join('')}</div>
+    <p class="advmath-hint-note">Hint nambah waktu dan akses-nya dibatasi. Hint 3 = pembahasan, soal langsung hangus.</p>`);
 
-  const view = () => {
-    const q = s.current!;
-    return `
-    <div class="stats">
-      <div class="stat"><span>Waktu</span><strong data-timer>00:00</strong></div>
-      <div class="stat"><span>Penalti</span><strong data-pen>0 dtk</strong></div>
-      <div class="stat"><span>Soal</span><strong>${s.index + 1}/${qs.length}</strong></div>
-    </div>
-    <div class="bar" aria-hidden="true"><i style="width:${(s.index / qs.length) * 100}%"></i></div>
-    ${oppLine(duel)}
-    <section class="panel q">
-      <p class="q__meta">${esc(q.category)} · Kesalahan <span data-dots>${dots()}</span></p>
-      <p class="q__text">${esc(q.question)}</p>
-      <div class="opts">${q.options.map((o, i) =>
-        `<button class="opt" type="button" data-opt="${i}"><b>${LETTERS[i]}</b><span>${esc(o)}</span></button>`).join('')}</div>
-      <p class="feedback" data-fb role="status"></p>
-      <div class="hints">${([1, 2, 3] as HintLevel[]).map((l) =>
-        `<button class="btn btn--ghost hint" type="button" data-hint="${l}"><span>💡 Hint ${l}</span><small>+${G3.hints[l].penalty} dtk</small><em data-hs="${l}"></em></button>`).join('')}</div>
-      <p class="warn" data-burn hidden>Soal hangus. Lanjut otomatis dalam <b data-burn-n>0</b> dtk.</p>
-      <button class="btn btn--primary" type="button" data-next hidden>Lanjut</button>
-    </section>`;
+  const paintQ = () => {
+    if (!s?.current) return;
+    const q = s.current;
+    $('#advmathQuestionText')!.textContent = q.question;
+    opts().forEach((b, i) => { b.className = 'advmath-option-btn'; b.textContent = q.options[i] ?? ''; b.disabled = false; });
+    $('[data-prog]')!.textContent = `Soal ${s.index + 1} dari ${qs.length}`;
+    $('#advmathProgressBarFill')!.style.width = `${(s.index / qs.length) * 100}%`;
+    $('#advmathBurnBanner')!.style.display = 'none';
   };
-  const dots = () => [0, 1, 2].map((i) => `<i class="dot${i < s.wrongAttempts ? ' is-on' : ''}"></i>`).join('');
-
-  function paint() { c.closeHint?.(); c.host.innerHTML = shell(cfg, view()); tick(); }
-
-  function tick() {
-    const t = $('[data-timer]'); if (t) t.textContent = formatDuration(s.totalMs / 1000);
-    const p = $('[data-pen]'); if (p) p.textContent = `${s.penaltySec} dtk`;
+  const penalty = () => {
+    if (!s) return;
+    const d = s.penaltySec - lastPen; lastPen = s.penaltySec;
+    if (d <= 0) return;
+    const chip = $('#advmathPenaltyChip')!; chip.textContent = `+${d} detik`;
+    chip.classList.remove('is-visible'); void chip.offsetWidth; chip.classList.add('is-visible');
+    const tm = $('#advmathTimer')!; tm.classList.remove('is-penalty'); void tm.offsetWidth; tm.classList.add('is-penalty');
+  };
+  const tick = () => {
+    if (!s) return;
+    const txt = formatDuration(s.totalMs / 1000);
+    $('#advmathTimer')!.textContent = txt;
+    const ht = hintModal?.el.querySelector('[data-htimer]'); if (ht) ht.textContent = txt;
     if (duel) {
-      const o = $('[data-opp]'); if (o) o.textContent = duel.opp();
+      paintOpp(c, duel.opp());
       duel.sync({ progress: s.index, mistakes: s.mistakes, correct: s.correct, burned: s.burned, hints: s.hintsUsed, penaltySec: s.penaltySec });
     }
-    ([1, 2, 3] as HintLevel[]).forEach((l) => {
-      const b = $<HTMLButtonElement>(`[data-hint="${l}"]`); if (!b) return;
-      const left = s.hintSecondsLeft(l);
-      const st = $(`[data-hs="${l}"]`);
-      const dead = s.locked || s.burnedThisQuestion;
-      b.classList.toggle('is-active', left != null && left > 0 && !dead);
-      b.disabled = dead || (left != null && left === 0);
-      b.setAttribute('aria-disabled', String(b.disabled));
-      if (st) st.textContent = left == null ? '' : left > 0 ? `${left} dtk` : 'Hangus 🔥';
+    c.host.querySelectorAll<HTMLButtonElement>('.advmath-hint-btn').forEach((b) => {
+      const l = Number(b.dataset.level) as HintLevel;
+      const left = s!.hintSecondsLeft(l);
+      const st = b.querySelector('.advmath-hint-status')!;
+      const dead = s!.locked || s!.burnedThisQuestion;
+      b.classList.remove('is-active', 'is-expired', 'is-locked');
+      if (left != null && left > 0 && !dead) { b.classList.add('is-active'); st.textContent = `${left} dtk`; b.disabled = false; }
+      else if (left != null && left === 0) { b.classList.add('is-expired'); st.textContent = 'Hangus 🔥'; b.disabled = true; }
+      else if (dead) { b.classList.add('is-locked'); st.textContent = ''; b.disabled = true; }
+      else { st.textContent = ''; b.disabled = false; }
     });
-    const modalEl = document.querySelector<HTMLElement>('[data-hint-modal]');
-    if (modalEl) {
-      const lv = Number(modalEl.dataset.level) as HintLevel;
+    if (hintModal) {
+      const lv = Number(hintModal.el.dataset.level) as HintLevel;
       const left = s.hintSecondsLeft(lv) ?? 0;
-      const txt = modalEl.querySelector('[data-hc]'); if (txt) txt.textContent = left > 0 ? `Sisa akses: ${left} detik` : 'Akses hint sudah habis 🔥';
-      const m = modalEl.querySelector<HTMLElement>('[data-hm]'); if (m) m.style.width = `${Math.min(100, (left / G3.hints[lv].durationSec) * 100)}%`;
-      if (left === 0) c.closeHint?.();
+      const tx = hintModal.el.querySelector('[data-hc]'); if (tx) tx.textContent = left > 0 ? `Sisa akses: ${left} detik` : 'Akses hint sudah habis 🔥';
+      const f = hintModal.el.querySelector<HTMLElement>('[data-hm]'); if (f) f.style.width = `${Math.min(100, (left / G3.hints[lv].durationSec) * 100)}%`;
+      if (left === 0 && !s.burnedThisQuestion) hintModal.close();
     }
-    const burn = $('[data-burn]');
-    if (burn) {
+    const burn = $('#advmathBurnBanner')!;
+    if (s.burnedThisQuestion) {
       const remain = s.burnDeadline ? Math.max(0, Math.ceil((s.burnDeadline - Date.now()) / 1000)) : 0;
-      burn.hidden = !s.burnedThisQuestion || remain <= 0;
-      const n = burn.querySelector('b'); if (n) n.textContent = String(remain);
+      burn.style.display = ''; $('#advmathBurnCountdown')!.textContent = String(remain);
     }
-  }
-
-  function reveal(chosen: number) {
-    const q = s.current!;
-    c.host.querySelectorAll<HTMLButtonElement>('[data-opt]').forEach((b) => {
-      const i = Number(b.dataset.opt);
-      b.disabled = true;
-      if (i === q.correctIndex) b.classList.add('is-correct');
-      else if (i === chosen) b.classList.add('is-wrong');
-    });
-  }
-
-  function goNext() {
-    c.closeHint?.();
-    if (s.advance()) finish(); else paint();
-  }
-
-  function onBurn() {
-    reveal(-1);
-    const fb = $('[data-fb]'); if (fb) { fb.className = 'feedback is-wrong'; fb.textContent = `✕ Soal hangus. Jawaban benar: ${s.current!.options[s.current!.correctIndex]}`; }
-    const n = $<HTMLButtonElement>('[data-next]'); if (n) n.hidden = false;
-    after(c, s.burnWaitMs, goNext);
-  }
-
-  function choose(i: number) {
-    const q = s.current; if (!q) return;
+  };
+  const goNext = () => {
+    hintModal?.close();
+    if (!s) return;
+    if (s.advance()) finish(); else { paintQ(); tick(); }
+  };
+  const onBurn = () => {
+    const q = s!.current!;
+    opts().forEach((b, i) => { b.disabled = true; if (i === q.correctIndex) b.classList.add('is-reveal'); });
+    $('#advmathBurnBanner')!.style.display = '';
+    hintModal?.el.querySelector<HTMLElement>('[data-hburn]')?.removeAttribute('hidden');
+    const nx = hintModal?.el.querySelector<HTMLElement>('[data-hnext]'); if (nx) nx.hidden = false;
+    after(c, s!.burnWaitMs, goNext);
+  };
+  const choose = (i: number) => {
+    if (!s?.current) return;
     const r = s.choose(i);
     if (r === 'ignored') return;
-    const fb = $('[data-fb]');
+    const b = opts()[i]!;
     if (r === 'correct') {
-      audio.correct(); reveal(i);
-      if (fb) { fb.className = 'feedback is-correct'; fb.textContent = `✓ Benar! ${q.options[i]}.`; }
-      c.closeHint?.();
-      after(c, 450, goNext);
-      return;
+      audio.correct(); b.classList.add('is-correct'); opts().forEach((x) => { x.disabled = true; }); hintModal?.close();
+      after(c, 450, goNext); return;
     }
-    audio.wrong();
-    const b = $<HTMLButtonElement>(`[data-opt="${i}"]`);
-    if (b) { b.disabled = true; b.classList.add('is-wrong'); }
-    const d = $('[data-dots]'); if (d) d.innerHTML = dots();
-    if (r === 'burned') { if (fb) { fb.className = 'feedback is-wrong'; } onBurn(); }
-    else if (fb) { fb.className = 'feedback is-wrong'; fb.textContent = `Belum tepat. Penalti bertambah. Kesempatan ${3 - s.wrongAttempts} lagi.`; }
+    audio.wrong(); b.classList.add('is-wrong'); b.disabled = true;
+    penalty();
+    if (r === 'burned') onBurn();
     tick();
-  }
-
-  function hint(level: HintLevel) {
-    const q = s.current; if (!q) return;
+  };
+  const hint = (level: HintLevel) => {
+    const q = s?.current; if (!s || !q) return;
     const wasBurned = s.burnedThisQuestion;
     const r = s.openHint(level);
     if (r === 'ignored' || r === 'expired') return;
     if (r === 'new') audio.hint();
-    showHint(level, q);
+    penalty();
+    hintModal?.close();
+    const m = qoModal({
+      title: `💡 Hint ${level}`, dialogCls: 'modal-dialog-scrollable', cls: level === 3 ? 'is-level-3' : '',
+      body: `<div class="advmath-hint-countdown"><span data-hc></span><div class="progress-bar-track"><div class="progress-bar-fill" data-hm style="width:100%"></div></div></div>
+        <div class="advmath-hint-clue">${esc(q.clues?.[level - 1] ?? 'Periksa kembali hitunganmu.')}</div>
+        <p class="advmath-hint-penalty-info">Penalti +${G3.hints[level].penalty} detik udah masuk. Buka hint ini lagi nggak nambah penalti.</p>
+        <p class="advmath-hint-burn-note" data-hburn hidden>💀 Soal ini udah hangus, nggak bisa dijawab lagi.</p>`,
+      footer: `<button type="button" class="btn-playful btn-playful-primary" data-hnext hidden>Soal Berikutnya ▶</button><button type="button" class="btn-playful btn-playful-outline" data-dismiss>Tutup</button>`,
+      footerCls: 'flex-wrap justify-content-center gap-2',
+      onClose: () => { if (hintModal === m) hintModal = null; }
+    });
+    m.el.dataset.level = String(level); m.el.classList.add('advmath-hint-modal');
+    m.el.querySelector('.modal-header .btn-close')?.insertAdjacentHTML('beforebegin', `<span class="advmath-hint-modal-timer" title="Total waktu main (tetap jalan)">⏱ <span data-htimer>${formatDuration(s.totalMs / 1000)}</span></span>`);
+    m.el.querySelector('[data-hnext]')!.addEventListener('click', goNext);
+    hintModal = layer(c, m);
     if (!wasBurned && s.burnedThisQuestion) onBurn();
     tick();
-  }
-
-  function showHint(level: HintLevel, q: ChoiceQuestion) {
-    c.closeHint?.();
-    const body = document.createElement('div');
-    body.dataset.hintModal = '1'; body.dataset.level = String(level);
-    body.innerHTML = `<p class="clue">${esc(q.clues?.[level - 1] ?? 'Periksa kembali hitunganmu.')}</p>
-      <p class="tiny muted">Penalti +${G3.hints[level].penalty} detik sudah masuk. Buka lagi dalam jendela aktif tanpa penalti baru.</p>
-      <div class="meter"><div data-hm style="width:100%"></div></div><strong data-hc></strong>`;
-    void modal({ title: `💡 Hint ${level}`, subtitle: q.question, body, onMount: (_r, close) => { c.closeHint = close; tick(); } })
-      .then(() => { c.closeHint = null; });
-  }
-
-  function finish() {
-    c.timers.forEach((t) => { clearInterval(t); clearTimeout(t); });
+  };
+  const finish = () => {
+    if (!s) return;
+    c.timers.forEach((t) => clearInterval(t)); c.timers.clear();
     router.clearGuard();
-    if (duel) {
-      duel.finish({ progress: qs.length, mistakes: s.mistakes, correct: s.correct, burned: s.burned, hints: s.hintsUsed, penaltySec: s.penaltySec, time: Math.round(s.actualMs) / 1000 });
-      return;
-    }
+    if (duel) { duel.finish({ progress: qs.length, mistakes: s.mistakes, correct: s.correct, burned: s.burned, hints: s.hintsUsed, penaltySec: s.penaltySec, time: Math.round(s.actualMs) / 1000 }); return; }
     const cand: BoardRow = {
       name: store.profile().name, avatar: store.profile().avatar, timeMs: s.totalMs, score: s.correct, count: qs.length,
-      mistakes: s.mistakes, hints: s.hintsUsed, burned: s.burned,
-      meta: { label: `${s.burned} hangus · ${s.hintsUsed} hint · ${s.mistakes} kesalahan` }
+      mistakes: s.mistakes, hints: s.hintsUsed, burned: s.burned, meta: { label: `${s.burned} hangus · ${s.hintsUsed} hint · ${s.mistakes} kesalahan` }
     };
     store.recordActivity({ game: 'advmath', label: `${cfg.title} · ${qs.length} soal`, value: formatDuration(s.totalMs / 1000) });
-    result(cfg, c, count, cand, [
-      ['Waktu akhir', formatDuration(s.totalMs / 1000)], ['Waktu aktual', formatDuration(s.actualMs / 1000)], ['Penalti', `${s.penaltySec} dtk`],
-      ['Benar', `${s.correct}/${qs.length}`], ['Hangus', String(s.burned)], ['Hint', String(s.hintsUsed)], ['Kesalahan', String(s.mistakes)]
-    ], () => { const q2 = buildCategoryQuestions(banks.advmath!, count, g3Used); playAdvanced(cfg, c, count, q2); });
-  }
-
-  function bind() {
-    const sig = c.ac.signal;
-    c.host.addEventListener('click', (e) => {
-      const t = e.target as HTMLElement;
-      if (t.closest('[data-exit]')) { void router.go('hub'); return; }
-      const o = t.closest<HTMLElement>('[data-opt]'); if (o) { choose(Number(o.dataset.opt)); return; }
-      const h = t.closest<HTMLButtonElement>('[data-hint]'); if (h && !h.disabled) { hint(Number(h.dataset.hint) as HintLevel); return; }
-      if (t.closest('[data-next]')) goNext();
-    }, { signal: sig });
-    document.addEventListener('keydown', (e) => {
-      if (document.querySelector('.modal')) return;
-      const k = KEYS[e.key.toLowerCase()];
-      if (k !== undefined) { e.preventDefault(); choose(k); }
-      else if ((e.key === 'Enter' || e.key === ' ') && s.burnedThisQuestion) { e.preventDefault(); goNext(); }
-    }, { signal: sig });
-  }
-
-  const begin = () => {
-    s = new AdvancedSession(qs, perf);
-    paint(); bind();
-    every(c, 250, tick);
+    const st = s;
+    void endModal(cfg, c, count, cand, {
+      title: '🏁 Selesai!', saveLabel: '💾 Simpan Waktu',
+      stats: `<div class="end-game-stat end-game-stat-main">⏱ Total waktu: <span>${formatDuration(st.totalMs / 1000)}</span> <small>(${qs.length} soal)</small></div>
+        <div class="end-game-stat">🕒 Waktu aktual: <span>${formatDuration(st.actualMs / 1000)}</span></div>
+        <div class="end-game-stat">⛔ Total penalti: <span>+${formatDuration(st.penaltySec)}</span></div>
+        <div class="end-game-stat">✖ Jawaban salah: <span>${st.mistakes}</span></div>
+        <div class="end-game-stat">💡 Hint dibuka: <span>${st.hintsUsed}</span></div>
+        <div class="end-game-stat">💀 Soal hangus: <span>${st.burned}</span></div>`,
+      insight: (rows) => insightTime(boardKey(cfg, count), cand, rows, 'g3'),
+      again: () => { const q2 = buildCategoryQuestions(banks.advmath!, count, g3Used); playAdvanced(cfg, c, count, q2); }
+    });
   };
-  gate(cfg, c, '<p class="muted center" role="status">Bersiap…</p>', duel ? duel.leave : noop, () => { begin(); }, duel ? 'Duel dimulai…' : 'Kuis dimulai…', duel);
+
+  const sig = c.ac.signal;
+  bindExit(c, () => dashboard(cfg, c, count), duel);
+  c.host.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const o = t.closest<HTMLElement>('.advmath-option-btn'); if (o) { choose(Number(o.dataset.idx)); return; }
+    const h = t.closest<HTMLButtonElement>('.advmath-hint-btn'); if (h && !h.disabled) { hint(Number(h.dataset.level) as HintLevel); return; }
+    if (t.closest('[data-next]')) goNext();
+  }, { signal: sig });
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('.qo-layer .modal')) return;
+    const k = KEYS[e.key.toLowerCase()];
+    if (k !== undefined) { e.preventDefault(); choose(k); }
+    else if ((e.key === 'Enter' || e.key === ' ') && s?.burnedThisQuestion) { e.preventDefault(); goNext(); }
+  }, { signal: sig });
+
+  gate(c, duel ? duel.leave : noop, () => {
+    s = new AdvancedSession(qs, perf);
+    paintQ(); tick(); every(c, 250, tick);
+  }, duel);
 }
 
 /* ============================ G2 · 60 detik ============================ */
 function playRapid(cfg: QuizConfig, c: Ctl, bank: Bank, duel?: DuelCtx): void {
+  reset(c);
   const more = duel ? () => duel.questions as ChoiceQuestion[] : () => buildCategoryQuestions(bank, G2.buffer, g2Used, mulberry32(`more-${Date.now()}-${Math.random()}`));
-  let s: RapidSession;
+  let s: RapidSession | null = null;
+  let last: { q: ChoiceQuestion; status: 'correct' | 'burned' } | null = null;
   const $ = <T extends HTMLElement>(sel: string) => c.host.querySelector<T>(sel);
+  const opts = () => [...c.host.querySelectorAll<HTMLButtonElement>('.knowledge-option-btn')];
+  const sc = (v: number) => formatScore(v);
+  c.host.innerHTML = page(META.knowledge.viewId, `
+    <div class="streak-fx" id="knowledgeStreakFx" aria-hidden="true"></div>
+    ${topbar('Skor: 0,0', 'knowledgeTimer', '01:00', 'knowledgeTimerBarFill', 'role="timer"')}
+    <div class="knowledge-gain-row" aria-live="polite"><span class="knowledge-gain-chip" id="knowledgeGainChip"></span></div>
+    ${oppBar}
+    <div class="question-row"><div id="knowledgeQuestionText" class="knowledge-question-card"></div></div>
+    <div class="knowledge-options-grid" id="knowledgeOptionsGrid">${[0, 1, 2, 3].map((i) => `<button type="button" class="knowledge-option-btn" data-idx="${i}" disabled></button>`).join('')}</div>
+    <button type="button" class="btn-playful btn-playful-outline knowledge-hint-button" id="knowledgeHintButton" disabled>💡 Hint: hilangkan 2 opsi salah</button>
+    <details class="knowledge-recap" id="knowledgeRecap" open style="display:none;">
+      <summary class="knowledge-recap-title"><span data-recap-status>📖 Recap soal sebelumnya</span><span class="knowledge-recap-toggle" aria-hidden="true"></span></summary>
+      <div class="knowledge-recap-body"><p class="knowledge-recap-q" data-recap-q></p>
+        <p class="knowledge-recap-a"><span class="knowledge-recap-label">Jawaban benar:</span> <b data-recap-a></b></p>
+        <p class="knowledge-recap-expl" data-recap-e></p></div>
+    </details>`);
 
-  const view = () => {
-    const q = s.current!;
-    return `
-    <div class="stats">
-      <div class="stat"><span>Sisa</span><strong data-left>${formatDuration(Math.ceil(s.remainingSec))}</strong></div>
-      <div class="stat"><span>Skor</span><strong data-score>${formatScore(s.score)}</strong></div>
-      <div class="stat"><span>Beruntun</span><strong data-streak>${s.streak}</strong></div>
-    </div>
-    ${oppLine(duel)}
-    <div class="bar" aria-hidden="true"><i data-ring style="width:${(s.remainingSec / G2.duration) * 100}%"></i></div>
-    <section class="panel q">
-      <p class="q__meta">${esc(q.category)}</p>
-      <p class="q__text">${esc(q.question)}</p>
-      <div class="opts">${q.options.map((o, i) => {
-        if (s.removed.includes(i)) return `<button class="opt is-removed" type="button" disabled aria-hidden="true" tabindex="-1"><b>${LETTERS[i]}</b><span>${esc(o)}</span></button>`;
-        const wrong = s.wrongMarked.includes(i);
-        const open = s.expanded.has(i);
-        return `<button class="opt${wrong ? ' is-wrong' : ''}${open ? ' is-open' : ''}" type="button" data-opt="${i}" ${wrong ? `aria-expanded="${open}"` : ''}>
-          <b>${LETTERS[i]}</b><span>${esc(o)}</span>
-          ${wrong ? `<em class="cue">${open ? '▴ Tutup' : 'ⓘ Cek penjelasan'}</em><p class="explain" ${open ? '' : 'hidden'}>${esc(q.explanations?.[i] ?? 'Penjelasan buat opsi ini belum tersedia.')}</p>` : ''}
-        </button>`;
-      }).join('')}</div>
-      <p class="feedback" data-fb role="status"></p>
-      <p class="gain" data-gain aria-live="polite"></p>
-      <button class="btn btn--ghost" type="button" data-hint ${s.canHint ? '' : 'disabled'}>💡 Petunjuk (maks 0,3 poin)</button>
-    </section>`;
+  const paintOptions = () => {
+    if (!s?.current) return;
+    const q = s.current;
+    opts().forEach((b, i) => {
+      b.className = 'knowledge-option-btn'; b.style.visibility = s!.removed.includes(i) ? 'hidden' : ''; b.disabled = s!.removed.includes(i);
+      b.removeAttribute('aria-expanded');
+      const wrong = s!.wrongMarked.includes(i), open = s!.expanded.has(i);
+      b.innerHTML = `<span class="kn-opt-text">${esc(q.options[i] ?? '')}</span>` + (wrong
+        ? `<span class="kn-opt-cue">${open ? '▴ Tutup' : 'ⓘ Cek penjelasan'}</span><span class="kn-opt-explain"${open ? '' : ' hidden'}>${esc(q.explanations?.[i] ?? 'Penjelasan buat opsi ini belum ada.')}</span>` : '');
+      if (wrong) { b.classList.add('is-wrong'); b.classList.toggle('is-open', open); b.setAttribute('aria-expanded', String(open)); }
+    });
+    $<HTMLButtonElement>('#knowledgeHintButton')!.disabled = !s.canHint;
   };
-
-  function paint() { c.host.innerHTML = shell(cfg, view()); }
-
-  function tick() {
+  const paintQ = () => {
+    if (!s?.current) return;
+    $('#knowledgeQuestionText')!.textContent = s.current.question;
+    paintOptions();
+    $('[data-prog]')!.textContent = `Skor: ${sc(s.score)}`;
+    const rc = $('#knowledgeRecap')!;
+    if (!last) rc.style.display = 'none';
+    else {
+      $('[data-recap-status]')!.textContent = last.status === 'correct' ? '📖 Recap soal sebelumnya · ✅ Jawabanmu benar' : '📖 Recap soal sebelumnya · 💀 Soal hangus';
+      $('[data-recap-q]')!.textContent = last.q.question;
+      $('[data-recap-a]')!.textContent = last.q.options[last.q.correctIndex] ?? '';
+      $('[data-recap-e]')!.textContent = last.q.explanations?.[last.q.correctIndex] ?? 'Penjelasan buat jawaban ini belum ada.';
+      rc.style.display = 'block';
+    }
+  };
+  const gain = (text: string, tone: string) => {
+    const g = $('#knowledgeGainChip')!; g.textContent = text; g.className = 'knowledge-gain-chip';
+    void g.offsetWidth; g.classList.add(tone, 'is-visible');
+  };
+  const dt = (n: number) => sc(n / 10);
+  const streakFx = (bonus: number) => {
+    const level = bonus >= 100 ? 3 : bonus >= 70 ? 2 : 1;
+    const fx = $('#knowledgeStreakFx'), view = $('.view');
+    if (fx) { fx.className = 'streak-fx'; void fx.offsetWidth; fx.classList.add(`is-lvl-${level}`, 'is-on'); }
+    if (view) { view.classList.remove('is-streak-shake', 'shake-1', 'shake-2', 'shake-3'); void view.offsetWidth; view.classList.add('is-streak-shake', `shake-${level}`); after(c, 700, () => view.classList.remove('is-streak-shake', 'shake-1', 'shake-2', 'shake-3')); }
+    try { navigator.vibrate?.(level === 1 ? [80] : level === 2 ? [90, 40, 90] : [120, 40, 120, 40, 200]); } catch { /* abaikan */ }
+  };
+  const tick = () => {
+    if (!s) return;
     if (s.over) { finish(); return; }
+    const rem = Math.ceil(s.remainingSec);
+    $('#knowledgeTimer')!.textContent = formatDuration(rem);
+    $('#knowledgeTimerBarFill')!.style.width = `${(1 - s.remainingSec / G2.duration) * 100}%`;
     if (duel) {
-      const o = $('[data-opp]'); if (o) o.textContent = duel.opp();
+      paintOpp(c, duel.opp());
       duel.sync({ score: s.score, correct: s.correct, burned: s.burned, hints: s.hints, accuracy: s.answered ? Math.round((s.correct / s.answered) * 100) : 0 });
     }
-    const l = $('[data-left]'); if (l) l.textContent = formatDuration(Math.ceil(s.remainingSec));
-    const r = $('[data-ring]'); if (r) r.style.width = `${(s.remainingSec / G2.duration) * 100}%`;
-  }
-
-  function gain(text: string, tone: string) {
-    const g = $('[data-gain]'); if (g) { g.textContent = text; g.className = `gain ${tone}`; }
-  }
-
-  function afterResolve(delay: number) {
-    const sc = $('[data-score]'); if (sc) sc.textContent = formatScore(s.score);
-    after(c, delay, () => { if (s.over) return; s.advance(); paint(); });
-  }
-
-  function choose(i: number) {
-    const q = s.current; if (!q) return;
-    const had = s.streak;
+  };
+  const resolveNext = (ms: number) => {
+    $('[data-prog]')!.textContent = `Skor: ${sc(s!.score)}`;
+    $<HTMLButtonElement>('#knowledgeHintButton')!.disabled = true;
+    after(c, ms, () => { if (!s || s.over) return; s.advance(); paintQ(); if (duel) duel.sync({ score: s.score, correct: s.correct, burned: s.burned, hints: s.hints, accuracy: s.answered ? Math.round((s.correct / s.answered) * 100) : 0 }, true); });
+  };
+  const choose = (i: number) => {
+    if (!s?.current) return;
+    const q = s.current, had = s.streak;
     const r = s.choose(i);
-    const fb = $('[data-fb]');
     if (r.kind === 'ignored') return;
-    if (r.kind === 'toggle') { audio.click(); paint(); return; }
-    if (r.kind === 'correct') {
-      audio.correct();
-      c.host.querySelectorAll<HTMLButtonElement>('[data-opt]').forEach((b) => { b.disabled = true; });
-      $(`[data-opt="${i}"]`)?.classList.add('is-correct');
-      gain(`+${(r.gain / 10).toFixed(1).replace('.', ',')} poin${r.bonus ? ` + bonus ${(r.bonus / 10).toFixed(1).replace('.', ',')}` : ''}`, r.bonus ? 'is-bonus' : 'is-gain');
-      afterResolve(450);
+    const b = opts()[i]!;
+    if (r.kind === 'toggle') {
+      audio.click();
+      const exp = b.querySelector<HTMLElement>('.kn-opt-explain'), cue = b.querySelector('.kn-opt-cue');
+      if (exp && cue) { exp.hidden = !r.open; b.classList.toggle('is-open', r.open); b.setAttribute('aria-expanded', String(r.open)); cue.textContent = r.open ? '▴ Tutup' : 'ⓘ Cek penjelasan'; }
       return;
+    }
+    if (r.kind === 'correct') {
+      audio.correct(); b.classList.add('is-correct'); opts().forEach((x) => { x.disabled = true; });
+      gain(`+${dt(r.gain)}${r.bonus ? ` · bonus +${dt(r.bonus)} 🔥` : ''}`, r.bonus ? 'is-bonus' : 'is-gain');
+      if (r.bonus) streakFx(r.bonus);
+      last = { q, status: 'correct' };
+      resolveNext(450); return;
     }
     audio.wrong();
-    if (had > 0) gain('Streak putus', 'is-break');
     if (r.kind === 'burned') {
-      c.host.querySelectorAll<HTMLButtonElement>('[data-opt]').forEach((b) => { b.disabled = true; });
-      $(`[data-opt="${q.correctIndex}"]`)?.classList.add('is-correct');
-      gain('−1,0 poin', 'is-loss');
-      if (fb) { fb.className = 'feedback is-wrong'; fb.textContent = `Soal hangus · −1,0 poin. Jawaban benar: ${q.options[q.correctIndex]}`; }
-      afterResolve(650);
-      return;
+      b.classList.add('is-wrong'); opts().forEach((x) => { x.disabled = true; });
+      opts()[q.correctIndex]?.classList.add('is-correct');
+      gain('−1,0 soal hangus 💀', 'is-loss');
+      last = { q, status: 'burned' };
+      resolveNext(650); return;
     }
-    paint();
-    const fb2 = $('[data-fb]'); if (fb2) { fb2.className = 'feedback is-wrong'; fb2.textContent = 'Belum tepat. Ketuk opsi itu lagi untuk membaca penjelasan.'; }
-  }
-
-  function hint() {
+    if (had > 0) gain('Beruntun putus', 'is-break');
+    paintOptions();
+  };
+  const hint = () => {
+    if (!s) return;
     const had = s.streak;
-    const dropped = s.useHint();
-    if (!dropped) return;
-    audio.hint();
-    paint();
-    const fb = $('[data-fb]'); if (fb) fb.textContent = 'Petunjuk dipakai. Satu pengecoh tersisa. Poin maksimum soal ini 0,3.';
-    if (had > 0) gain('Streak putus', 'is-break');
-  }
-
-  function finish() {
-    if (c.dead) return;
-    c.timers.forEach((t) => { clearInterval(t); clearTimeout(t); });
+    if (!s.useHint()) return;
+    audio.hint(); paintOptions();
+    if (had > 0) gain('Beruntun putus', 'is-break');
+  };
+  const finish = () => {
+    if (!s || c.dead) return;
+    c.timers.forEach((t) => clearInterval(t)); c.timers.clear();
     router.clearGuard();
-    if (duel) {
-      duel.finish({ score: s.score, correct: s.correct, burned: s.burned, hints: s.hints, accuracy: s.answered ? Math.round((s.correct / s.answered) * 100) : 0 });
-      return;
-    }
+    const acc = s.answered ? Math.round((s.correct / s.answered) * 100) : 0;
+    if (duel) { duel.finish({ score: s.score, correct: s.correct, burned: s.burned, hints: s.hints, accuracy: acc }); return; }
     const cand: BoardRow = {
       name: store.profile().name, avatar: store.profile().avatar, score: s.score, correct: s.correct, hints: s.hints,
       burned: s.burned, count: s.answered, meta: { label: `${s.correct} benar · ${s.hints} hint · ${s.burned} hangus` }
     };
-    store.recordActivity({ game: 'knowledge', label: `${cfg.title} · 60 detik`, value: `${formatScore(s.score)} poin` });
-    result(cfg, c, 1, cand, [
-      ['Skor', formatScore(s.score)], ['Benar', String(s.correct)], ['Dijawab', String(s.answered)],
-      ['Akurasi', `${s.answered ? Math.round((s.correct / s.answered) * 100) : 0}%`], ['Beruntun terbaik', String(s.bestStreak)], ['Hint', String(s.hints)], ['Hangus', String(s.burned)]
-    ], () => playRapid(cfg, c, bank));
-  }
-
-  function bind() {
-    const sig = c.ac.signal;
-    c.host.addEventListener('click', (e) => {
-      const t = e.target as HTMLElement;
-      if (t.closest('[data-exit]')) { void router.go('hub'); return; }
-      const o = t.closest<HTMLElement>('[data-opt]'); if (o) { choose(Number(o.dataset.opt)); return; }
-      const h = t.closest<HTMLButtonElement>('[data-hint]'); if (h && !h.disabled) hint();
-    }, { signal: sig });
-    document.addEventListener('keydown', (e) => {
-      if (document.querySelector('.modal')) return;
-      const k = KEYS[e.key.toLowerCase()];
-      if (k !== undefined) { e.preventDefault(); choose(k); }
-      else if (e.key.toLowerCase() === 'h') { e.preventDefault(); hint(); }
-    }, { signal: sig });
-  }
-
-  const begin = () => {
-    s = new RapidSession(duel ? (duel.questions as ChoiceQuestion[]).slice() : buildCategoryQuestions(bank, G2.buffer, g2Used, mulberry32(`session-${Date.now()}-${Math.random()}`)), perf, more);
-    paint(); bind();
-    every(c, 100, tick);
+    store.recordActivity({ game: 'knowledge', label: `${cfg.title} · 60 detik`, value: `${sc(s.score)} poin` });
+    const st = s;
+    void endModal(cfg, c, 1, cand, {
+      title: "⏰ Time's up!", saveLabel: '💾 Simpan Skor',
+      stats: `<div class="end-game-stat end-game-stat-main">🏅 Skor: <span>${sc(st.score)}</span></div>
+        <div class="end-game-stat">✅ Jawaban benar: <span>${st.correct}</span></div>
+        <div class="end-game-stat">💡 Hint dipakai: <span>${st.hints}</span></div>
+        <div class="end-game-stat">💀 Soal hangus: <span>${st.burned}</span></div>`,
+      insight: (rows) => insightScore(boardKey(cfg, 1), cand, rows), again: () => playRapid(cfg, c, bank)
+    });
   };
-  gate(cfg, c, '<p class="muted center" role="status">Bersiap…</p>', duel ? duel.leave : noop, begin, 'Ronde 60 detik dimulai…', duel);
-}
 
-/* ============================ Hasil ============================ */
-function result(cfg: QuizConfig, c: Ctl, count: number, cand: BoardRow, stats: [string, string][], again: () => void): void {
-  c.ac.abort(); c.ac = new AbortController();
-  const key = boardKey(cfg, count);
-  const rank = store.rankFor(key, cand);
-  const max = boardConfig(key).max;
-  const qualifies = rank <= max;
-  audio[qualifies ? 'win' : 'lose']();
-  if (qualifies) confetti();
-  const guest = !store.isRegistered();
-  c.host.innerHTML = shell(cfg, `
-    <section class="panel result">
-      <p class="kicker">Selesai</p>
-      <h2>${qualifies ? `Masuk papan: peringkat #${rank}` : `Peringkat #${rank}, belum masuk ${max} besar`}</h2>
-      <dl class="stats stats--grid">${stats.map(([k, v]) => `<div class="stat"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-      ${guest ? '<p class="note" role="note">Mode tamu: skor ini tidak masuk papan global. Buat profil di Beranda.</p>' : ''}
-      <div class="row">
-        <button class="btn btn--primary btn--lg" type="button" data-save>Simpan skor</button>
-        <button class="btn btn--ghost" type="button" data-again>Main lagi</button>
-        <button class="btn btn--ghost" type="button" data-exit>Beranda</button>
-      </div>
-    </section>
-    <section class="panel"><h2>Papan peringkat</h2><div data-board></div></section>`);
-  void fillBoard(c.host.querySelector<HTMLElement>('[data-board]')!, cfg, key);
+  const sig = c.ac.signal;
+  bindExit(c, () => dashboard(cfg, c, 1), duel);
   c.host.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
-    if (t.closest('[data-exit]')) { void router.go('hub'); return; }
-    if (t.closest('[data-again]')) { again(); return; }
+    const o = t.closest<HTMLElement>('.knowledge-option-btn'); if (o) { choose(Number(o.dataset.idx)); return; }
+    if (t.closest('#knowledgeHintButton')) hint();
+  }, { signal: sig });
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('.qo-layer .modal')) return;
+    const k = KEYS[e.key.toLowerCase()];
+    if (k !== undefined) { e.preventDefault(); choose(k); }
+    else if (e.key.toLowerCase() === 'h') { e.preventDefault(); hint(); }
+  }, { signal: sig });
+
+  gate(c, duel ? duel.leave : noop, () => {
+    s = new RapidSession(duel ? (duel.questions as ChoiceQuestion[]).slice() : buildCategoryQuestions(bank, G2.buffer, g2Used, mulberry32(`session-${Date.now()}-${Math.random()}`)), perf, more);
+    paintQ(); tick(); every(c, 100, tick);
+  }, duel);
+}
+
+/* ============================ Hasil: modal selesai + simpan ============================ */
+interface EndOpts { title: string; saveLabel: string; stats: string; insight(rows: BoardRow[]): Insight; again(): void }
+
+async function endModal(cfg: QuizConfig, c: Ctl, count: number, cand: BoardRow, o: EndOpts): Promise<void> {
+  const key = boardKey(cfg, count);
+  const { rows } = await loadBoard(key).catch(() => ({ rows: [] as BoardRow[] }));
+  if (c.dead) return;
+  const ins = o.insight(rows);
+  audio[ins.qualifies ? 'win' : 'lose']();
+  if (ins.qualifies) qoConfetti();
+  let saved = false;
+  const m = layer(c, qoModal({
+    title: o.title, static: true, closeButton: false, bodyCls: 'text-center', footerCls: 'flex-wrap justify-content-center gap-2',
+    body: `${o.stats}${insightHtml(ins)}`,
+    footer: `<button type="button" class="btn-playful btn-playful-success" data-save>${o.saveLabel}</button>
+      <button type="button" class="btn-playful btn-playful-secondary" data-again>🔁 Main Lagi</button>
+      <button type="button" class="btn-playful btn-playful-outline" data-dash>🏠 Dashboard</button>`
+  }));
+  m.el.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('[data-dash]')) { m.close(); dashboard(cfg, c, count); return; }
+    if (t.closest('[data-again]')) { m.close(); o.again(); return; }
     const sv = t.closest<HTMLButtonElement>('[data-save]');
-    if (sv && !sv.disabled) {
-      sv.disabled = true; sv.textContent = 'Menyimpan…';
-      const r = store.addScore(key, cand);
+    if (sv && !saved && !sv.disabled) saveModal(c, cand, (name, avatar) => {
+      sv.disabled = true; sv.textContent = 'Menyimpan...';
+      const r = store.addScore(key, { ...cand, name, avatar });
       void r.saved.then((res) => {
         reportSave(res, r.rank);
-        sv.textContent = res.ok || res.skipped ? 'Tersimpan' : 'Coba simpan lagi';
-        sv.disabled = !!(res.ok || res.skipped);
-        const b = c.host.querySelector<HTMLElement>('[data-board]'); if (b && !c.dead) void fillBoard(b, cfg, key);
+        if (res.ok || res.skipped) { saved = true; sv.textContent = '✅ Tersimpan'; } else { sv.disabled = false; sv.textContent = o.saveLabel; }
       });
-    }
-  }, { signal: c.ac.signal });
+    });
+  });
+}
+
+function saveModal(c: Ctl, cand: BoardRow, onSave: (name: string, avatar: string) => void): void {
+  let avatar: string | null = cand.avatar ?? null;
+  const m = layer(c, qoModal({
+    title: '🏆 Simpan Skormu',
+    body: `<label for="playerName" class="save-record-label">Nama Pemain</label>
+      <input type="text" id="playerName" class="form-control playful-input" placeholder="Nama Kamu" maxlength="20" value="${esc(cand.name ?? '')}">
+      <label class="save-record-label">Pilih Avatar</label><div class="avatar-picker"></div>`,
+    footer: '<button type="button" class="btn-playful btn-playful-success" data-ok>Simpan</button>'
+  }));
+  avatarPicker(m.el.querySelector<HTMLElement>('.avatar-picker')!, avatar, (a) => { avatar = a; });
+  const input = m.el.querySelector<HTMLInputElement>('#playerName')!;
+  const go = () => {
+    const name = input.value.trim().slice(0, 20);
+    if (!name) { qoToast('danger', 'Isi namamu dulu ya 😉'); input.focus(); return; }
+    m.close(); onSave(name, avatar ?? AVATARS[0]!);
+  };
+  m.el.querySelector('[data-ok]')!.addEventListener('click', go);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
 }

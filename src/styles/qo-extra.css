@@ -1,0 +1,83 @@
+/* Tambahan untuk tema versi pertama (G1–3): font self-host, pengganti Bootstrap modal, penyesuaian pembungkus. */
+@font-face { font-family: 'Baloo 2'; font-weight: 500; font-style: normal; font-display: swap; src: url('../assets/fonts/baloo-2-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Baloo 2'; font-weight: 600; font-style: normal; font-display: swap; src: url('../assets/fonts/baloo-2-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Baloo 2'; font-weight: 700; font-style: normal; font-display: swap; src: url('../assets/fonts/baloo-2-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Baloo 2'; font-weight: 800; font-style: normal; font-display: swap; src: url('../assets/fonts/baloo-2-latin-800-normal.woff2') format('woff2'); }
+
+/* Pembungkus tema: bukan layout, hanya cakupan variabel + font + warna. */
+.qo { height: auto; min-height: 0; overflow-x: visible; }
+.qo-page { min-height: 100dvh; display: flex; flex-direction: column; }
+.qo-page > .view { flex: 1 1 auto; }
+body:has(.qo-page) { min-height: 100dvh; }
+body:has(.qo-page) .skip, body:has(.qo-page) .site-header { display: none; }
+body:has(.qo-page)::before { will-change: auto; inset: 0; }
+body.qo-modal-open { overflow: hidden; }
+.qo .view { min-height: 100dvh; }
+.qo .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Pengganti minimal Bootstrap modal (hanya yang dipakai markup asli). */
+.qo-layer { position: relative; z-index: 1050; }
+.qo-layer .modal-backdrop { position: fixed; inset: 0; z-index: 1050; background: #000; opacity: .55; animation: qo-soft .18s var(--ease-out, ease-out); }
+.qo-layer .modal { position: fixed; inset: 0; z-index: 1055; display: block; overflow-x: hidden; overflow-y: auto; outline: 0; }
+.qo-layer .modal-dialog { position: relative; width: auto; max-width: 31.25rem; margin: 1.75rem auto; pointer-events: none; animation: qo-sheet .22s var(--ease-out, ease-out); }
+.qo-layer .modal-dialog-centered { display: flex; align-items: center; min-height: calc(100% - 3.5rem); }
+.qo-layer .modal-dialog-scrollable .modal-body { overflow-y: auto; }
+.qo-layer .modal-xl, .qo-layer .modal-lg { max-width: 50rem; }
+.qo-layer .modal-content { position: relative; display: flex; flex-direction: column; width: 100%; pointer-events: auto; outline: 0; max-height: calc(100dvh - 2rem); }
+.qo-layer .modal-header, .qo-layer .modal-footer { display: flex; align-items: center; flex-shrink: 0; }
+.qo-layer .modal-header { justify-content: space-between; }
+.qo-layer .modal-footer { justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
+.qo-layer .modal-body { position: relative; flex: 1 1 auto; overflow-y: auto; }
+.qo-layer .modal-title { margin: 0; line-height: 1.3; }
+.qo-layer .fs-5 { font-size: 1.25rem; }
+.qo-layer .text-center { text-align: center; }
+.qo-layer .flex-wrap { flex-wrap: wrap; }
+.qo-layer .justify-content-center { justify-content: center; }
+.qo-layer .gap-2 { gap: .5rem; }
+.qo-layer .btn-close { box-sizing: content-box; width: 1rem; height: 1rem; padding: .5rem; border: 0; border-radius: .5rem; background: transparent url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23000'%3e%3cpath d='M.293.293a1 1 0 0 1 1.414 0L8 6.586 14.293.293a1 1 0 1 1 1.414 1.414L9.414 8l6.293 6.293a1 1 0 0 1-1.414 1.414L8 9.414l-6.293 6.293a1 1 0 0 1-1.414-1.414L6.586 8 .293 1.707a1 1 0 0 1 0-1.414z'/%3e%3c/svg%3e") center / 1rem no-repeat; opacity: .6; cursor: pointer; }
+.qo-layer .btn-close:hover { opacity: 1; }
+.qo-layer .form-control { display: block; width: 100%; }
+@keyframes qo-soft { from { opacity: 0; } to { opacity: .55; } }
+@keyframes qo-sheet { from { opacity: 0; transform: translateY(.75rem) scale(.98); } to { opacity: 1; transform: none; } }
+@media (max-width: 36em) { .qo-layer .modal-dialog { margin: .75rem; } .qo-layer .modal-dialog-centered { min-height: calc(100% - 1.5rem); } }
+@media (prefers-reduced-motion: reduce) { .qo-layer .modal-dialog, .qo-layer .modal-backdrop { animation: none; } }
+
+/* Zoom desktop: tinggi minimum diatur oleh .qo-page (tanpa zoom) agar tidak ikut terkali zoom. */
+.qo-page > .view.active { min-height: 0; flex: 1 1 auto; }
+
+/* Layar pendek landscape (HP diputar): padatkan agar satu layar tanpa scroll. Target sentuh tetap ≥ 2.75rem. */
+@media (orientation: landscape) and (max-height: 30em) {
+  .qo-page > .view.active { padding: .375rem .75rem .5rem; max-width: 100%; }
+  .qo .game-topbar { margin-bottom: .125rem; }
+  .qo .advmath-penalty-row, .qo .knowledge-gain-row { min-height: 0; height: 1rem; margin: 0; }
+  .qo .question-row { margin: .25rem 0; }
+  .qo #advmathQuestionText, .qo #knowledgeQuestionText { font-size: clamp(.8125rem, 3.4vh, 1rem); line-height: 1.2; padding: .4rem .75rem; min-height: 0; }
+  .qo #question { font-size: clamp(1.5rem, 9vh, 2.25rem); padding: .25rem 1rem; }
+  .qo .advmath-options-grid, .qo .knowledge-options-grid { gap: .375rem; margin: .125rem 0; }
+  .qo .advmath-option-btn, .qo .knowledge-option-btn { min-height: 2.75rem; padding: .25rem .5rem; }
+  .qo .advmath-hint-row { gap: .375rem; margin: .25rem 0 0; }
+  .qo .advmath-hint-btn { min-height: 2.75rem; padding: .125rem .25rem; }
+  .qo .advmath-hint-note, .qo .knowledge-recap { display: none !important; }
+  .qo .knowledge-hint-button { min-height: 2.75rem; margin-top: .25rem; }
+  .qo #gameView.active { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; column-gap: 1rem; align-items: center; }
+  .qo #gameView > .game-topbar { grid-column: 1 / -1; }
+  .qo #gameView > .duel-opponent-bar, .qo #gameView > .duel-disconnect-banner { grid-column: 1 / -1; }
+  .qo #gameView > .question-row { grid-column: 1; grid-row: 2; justify-content: center; }
+  .qo #gameView > .keypad-wrapper { grid-column: 2; grid-row: 2; }
+  .qo #gameView .keypad { gap: .375rem; }
+  .qo #gameView .keypad-btn { min-height: 2.75rem; }
+  .qo #gameView .answer-input { min-height: 2.75rem; margin-bottom: .375rem; }
+}
+
+/* Dialog konfirmasi keluar milik router harus tampil di atas modal duel. */
+body > .modal { z-index: 1100; }
+
+/* Font besar (24px) di layar sempit: judul/aksi dashboard boleh turun baris, aturan skor tidak melebar. */
+.qo .dashboard-header { flex-wrap: wrap; }
+.qo .dashboard-heading { min-width: 0; flex: 1 1 9rem; }
+.qo .dashboard-heading h1 { overflow-wrap: anywhere; }
+.qo .score-rules-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
+.qo .score-rule { min-width: 0; }
+.qo .score-rule-text { min-width: 0; overflow-wrap: anywhere; }
+.qo .knowledge-options-grid, .qo .advmath-options-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.qo .knowledge-option-btn, .qo .advmath-option-btn { min-width: 0; overflow-wrap: anywhere; }
