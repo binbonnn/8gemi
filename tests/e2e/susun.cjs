@@ -94,9 +94,8 @@ const rack = (p) => p.$$eval('.su-tile', (t) => t.map((x) => x.firstChild.textCo
   ok('level: dokumen kedua + label Kampanye', lk.length === 2, String(lk.length));
   const dl = (await Promise.all(lk.map((k) => doc(p, k.slice(7))))).find((d) => /Kampanye/.test(d.mode));
   ok('level: mode sah', !!dl && dl.mode === 'Kampanye · Level 1', JSON.stringify(dl));
-  await p.click('[data-su="home"]'); await p.click('[data-v="stats"]'); await p.waitForSelector('.su-badges');
-  ok('statistik: 7 lencana', (await p.locator('.su-badge').count()) === 7);
-  ok('statistik: lencana pertama diraih', (await p.locator('.su-badge--earned').count()) >= 1);
+  await p.click('[data-su="home"]'); await p.click('[data-v="stats"]'); await p.waitForSelector('.lb__tab');
+  ok('papan: 6 tab, tanpa lencana', (await p.locator('.lb__tab').count()) === 6 && (await p.locator('.su-badge').count()) === 0);
   ok('statistik: tanpa overflow', !(await overflow(p)));
   ok('tanpa galat konsol', errs.length === 0, errs.join(' | ').slice(0, 300));
   console.log(log.join('\n')); if (fails.length) console.log(fails.join('\n'));

@@ -72,8 +72,8 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await p.click('[data-rf-toggle="colorBlind"]');
 
   // Statistik
-  await p.click('[data-rf-mode="stat"]'); await p.waitForSelector('.rf-stats');
-  ok('statistik tampil + tanpa overflow', (await p.locator('.rf-stats .stat').count()) === 4 && !(await overflow(p)));
+  await p.click('[data-rf-mode="stat"]'); await p.waitForSelector('.lb__tab');
+  ok('papan tampil + tanpa overflow', (await p.locator('.lb__tab').count()) === 2 && !(await overflow(p)));
   await p.click('[data-rf-home]');
 
   // Kalibrasi

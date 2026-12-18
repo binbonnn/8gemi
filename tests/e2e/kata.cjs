@@ -59,9 +59,9 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await p.click('[data-ka="harian"]'); await p.waitForTimeout(300);
   ok('harian: tidak bisa diulang', (await p.locator('.ka-board').count()) === 0 && /sudah dimainkan/i.test(await p.locator('body').innerText()));
   // Statistik
-  await p.click('[data-ka="stats"]'); await p.waitForSelector('.ka-badges');
-  ok('statistik: 10 lencana', (await p.locator('.ka-badge').count()) === 10);
-  ok('statistik: lencana pertama diraih', (await p.locator('.ka-badge.is-owned').count()) >= 1);
+  await p.click('[data-ka="papan"]'); await p.waitForSelector('.lb__tab');
+  ok('papan: tab ada, lencana tidak ada', (await p.locator('.lb__tab').count()) === 3 && (await p.locator('.ka-badge').count()) === 0);
+  await p.waitForSelector('.lb__pod, .empty'); ok('papan: skor tampil di podium', (await p.locator('.lb__pod--1 .lb__name').count()) === 1);
   ok('statistik: tanpa overflow', !(await overflow(p)));
   await p.click('[data-ka="home"]');
   // Ekspedisi

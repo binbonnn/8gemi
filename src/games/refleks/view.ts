@@ -12,6 +12,7 @@ import { DAILY_TRIALS, MARATHON_MS, UJI_TRIALS, calibrationOffset, dailyKey, dai
 import { arenaShell, fmtInt, fmtMs, haptic, num, prefs, putPrefs, shell } from './layout';
 import { runTrial } from './arena';
 import { duelHome, type DuelHost } from './duel';
+import { lbBind, lbHtml, type LbOpts } from '../../core/leaderboard';
 
 /* Duel Refleks: solo (Uji, Maraton, Harian), kalibrasi, statistik. Arena di arena.ts, duel online di duel.ts. */
 
@@ -88,7 +89,7 @@ function mount(c: Ctl, code?: string): void {
       ${L ? mode('maraton', '∞', 'Maraton 60 Detik', 'Keempat tantangan bergilir. Kombo sampai ×5.', 'SOLO') : ''}
       ${L ? mode('harian', '◷', 'Harian', '7 percobaan dari benih WIB yang sama untuk semua.', 'HARIAN') : ''}
       ${mode('duel', '⚔', 'Duel Online', 'Klasik, Campur, atau Taktis dengan kartu rahasia.', 'ONLINE')}
-      ${mode('stat', '▤', 'Statistik', 'Rekor per tantangan dan papan global.', 'DATA')}
+      ${mode('stat', '▤', 'Papan Peringkat', 'Skor tertinggi solo dan harian.', 'PERINGKAT')}
     </div>
     <div class="rf-toggles" role="group" aria-label="Pengaturan">
       ${toggle('colorBlind', '◐ Buta warna', p.colorBlind)}${toggle('haptics', '≋ Getar', p.haptics)}${toggle('debug', '⌗ Debug t0', p.debug)}
@@ -240,25 +241,16 @@ function mount(c: Ctl, code?: string): void {
       <div class="rf-actions"><button class="btn btn--primary" type="button" data-rf-share>Bagikan teks</button><button class="btn btn--ghost" type="button" data-rf-home>Kembali</button></div></section>`);
   }
 
-  /* ---------- Statistik ---------- */
+  /* ---------- Papan peringkat ---------- */
   function stats(): void {
-    const solo = store.board('refleks:solo'), daily = store.board('refleks:daily');
-    const wins = store.duelWins('refleks').reduce((a, r) => a + r.wins, 0);
-    const act = store.activity().filter((a) => a.game === 'refleks').slice(0, 10);
-    const list = (rows: BoardRow[]) => rows.length ? `<ol class="board">${rows.map((r, i) => `<li><span class="board__rank">#${i + 1}</span><span class="board__who"><span aria-hidden="true">${esc(r.avatar ?? '🦊')}</span> ${esc(r.name ?? 'Pemain')}</span><strong>${fmtInt(r.score ?? 0)}</strong><small>${esc(r.mode ?? '')}${r.avg ? ' · ' + fmtMs(r.avg) : ''}</small></li>`).join('')}</ol>` : '<p class="empty">Belum ada skor.</p>';
-    paint(c, `<section class="panel rf-stats"><p class="kicker">Statistik</p><h2>Seberapa konsisten kamu?</h2>
-      <div class="stats"><div class="stat"><span>Rekor solo</span><strong>${solo[0] ? fmtInt(solo[0].score ?? 0) : '—'}</strong></div><div class="stat"><span>Rekor harian</span><strong>${daily[0] ? fmtInt(daily[0].score ?? 0) : '—'}</strong></div>
-      <div class="stat"><span>Menang duel</span><strong>${wins}</strong></div><div class="stat"><span>Gelar T1</span><strong class="tiny">${esc(prefs().bestT1 ? K.rankTitle(prefs().bestT1) : '—')}</strong></div></div>
-      <h3>Rekor rata-rata per tantangan</h3><div class="rf-list">${TYPES.map((t) => { const r = solo.find((x) => (x.mode ?? '').endsWith(t)); return `<div><span>${t} · ${esc(TYPE_NAMES[t])}</span><strong>${r?.avg ? fmtMs(r.avg) : '—'}</strong></div>`; }).join('')}</div>
-      <h3>Papan lokal · solo</h3>${list(solo.slice(0, 5))}<h3>Papan lokal · harian</h3>${list(daily.slice(0, 5))}
-      <h3>Papan global · solo</h3><div data-rf-g1><p class="muted">${cloudEnabled() ? 'Memuat…' : 'Server belum dikonfigurasi.'}</p></div>
-      <h3>Papan global · harian</h3><div data-rf-g2><p class="muted">${cloudEnabled() ? 'Memuat…' : 'Server belum dikonfigurasi.'}</p></div>
-      <h3>Sesi terakhir</h3><div class="rf-list">${act.length ? act.map((a) => `<div><span>${esc(a.label)}</span><strong>${esc(a.value)}</strong></div>`).join('') : '<p class="muted">Belum ada sesi.</p>'}</div>
-      <div class="rf-actions"><button class="btn btn--ghost" type="button" data-rf-home>Kembali</button></div></section>`);
-    if (!cloudEnabled()) return;
-    for (const [k, sel] of [['refleks:solo', '[data-rf-g1]'], ['refleks:daily', '[data-rf-g2]']] as const) {
-      void fetchBoard(k).then((rows) => { const n = c.host.querySelector(sel); if (n && !c.dead) n.innerHTML = rows.length ? list(rows) : '<p class="empty">Belum ada skor global atau gagal dimuat.</p>'; });
-    }
+    const ks = MODE_LENGKAP ? ['refleks:solo', 'refleks:daily'] : ['refleks:solo'];
+    const o: LbOpts = {
+      title: 'Refleks tercepat', hint: 'Skor tertinggi per mode.', globalOn: cloudEnabled(),
+      tabs: ks.map((k) => ({ key: k, label: k === 'refleks:solo' ? 'Solo' : 'Harian', fetch: () => fetchBoard(k), local: () => store.board(k) })),
+      value: (r) => `${fmtInt(r.score ?? 0)} poin`, sub: (r) => (r.avg ? `rata-rata ${fmtMs(r.avg)}` : '')
+    };
+    paint(c, `${lbHtml(o)}<div class="rf-actions"><button class="btn btn--primary" type="button" data-rf-home>Kembali</button></div>`);
+    lbBind(c.host, o, () => !c.dead);
   }
 
   /* ---------- Kalibrasi ketuk-irama ---------- */

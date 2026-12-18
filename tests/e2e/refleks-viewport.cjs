@@ -36,7 +36,7 @@ const log = [], fails = [];
       await p.evaluate(() => document.querySelector('[data-exit]')?.click()); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('.cards');
       await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-rf-mode]');
     }
-    await p.click('[data-rf-mode="stat"]'); await p.waitForSelector('.rf-stats'); await audit('statistik'); await p.click('[data-rf-home]');
+    await p.click('[data-rf-mode="stat"]'); await p.waitForSelector('.lb__tab'); await audit('papan'); await p.click('[data-rf-home]');
     await p.click('[data-rf-calibrate]'); await p.waitForSelector('[data-rf-arena]'); await audit('kalibrasi');
     await p.evaluate(() => document.querySelector('[data-exit]')?.click()); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('.cards');
     await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-rf-mode]');

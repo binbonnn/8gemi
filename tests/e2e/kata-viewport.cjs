@@ -30,7 +30,7 @@ const log = [], fails = [];
     await p.click('[data-ka="latihan"]'); await p.waitForSelector('.ka-board');
     await p.keyboard.type('abadi'); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.keyboard.type('abc'); await audit('latihan-main');
     await back();
-    await p.click('[data-ka="stats"]'); await p.waitForSelector('.ka-badges'); await audit('statistik'); await p.click('[data-ka="home"]');
+    await p.click('[data-ka="papan"]'); await p.waitForSelector('.lb__tab'); await audit('papan'); await p.click('[data-ka="home"]');
     await p.click('[data-ka="ekspedisi"]'); await p.waitForSelector('.ka-board'); await audit('ekspedisi-main');
     await back();
     await p.click('[data-ka="sandi"]'); await p.waitForSelector('[data-ka="buat-room"]'); await audit('duel-pilih');

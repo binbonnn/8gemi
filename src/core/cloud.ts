@@ -241,7 +241,7 @@ export async function fetchBoard(key: string): Promise<BoardRow[]> {
         id: d.id, uid: x.uid, name: x.name, avatar: x.avatar,
         score: x.score ?? 0, timeMs: x.time != null ? Math.round(Number(x.time) * 1000) : null,
         mistakes: x.mistakes, hints: x.hints, burned: x.burned, correct: x.correct,
-        avg: x.avg, consistency: x.consistency, mode: x.mode, date: x.ts ? new Date(Number(x.ts)).toISOString() : undefined
+        avg: x.avg, consistency: x.consistency, mode: x.mode, percobaan: x.percobaan, panjang: x.panjang, kata: x.kata, bintang: x.bintang, date: x.ts ? new Date(Number(x.ts)).toISOString() : undefined
       } satisfies BoardRow;
     });
   } catch (e) {

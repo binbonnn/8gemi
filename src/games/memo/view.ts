@@ -10,6 +10,7 @@ import { enabled as cloudEnabled } from '../../core/cloud';
 import * as Core from './core';
 import { MemoRun, makeCfg, type Style } from './session';
 import { Phases } from './phases';
+import { lbBind, lbHtml, type LbOpts } from '../../core/leaderboard';
 import { ACH, localBoard, remoteKey } from './data';
 import { checkName, fetchBoard, getProfile, registerProfile, saveSession, type MemoProfile, type MemoSave } from './cloud';
 import type { Item, Round, Session, SessionStatus } from './types';
@@ -60,6 +61,15 @@ function lobby(c: Ctl): void {
   const best = store.board('memo')[0];
   const daily = store.board('memo:daily')[0];
   const played = store.getDaily(Core.dateKey());
+  const memoLb = (): LbOpts => ({
+    title: 'Pengingat terbaik', hint: 'Skor tertinggi. Tab global mengikuti mode dan kesulitan yang dipilih.', globalOn: cloudEnabled(),
+    tabs: [
+      { key: 'global', label: 'Global · mode terpilih', fetch: async () => { const r = await fetchBoard(remoteKey({ type: 'standard', mode: prefs.mode, diff: prefs.diff, plannedRounds: prefs.rounds, dateKey: null })); return r.ok ? r.rows : []; }, local: () => store.board('memo') },
+      { key: 'memo', label: 'Lokal · semua sesi', local: () => store.board('memo') },
+      { key: 'memo:daily', label: 'Lokal · harian', local: () => store.board('memo:daily') }
+    ],
+    value: (r) => `${formatScore(r.score ?? 0)} poin`, sub: (r) => r.meta?.label ?? ''
+  });
   c.host.innerHTML = shell(`
     <section class="panel hero">
       <p class="kicker">Memori kosmik · 6 mode</p>
@@ -107,15 +117,8 @@ function lobby(c: Ctl): void {
       <li>Skor ronde: dasar 100 × kesulitan × kombo, bonus kecepatan, bonus tanpa petunjuk, dan bonus sempurna. Petunjuk memotong 20 poin.</li>
       <li>Modifier di luar latihan muncul otomatis sesuai aturan inti.</li>
     </ul>` : ''}</section>
-    ${L ? `<section class="panel"><h2>Papan lokal</h2><div data-board-local>${boardList(store.board('memo').slice(0, 5))}</div></section>
-    <section class="panel"><h2>Papan global · mode terpilih</h2><div data-board-global><p class="muted" role="status">Memuat papan…</p></div></section>` : ''}`);
-  const box = c.host.querySelector<HTMLElement>('[data-board-global]');
-  if (!box) { /* tampilan sederhana: solo tidak tercatat, tanpa papan */ }
-  else if (!cloudEnabled()) box.innerHTML = '<p class="tiny muted">Mode lokal: papan global tidak aktif.</p>';
-  else void fetchBoard(remoteKey({ type: 'standard', mode: prefs.mode, diff: prefs.diff, plannedRounds: prefs.rounds, dateKey: null })).then((r) => {
-    if (!box.isConnected) return;
-    box.innerHTML = !r.ok ? `<p class="tiny muted">Papan global belum bisa dimuat: ${esc(r.reason)}</p>` : r.rows.length ? boardList(r.rows) : '<p class="empty">Belum ada skor untuk kategori ini.</p>';
-  });
+    ${L ? lbHtml(memoLb()) : ''}`);
+  if (L) lbBind(c.host, memoLb(), () => !c.dead);
   if (!guest && cloudEnabled()) loadProfile(c);
   c.host.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;

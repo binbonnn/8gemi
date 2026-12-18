@@ -37,7 +37,7 @@ const log = [], fails = [];
     await p.click('[data-su="home"]'); await p.waitForSelector('[data-v="level"]');
     await p.click('[data-v="level"]'); await p.waitForSelector('.su-levels'); await audit('level');
     await p.click('[data-su="home"]');
-    await p.click('[data-v="stats"]'); await p.waitForSelector('.su-badges'); await audit('statistik');
+    await p.click('[data-v="stats"]'); await p.waitForSelector('.lb__tab'); await audit('papan');
     if (!tiles) fails.push('FAIL tanpa ubin');
     if (errs.length) fails.push(`FAIL ${w}x${h} f${f} error ${errs[0]}`);
     await ctx.close();

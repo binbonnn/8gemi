@@ -37,15 +37,15 @@ const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n}
   ok('refleks: judul Main solo', (await p.locator('[data-rf-mode="uji"]').innerText()).includes('Main solo'));
   ok('refleks: tanpa statistik harian', !/Harian|Maraton/.test(await body()));
   await p.click('[data-rf-mode="uji"]'); ok('refleks: Main solo membuka pilihan tantangan', (await n('[data-rf-type]')) === 4);
-  await open('refleks'); await p.click('[data-rf-mode="stat"]'); await p.waitForTimeout(300); ok('refleks: statistik terbuka', /Statistik|Rekor/.test(await body()));
+  await open('refleks'); await p.click('[data-rf-mode="stat"]'); await p.waitForTimeout(300); ok('refleks: papan peringkat terbuka (tanpa statistik)', /Papan peringkat/.test(await body()) && (await n('.lb__tab')) > 0);
 
   // KATA
   await open('kata');
   const ka = await p.locator('.ka-mode').evaluateAll((e) => e.map((x) => x.dataset.ka));
-  ok('kata: mode = latihan, sandi, coop, stats', JSON.stringify(ka) === JSON.stringify(['latihan', 'sandi', 'coop', 'stats']), JSON.stringify(ka));
+  ok('kata: mode = latihan, sandi, coop, papan', JSON.stringify(ka) === JSON.stringify(['latihan', 'sandi', 'coop', 'papan']), JSON.stringify(ka));
   ok('kata: judul Main solo', (await p.locator('[data-ka="latihan"]').innerText()).includes('Main solo'));
   ok('kata: tanpa harian/ekspedisi', !/Misi Harian|Ekspedisi/.test(await body()));
-  await p.click('[data-ka="stats"]'); await p.waitForTimeout(300); ok('kata: statistik & lencana terbuka', /Lencana/.test(await body()));
+  await p.click('[data-ka="papan"]'); await p.waitForTimeout(300); ok('kata: papan peringkat terbuka, tanpa lencana', /Papan peringkat/.test(await body()) && !/Lencana/.test(await body()));
   await open('kata'); await p.click('[data-ka="latihan"]'); await p.waitForTimeout(400); ok('kata: Main solo memulai papan', (await n('.ka-tile')) > 0);
 
   // SUSUN
@@ -54,8 +54,8 @@ const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n}
   ok('susun: mode = bebas, race, coop, stats', JSON.stringify(su) === JSON.stringify(['bebas', 'race', 'coop', 'stats']), JSON.stringify(su));
   ok('susun: judul Main solo', (await p.locator('[data-v="bebas"]').innerText()).includes('Main solo'));
   ok('susun: tanpa harian/level/panjang/streak', !/Tantangan Harian|30 Level|Kata Panjang|Streak harian/.test(await body()));
-  ok('susun: ringkasan lencana tetap ada', /Lencana: \d+\/\d+/.test(await body()));
-  await p.click('[data-v="stats"]'); await p.waitForTimeout(400); ok('susun: statistik + lencana', (await n('.su-badge')) > 0);
+  ok('susun: tanpa ringkasan lencana', !/Lencana/.test(await body()));
+  await p.click('[data-v="stats"]'); await p.waitForTimeout(400); ok('susun: papan peringkat, tanpa lencana', (await n('.lb__tab')) > 0 && (await n('.su-badge')) === 0);
   await open('susun'); await p.click('[data-v="bebas"]'); await p.clock.runFor(4500); ok('susun: Main solo memulai ronde', (await n('.su-tile')) >= 6);
 
   // PIKSEL

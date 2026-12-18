@@ -7,6 +7,8 @@ import { PALET, RENDER, TUNING_BAWAAN, deepCopy, deepMerge, makeCfg, FISIKA, typ
 import * as C from './core';
 import * as T from './tracks';
 import { AKSI, LAP_TOTAL, Sesi, type Aksi } from './sesi';
+import { lbBind, lbHtml, type LbOpts } from '../../core/leaderboard';
+import type { BoardRow } from '../../engine/rank';
 
 /* Piksel Prix: pemilih 10 sirkuit, Latihan A1, kemudi keyboard + sentuh, panel F2. Logika di sesi.ts / core.ts / tracks.ts. */
 
@@ -150,6 +152,7 @@ function mount(c: Ctl): void {
       <div class="row pk-hero__actions">
         <button class="btn btn--primary btn--lg" type="button" data-pk="drive">${L ? 'Mulai balapan' : 'Main solo'}</button>
         ${L ? '<button class="btn" type="button" data-pk="latihan">Latihan A1</button>\n        <button class="btn" type="button" data-pk="debug">Setelan F2</button>' : ''}
+        <button class="btn" type="button" data-pk="papan">Papan Peringkat</button>
         <button class="btn btn--ghost" type="button" data-pk="gas-manual" aria-pressed="${p.gasManual}">Gas Manual: ${p.gasManual ? 'aktif' : 'mati'}</button></div></section>
       <section class="pk-pick" aria-label="Pemilih sirkuit"><h2>Pilih sirkuit</h2><div class="pk-track-list">${kartu}</div></section>
       ${L ? `<div class="pk-info-grid">
@@ -292,6 +295,7 @@ function mount(c: Ctl): void {
       else {
         const ms = Math.round(waktu * 1000), rekor = { ...p.rekor };
         if (!rekor[s.track.id] || ms < rekor[s.track.id]) { rekor[s.track.id] = ms; baru = true; putPrefs({ rekor }); }
+        catatPapan(s.track.id, ms, s.waktu.tabrakan);
       }
     }
     hasil = { jarak: s.waktu.jarak, waktu, tercepat: s.waktu.tercepat, tabrakan: s.waktu.tabrakan, lap: s.balapan.lap, selesai: tuntas, baru, rekorDitolak: ditolak };
@@ -302,6 +306,25 @@ function mount(c: Ctl): void {
     store.recordActivity({ game: 'piksel', label: lat ? 'Latihan A1' : 'Balapan ' + s.track.nama, value: waktu.toFixed(2) + ' s' + (tuntas ? '' : ' · tidak selesai') });
     layar = 'result'; jeda = false; guard(false); releaseLandscape(); paint(hasilHtml());
     if (baru) toast({ type: 'success', title: 'Rekor baru', msg: s.track.nama + ' · ' + waktu.toFixed(2) + ' s' });
+  }
+  /* Papan peringkat Piksel: waktu tercepat per sirkuit, tersimpan di memori tab (kebijakan sama dengan rekor). */
+  function papanRows(id: string): BoardRow[] { const m = store.piksel().papan as Record<string, BoardRow[]> | undefined; return (m && Array.isArray(m[id]) ? m[id]! : []).slice(); }
+  function catatPapan(id: string, ms: number, tabrakan: number): void {
+    const pr = store.profile();
+    const rows = [...papanRows(id), { id: 'pk_' + Date.now().toString(36), name: pr.name, avatar: pr.avatar, date: new Date().toISOString(), timeMs: ms, mistakes: tabrakan } as BoardRow]
+      .sort((a, b) => (a.timeMs ?? Infinity) - (b.timeMs ?? Infinity) || (a.mistakes ?? 0) - (b.mistakes ?? 0)).slice(0, 10);
+    const m = { ...((store.piksel().papan as Record<string, BoardRow[]>) || {}), [id]: rows };
+    putPrefs({ papan: m });
+  }
+  function renderPapan(): void {
+    layar = 'home';
+    const o: LbOpts = {
+      title: 'Pembalap tercepat', hint: 'Waktu tercepat per sirkuit di perangkat ini.',
+      tabs: T.DAFTAR.map((d) => ({ key: d.id, label: d.nama, local: () => papanRows(d.id) })),
+      value: (r) => detik(r.timeMs ?? 0), sub: (r) => (r.mistakes ? `${r.mistakes} tabrakan` : 'tanpa tabrakan')
+    };
+    paint(`<div class="pk-home">${lbHtml(o)}<div class="row pk-hero__actions"><button class="btn btn--primary" type="button" data-pk="home">Kembali</button></div></div>`);
+    lbBind(host, o, () => host.isConnected);
   }
   function gotoHome(): void { stopLoop(); layar = 'home'; jeda = false; guard(false); releaseLandscape(); paint(homeHtml()); }
   function toggleJeda(): void {
@@ -379,6 +402,7 @@ function mount(c: Ctl): void {
     const el = t.closest<HTMLElement>('[data-pk]'); if (!el) return;
     switch (el.dataset.pk) {
       case 'drive': startDrive(); break;
+      case 'papan': renderPapan(); break;
       case 'ulang': startDrive(sesi?.track.id); break;
       case 'latihan': startDrive('latihan'); break;
       case 'pilih': { const id = el.dataset.track || ''; if (T.DAFTAR.some((d) => d.id === id)) { putPrefs({ trackId: id }); paint(homeHtml()); } break; }

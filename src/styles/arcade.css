@@ -249,3 +249,31 @@ body:has(.pk-drive) .orbs { display: none; }
   .card, .panel, .modal__panel, .toast, .su-hero, .su-result, .su-stats, .su-settings, .pk-hero, .pk-info, .pk-result { background: rgba(255,255,255,.88); }
 }
 .card__glyph { display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; line-height: 1; }
+
+/* ========== Papan peringkat bersama (.lb) ========== */
+.lb { display: grid; gap: .75rem; }
+.lb h2 { margin: 0; }
+.lb__hint { margin: 0; }
+.lb__tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
+.lb__tab { flex: none; min-height: 2.75rem; padding: .25em 1em; border-radius: 999px; border: 1px solid var(--edge); background: rgba(255,255,255,.6); color: var(--text-dark); font: 700 .9375rem/1.2 var(--font-display); cursor: pointer; transition: transform .12s, background-color .15s; }
+.lb__tab:active { transform: scale(.97); }
+.lb__tab.is-on { background: var(--accent-blue); color: #fff; border-color: rgba(255,255,255,.6); box-shadow: 0 6px 14px -6px rgba(33,158,188,.7); }
+.lb__podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; align-items: end; margin-top: .25rem; }
+.lb__pod { display: flex; flex-direction: column; align-items: center; gap: .125rem; text-align: center; min-width: 0; }
+.lb__pod.is-empty { opacity: .5; }
+.lb__medal { font-size: 1.25rem; line-height: 1; }
+.lb__av { font-size: 1.5rem; line-height: 1; }
+.lb__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 .9375rem/1.2 var(--font-display); }
+.lb__val { font: 700 .875rem/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.lb__sub { font-size: .75rem; line-height: 1.2; color: var(--text-muted); overflow-wrap: anywhere; }
+.lb__block { display: grid; place-items: center; width: 100%; border-radius: 14px 14px 0 0; border: 1px solid var(--glass-line, rgba(255,255,255,.75)); font: 700 1.5rem/1 var(--font-display); color: var(--text-dark); box-shadow: var(--glass-shadow); }
+.lb__pod--1 .lb__block { min-height: 4.5rem; background: linear-gradient(180deg, #FFD04D, #FFB703); }
+.lb__pod--2 .lb__block { min-height: 3.25rem; background: linear-gradient(180deg, #fff, #E6EBF2); }
+.lb__pod--3 .lb__block { min-height: 2.5rem; background: linear-gradient(180deg, #FFE2C2, #F3B98A); }
+.lb__list { list-style: none; margin: .25rem 0 0; padding: 0; display: grid; gap: .375rem; }
+.lb__list li { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: center; gap: .125rem .5rem; padding: .5rem .75rem; border-radius: 14px; background: rgba(255,255,255,.55); border: 1px solid rgba(29,43,68,.10); min-height: 2.75rem; }
+.lb__rank { font: 700 1rem/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--text-muted); text-align: center; }
+.lb__who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.lb__list .lb__sub { grid-column: 2 / -1; }
+.lb__src { margin: 0; }
+@media (orientation: landscape) and (max-height: 32rem) { .lb__pod--1 .lb__block { min-height: 2.75rem; } .lb__pod--2 .lb__block { min-height: 2rem; } .lb__pod--3 .lb__block { min-height: 1.5rem; } }

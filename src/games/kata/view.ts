@@ -9,6 +9,8 @@ import * as S from './solo';
 import { loadWords } from './words';
 import { KEY_ROWS, clock, entryHTML, gridHTML, kataPrefs, keyboardHTML, progressHTML, putKata, putStats, reviewHTML, shareGrid } from './render';
 import { kataDuel } from './duel';
+import { lbBind, lbHtml, type LbOpts } from '../../core/leaderboard';
+import { enabled as cloudEnabled, fetchBoard } from '../../core/cloud';
 import type { KataHost } from './host';
 
 /* Tebak Kata Angkasa: Latihan Bebas, Misi Harian, Ekspedisi, Statistik. Duel (Balapan Sandi, Co-op) di duel.ts. */
@@ -64,20 +66,20 @@ function mount(c: Ctl, code?: string): void {
 
   /* ---------------- Beranda ---------------- */
   function renderHome(): void {
-    const p = kataPrefs(), st = p.stats;
+    const p = kataPrefs();
     const mode = (id: string, icon: string, title: string, desc: string) => `<button class="ka-mode" type="button" data-ka="${id}"><span class="ka-mode__icon" aria-hidden="true">${icon}</span><strong>${esc(title)}</strong><small>${esc(desc)}</small></button>`;
     const chip = (k: string, label: string, on: boolean) => `<div class="ka-setting"><span>${label}</span><button class="chip${on ? ' is-active' : ''}" type="button" data-ka="${k}" aria-pressed="${on}">${on ? 'Aktif' : 'Mati'}</button></div>`;
     const done = store.getDaily('kata-' + K.wibDateKey(new Date())), L = MODE_LENGKAP;
     paint(`<section class="panel ka-hero"><p class="kicker">Tebak Kata Angkasa</p><h2>Satu kata, satu orbit yang tepat.</h2>
       <p class="muted">Tebakan adalah peluncuran roket. Setiap huruf memberi petunjuk arah.</p>
-      ${store.isRegistered() ? '' : '<p class="note" role="note">Mode tamu: statistik hanya tersimpan selama tab terbuka. Duel online memerlukan profil.</p>'}</section>
+      ${store.isRegistered() ? '' : '<p class="note" role="note">Mode tamu: skor hanya tersimpan selama tab terbuka. Duel online memerlukan profil.</p>'}</section>
       <section class="panel"><h2>Pilih mode</h2><div class="ka-modes">
         ${L ? mode('harian', '☀', 'Misi Harian', done ? `Sudah dimainkan · ${done.score} poin` : 'Satu kata untuk semua, sekali sehari') : ''}
         ${mode('latihan', '◇', L ? 'Latihan Bebas' : 'Main solo', 'Kata acak, tanpa batas')}
         ${L ? mode('ekspedisi', '✧', 'Ekspedisi', '5 sektor, modifier, dan Modul') : ''}
         ${mode('sandi', '⚡', 'Balapan Sandi', 'Duel 3 ronde dengan kode room')}
         ${mode('coop', '♡', 'Co-op Bergantian', 'Satu papan, bergantian, 6 reaksi')}
-        ${mode('stats', '▤', 'Statistik & Lencana', `${K.rankPilot(st.xp)} · ${st.wins} menang · ${st.badges.length}/${S.BADGES.length} lencana`)}
+        ${mode('papan', '▤', 'Papan Peringkat', 'Skor terbaik: latihan, misi harian, ekspedisi')}
       </div></section>
       <section class="panel"><h2>Pengaturan</h2><div class="ka-settings">
         <div class="ka-setting"><span>Panjang kata</span><div class="seg" role="group" aria-label="Panjang kata">${[4, 5, 6].map((n) => `<button class="seg__btn${p.panjang === n ? ' is-active' : ''}" type="button" data-ka="panjang" data-v="${n}" aria-pressed="${p.panjang === n}">${n} huruf</button>`).join('')}</div></div>
@@ -189,7 +191,6 @@ function mount(c: Ctl, code?: string): void {
       invalid: g.invalid, mode: g.mode === 'harian' ? 'harian' : 'latihan', harianKey: g.harianKey
     });
     putStats(r.stats);
-    r.newBadges.forEach((id) => toast({ type: 'success', title: 'Lencana diraih', msg: S.BADGES.find((b) => b.id === id)!.name }));
     const label = g.mode === 'harian' ? 'Misi harian' : 'Latihan bebas';
     store.addScore(g.mode === 'harian' ? 'kata:daily' : 'kata:solo', { score: r.score, percobaan: tries, panjang: g.panjang, menang: won, meta: { label } });
     store.recordActivity({ game: 'kata', label: g.mode === 'harian' ? 'Misi Harian' : 'Latihan Bebas', value: `${won ? 'Selesai' : 'Gagal'} · ${tries} percobaan` });
@@ -266,25 +267,21 @@ function mount(c: Ctl, code?: string): void {
     g.review = K.reviewCandidates(g.rows, W.jawaban[g.panjang] ?? []);
     const r = S.applyExpedition(kataPrefs().stats, skor, ok);
     putStats(r.stats);
-    r.newBadges.forEach((id) => toast({ type: 'success', title: 'Lencana diraih', msg: S.BADGES.find((b) => b.id === id)!.name }));
     store.addScore('kata:ekspedisi', { score: skor, percobaan: ok, panjang: 5, menang: ok === 5, meta: { label: `Ekspedisi · ${ok}/5 sektor` } });
     store.recordActivity({ game: 'kata', label: 'Ekspedisi', value: `${skor} poin · ${ok}/5 sektor` });
     paint(`<section class="panel ka-result"><p class="kicker">Ekspedisi selesai</p><h2>${skor} poin</h2><p class="muted">${ok} dari 5 sektor berhasil. Rekor terbaik: ${r.stats.bestExpedition}.</p>
       <div class="ka-tinjauan">${reviewHTML(g.review)}</div><div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="ekspedisi">Ekspedisi lagi</button><button class="btn btn--ghost" type="button" data-ka="home">Beranda game</button></div></section>`);
   }
 
-  /* ---------------- Statistik ---------------- */
-  function renderStats(): void {
-    const st = kataPrefs().stats, keys = Object.keys(st.hist).sort(), max = Math.max(1, ...Object.values(st.hist));
-    const bars = keys.length ? keys.map((k) => `<div class="ka-hist__row"><span>${esc(k)}</span><span class="ka-hist__bar"><span style="width:${Math.round((st.hist[k]! / max) * 100)}%"></span></span><strong>${st.hist[k]}</strong></div>`).join('') : '<p class="tiny muted">Belum ada data.</p>';
-    const avgMs = st.wins ? Math.round(st.totalMs / Math.max(1, st.played) / 1000) : 0;
-    paint(`<section class="panel ka-stats"><p class="kicker">Pangkat Pilot</p><h2>${esc(K.rankPilot(st.xp))}</h2><p class="muted">${st.xp} XP dari semua mode Tebak Kata.</p>
-      <div class="stats"><div class="stat"><span>Permainan</span><strong>${st.played}</strong></div><div class="stat"><span>Menang</span><strong>${st.played ? Math.round((st.wins / st.played) * 100) : 0}%</strong></div>
-      <div class="stat"><span>Rata-rata percobaan</span><strong>${st.played ? (st.totalTries / st.played).toFixed(1) : '—'}</strong></div><div class="stat"><span>Rata-rata waktu</span><strong>${avgMs ? avgMs + ' dtk' : '—'}</strong></div>
-      <div class="stat"><span>Streak harian</span><strong>${S.streak(st.dailyDates, K.wibDateKey(new Date()))}</strong></div><div class="stat"><span>Rekor Ekspedisi</span><strong>${st.bestExpedition}</strong></div></div>
-      <h3>Histogram percobaan (panjang:percobaan)</h3><div class="ka-hist">${bars}</div>
-      <h3>Lencana (${st.badges.length}/${S.BADGES.length})</h3><div class="ka-badges">${S.BADGES.map((b) => { const own = st.badges.includes(b.id); return `<div class="ka-badge${own ? ' is-owned' : ''}"><span aria-hidden="true">${own ? '★' : '☆'}</span><div><strong>${esc(b.name)}</strong><small>${esc(b.desc)}</small></div><em class="tiny">${own ? 'Diraih' : 'Belum'}</em></div>`; }).join('')}</div>
-      <div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="home">Kembali</button></div></section>`);
+  /* ---------------- Papan peringkat ---------------- */
+  function renderPapan(): void {
+    const key = (k: string) => ({ key: k, label: ({ 'kata:solo': 'Latihan Bebas', 'kata:daily': 'Misi Harian', 'kata:ekspedisi': 'Ekspedisi' } as Record<string, string>)[k]!, fetch: () => fetchBoard(k), local: () => store.board(k) });
+    const o: LbOpts = {
+      title: 'Pilot terbaik', hint: 'Skor tertinggi per mode.', tabs: (MODE_LENGKAP ? ['kata:solo', 'kata:daily', 'kata:ekspedisi'] : ['kata:solo']).map(key), globalOn: cloudEnabled(),
+      value: (r) => `${r.score ?? 0} poin`, sub: (r) => (r.percobaan != null && r.panjang ? `${r.percobaan} percobaan · ${r.panjang} huruf` : '')
+    };
+    paint(`${lbHtml(o)}<div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="home">Kembali</button></div>`);
+    lbBind(c.host, o, () => !c.dead);
   }
 
   /* ---------------- Duel ---------------- */
@@ -319,7 +316,7 @@ function mount(c: Ctl, code?: string): void {
       return startSolo('harian');
     }
     if (a === 'ekspedisi') return startExpedition();
-    if (a === 'stats') return renderStats();
+    if (a === 'papan') return renderPapan();
     if (a === 'modul') return useModule(v as S.ModKey);
     if (a === 'next-sector') { g?.exp?.advance(); return beginSector(); }
     if (a === 'finish-exp') return finishExpedition();
