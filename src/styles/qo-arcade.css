@@ -1,4 +1,4 @@
-/* Game 1–3 mengikuti tema Playful Retro Arcade (krem/merah/kuning) di atas tata letak versi pertama. Dimuat paling akhir. */
+/* Game 1–3 mengikuti tema Modern Glassmorphism (krem/merah/kuning) di atas tata letak versi pertama. Dimuat paling akhir. */
 .qo {
   --color-primary: #D5181F; --color-primary-dark: #9E0E14;
   --color-secondary: #FFB703; --color-secondary-dark: #B67F00;
@@ -7,14 +7,12 @@
   --color-danger: #D5181F; --color-danger-dark: #9E0E14;
   --color-text: #1D2B44; --color-text-on-space: #1D2B44; --color-card-bg: #FFFFFF;
   --color-space-1: #FFF8F0; --color-space-2: #FFF8F0; --color-space-3: #FFF8F0; --color-space-4: #FFF8F0;
-  --shadow-playful: 0 6px 0 #1D2B44; --shadow-soft: 0 4px 0 #1D2B44;
+  --shadow-playful: var(--sh-soft); --shadow-soft: var(--sh-soft);
   --font-playful: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  background-color: #FFF8F0;
-  background-image: radial-gradient(rgba(29,43,68,.09) 1.5px, transparent 1.6px);
-  background-size: 1.5rem 1.5rem; background-repeat: repeat; background-attachment: fixed;
+  background: transparent;
   color: #1D2B44;
 }
-body:has(.qo)::before, body:has(.qo-page)::before { background: radial-gradient(rgba(29,43,68,.09) 1.5px, transparent 1.6px) 0 0 / 1.5rem 1.5rem, #FFF8F0; }
+body:has(.qo)::before, body:has(.qo-page)::before { background: #FFF8F0; }
 .qo .deco-moon, .qo .deco-planet, .qo .deco-constellation { display: none; }
 .qo h1, .qo h2, .qo h3, .qo .modal-title, .qo button, .qo .btn-playful, .qo .podium-name { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; letter-spacing: .3px; }
 .qo h1, .qo .dashboard-heading h1 { color: #D5181F; text-shadow: none; }
@@ -22,96 +20,96 @@ body:has(.qo)::before, body:has(.qo-page)::before { background: radial-gradient(
 
 /* ---- Dashboard ---- */
 .qo .breadcrumb-back { color: #0F6A82; font-weight: 800; }
-.qo .icon-button { background: #fff; color: #1D2B44; border: 3px solid #1D2B44; box-shadow: 0 3px 0 #1D2B44; }
-.qo .leaderboard-panel { background: #fff; border: 3px solid #1D2B44; border-radius: 16px; box-shadow: 0 6px 0 #1D2B44; }
-.qo .leaderboard-tabs { background: #FFF1DD; border: 2px solid #1D2B44; }
+.qo .icon-button { background: rgba(255,255,255,.72); color: #1D2B44; border: 1px solid var(--edge); box-shadow: var(--sh-soft); }
+.qo .leaderboard-panel { background: rgba(255,255,255,.72); border: 1px solid var(--edge); border-radius: 24px; box-shadow: var(--sh-soft); }
+.qo .leaderboard-tabs { background: rgba(255,255,255,.55); border: 1px solid var(--edge); }
 .qo .leaderboard-tab { color: #1D2B44; font-weight: 700; }
 .qo .leaderboard-tab:hover:not(.is-active) { background: #FFE3A8; }
-.qo .leaderboard-tab.is-active { background: #FFB703; color: #1D2B44; box-shadow: 0 3px 0 #1D2B44; border: 2px solid #1D2B44; }
-.qo .podium-first .podium-avatar { background: #FFB703; border-color: #1D2B44; }
-.qo .podium-avatar { border-color: #1D2B44; }
+.qo .leaderboard-tab.is-active { background: #FFB703; color: #1D2B44; box-shadow: var(--sh-soft); border: 1px solid var(--edge); }
+.qo .podium-first .podium-avatar { background: #FFB703; border-color: var(--edge-strong); }
+.qo .podium-avatar { border-color: var(--edge-strong); }
 .qo .podium-name, .qo .podium-score { color: #1D2B44; }
 .qo .podium-first .podium-score, .qo .podium-second .podium-score, .qo .podium-third .podium-score { color: #1D2B44; }
 .qo .podium-mistakes, .qo .leaderboard-loading, .qo .rank-list-empty, .qo .rank-list-score small, .qo .leaderboard-status, .qo .save-record-label, .qo .duel-waiting-text, .qo .duel-opponent-name, .qo .duel-result-label { color: #4B5875; }
 .qo .leaderboard-status.is-online { color: #0A5A31; } .qo .leaderboard-status.is-error { color: #9E0E14; }
-.qo .rank-list-row { background: #FFF1DD; border: 2px solid #1D2B44; }
-.qo .rank-list-avatar, .qo .duel-opponent-avatar { background: #fff; border: 2px solid #1D2B44; }
+.qo .rank-list-row { background: rgba(255,255,255,.55); border: 1px solid var(--edge); }
+.qo .rank-list-avatar, .qo .duel-opponent-avatar { background: rgba(255,255,255,.72); border: 1px solid var(--edge); }
 .qo .rank-list-row.is-you, .qo .rank-list-row.is-mine { background: #FFB703; }
 .qo .you-chip { background: #D5181F; color: #fff; }
-.qo .btn-playful { border: 3px solid #1D2B44; border-radius: 12px; box-shadow: 0 5px 0 #1D2B44; font-weight: 700; transition: transform .1s, box-shadow .1s; }
-.qo .btn-playful:active { transform: translateY(4px); box-shadow: 0 1px 0 #1D2B44; }
-.qo .btn-playful-primary { background: #D5181F; color: #fff; box-shadow: 0 5px 0 #9E0E14; }
-.qo .btn-playful-primary:active { box-shadow: 0 1px 0 #9E0E14; }
+.qo .btn-playful { border: 1px solid var(--edge); border-radius: 14px; box-shadow: var(--sh-soft); font-weight: 700; transition: transform .1s, box-shadow .1s; }
+.qo .btn-playful:active { transform: scale(.97); box-shadow: var(--sh-soft); }
+.qo .btn-playful-primary { background: #D5181F; color: #fff; box-shadow: var(--sh-red); }
+.qo .btn-playful-primary:active { box-shadow: var(--sh-red); }
 .qo .btn-playful-secondary { background: #FFB703; color: #1D2B44; }
-.qo .btn-playful-success { background: #137A44; color: #fff; box-shadow: 0 5px 0 #0A5A31; }
+.qo .btn-playful-success { background: #137A44; color: #fff; box-shadow: 0 8px 18px -6px rgba(19,122,68,.5); }
 .qo .btn-playful-danger { background: #9E0E14; color: #fff; }
-.qo .btn-playful-outline { background: #fff; color: #1D2B44; }
-.qo .score-rules { background: #fff; border: 3px solid #1D2B44; border-radius: 16px; box-shadow: 0 4px 0 #1D2B44; color: #1D2B44; }
-.qo .score-rule { background: #FFF1DD; border: 2px solid #1D2B44; border-left-width: 6px; color: #1D2B44; }
+.qo .btn-playful-outline { background: rgba(255,255,255,.72); color: #1D2B44; }
+.qo .score-rules { background: rgba(255,255,255,.72); border: 1px solid var(--edge); border-radius: 24px; box-shadow: var(--sh-soft); color: #1D2B44; }
+.qo .score-rule { background: rgba(255,255,255,.55); border: 1px solid var(--edge); border-left-width: 6px; color: #1D2B44; }
 .qo .score-rules-title, .qo .score-rules-sub, .qo .score-rules-note, .qo .score-rule-text { color: #1D2B44; }
 .qo .score-rule-points { font-family: 'Fredoka', 'Nunito', sans-serif; font-variant-numeric: tabular-nums; }
 
 /* ---- Layar main ---- */
-.qo .progress-bar-track { background: #fff; border: 2px solid #1D2B44; }
+.qo .progress-bar-track { background: rgba(255,255,255,.72); border: 1px solid var(--edge); }
 .qo .progress-bar-fill { background: #D5181F; }
 .qo .progress-info, .qo .progress-info span { color: #1D2B44; font-weight: 800; }
-.qo #stopwatch, .qo .advmath-timer, .qo #knowledgeTimer { font-family: 'Fredoka', 'Nunito', sans-serif; font-variant-numeric: tabular-nums; color: #1D2B44; border: 3px solid #1D2B44; }
-.qo #question, .qo .advmath-question-card, .qo .knowledge-question-card { background: #fff; color: #1D2B44; border: 3px solid #1D2B44; border-radius: 16px; box-shadow: 0 6px 0 #1D2B44; font-family: 'Fredoka', 'Nunito', sans-serif; }
-.qo .answer-input { background: #fff; color: #1D2B44; border: 3px solid #1D2B44; font-family: 'Fredoka', 'Nunito', sans-serif; font-variant-numeric: tabular-nums; }
-.qo .keypad-btn { background: #fff; color: #1D2B44; border: 3px solid #1D2B44; box-shadow: 0 4px 0 #1D2B44; font-family: 'Fredoka', 'Nunito', sans-serif; font-variant-numeric: tabular-nums; }
-.qo .keypad-btn:active { transform: translateY(4px); box-shadow: 0 0 0 #1D2B44; }
-.qo .keypad-btn-delete { background: #D5181F; color: #fff; box-shadow: 0 4px 0 #9E0E14; }
-.qo .keypad-btn-submit { background: #D5181F; color: #fff; box-shadow: 0 4px 0 #9E0E14; }
-.qo .advmath-option-btn, .qo .knowledge-option-btn { background: #fff; color: #1D2B44; border: 3px solid #1D2B44; box-shadow: 0 4px 0 #1D2B44; }
-.qo .advmath-option-btn:active:not(:disabled), .qo .knowledge-option-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #1D2B44; }
+.qo #stopwatch, .qo .advmath-timer, .qo #knowledgeTimer { font-family: 'Fredoka', 'Nunito', sans-serif; font-variant-numeric: tabular-nums; color: #1D2B44; border: 1px solid var(--edge); }
+.qo #question, .qo .advmath-question-card, .qo .knowledge-question-card { background: rgba(255,255,255,.72); color: #1D2B44; border: 1px solid var(--edge); border-radius: 24px; box-shadow: var(--sh-soft); font-family: 'Fredoka', 'Nunito', sans-serif; }
+.qo .answer-input { background: rgba(255,255,255,.72); color: #1D2B44; border: 1px solid var(--edge); font-family: 'Fredoka', 'Nunito', sans-serif; font-variant-numeric: tabular-nums; }
+.qo .keypad-btn { background: rgba(255,255,255,.72); color: #1D2B44; border: 1px solid var(--edge); box-shadow: var(--sh-soft); font-family: 'Fredoka', 'Nunito', sans-serif; font-variant-numeric: tabular-nums; }
+.qo .keypad-btn:active { transform: scale(.97); box-shadow: none; }
+.qo .keypad-btn-delete { background: #D5181F; color: #fff; box-shadow: var(--sh-red); }
+.qo .keypad-btn-submit { background: #D5181F; color: #fff; box-shadow: var(--sh-red); }
+.qo .advmath-option-btn, .qo .knowledge-option-btn { background: rgba(255,255,255,.72); color: #1D2B44; border: 1px solid var(--edge); box-shadow: var(--sh-soft); }
+.qo .advmath-option-btn:active:not(:disabled), .qo .knowledge-option-btn:active:not(:disabled) { transform: scale(.97); box-shadow: var(--sh-soft); }
 .qo .knowledge-option-btn.is-wrong { background: #FFD9D6; color: #1D2B44; }
 .qo .knowledge-option-btn.is-correct, .qo .advmath-option-btn.is-correct { background: #CDEFD9; color: #1D2B44; }
 .qo .advmath-option-btn.is-wrong { background: #FFD9D6; color: #1D2B44; }
-.qo .kn-opt-cue { background: #FFF1DD; color: #1D2B44; border: 2px solid #1D2B44; }
-.qo .kn-opt-explain { background: #fff; border: 2px solid #1D2B44; color: #1D2B44; }
-.qo .knowledge-gain-chip, .qo .advmath-penalty-chip { border: 2px solid #1D2B44; }
+.qo .kn-opt-cue { background: rgba(255,255,255,.55); color: #1D2B44; border: 1px solid var(--edge); }
+.qo .kn-opt-explain { background: rgba(255,255,255,.72); border: 1px solid var(--edge); color: #1D2B44; }
+.qo .knowledge-gain-chip, .qo .advmath-penalty-chip { border: 1px solid var(--edge); }
 .qo .knowledge-gain-chip.is-gain { background: #137A44; color: #fff; } .qo .knowledge-gain-chip.is-bonus { background: #FFB703; color: #1D2B44; }
 .qo .knowledge-gain-chip.is-loss, .qo .knowledge-gain-chip.is-break { background: #9E0E14; color: #fff; }
 .qo .knowledge-hint-button { background: #FFB703; color: #1D2B44; }
-.qo .knowledge-recap { background: #fff; border: 3px solid #1D2B44; border-radius: 12px; color: #1D2B44; }
+.qo .knowledge-recap { background: rgba(255,255,255,.72); border: 1px solid var(--edge); border-radius: 14px; color: #1D2B44; }
 .qo .knowledge-recap-title { color: #0F6A82; font-weight: 800; }
 .qo .knowledge-recap-body, .qo .knowledge-recap-q, .qo .knowledge-recap-a, .qo .knowledge-recap-expl { color: #1D2B44; }
-.qo .advmath-hint-btn { background: #fff; color: #1D2B44; border: 3px solid #1D2B44; box-shadow: 0 4px 0 #1D2B44; }
+.qo .advmath-hint-btn { background: rgba(255,255,255,.72); color: #1D2B44; border: 1px solid var(--edge); box-shadow: var(--sh-soft); }
 .qo .advmath-hint-btn.is-active { background: #FFB703; }
 .qo .advmath-hint-btn.is-expired, .qo .advmath-hint-btn.is-locked { background: #E7E1D8; color: #4B5875; box-shadow: none; }
 .qo .advmath-hint-btn.is-expired .advmath-hint-cost, .qo .advmath-hint-btn.is-expired .advmath-hint-status { color: #4B5875; }
 .qo .advmath-hint-note { color: #4B5875; }
-.qo .advmath-burn-banner { background: #FFE3E0; border: 3px solid #1D2B44; color: #1D2B44; }
-.qo .duel-opponent-bar { background: #fff; border: 3px solid #1D2B44; color: #1D2B44; }
-.qo .duel-disconnect-banner { background: #FFE3E0; border: 3px solid #1D2B44; color: #1D2B44; }
+.qo .advmath-burn-banner { background: #FFE3E0; border: 1px solid var(--edge); color: #1D2B44; }
+.qo .duel-opponent-bar { background: rgba(255,255,255,.72); border: 1px solid var(--edge); color: #1D2B44; }
+.qo .duel-disconnect-banner { background: #FFE3E0; border: 1px solid var(--edge); color: #1D2B44; }
 .qo .duel-banner-link { color: #D5181F; font-weight: 800; text-decoration: underline; }
-.qo .toast-alert { border: 3px solid #1D2B44; box-shadow: 0 4px 0 #1D2B44; color: #1D2B44; }
+.qo .toast-alert { border: 1px solid var(--edge); box-shadow: var(--sh-soft); color: #1D2B44; }
 .qo .toast-danger { background: #FFD9D6; } .qo .toast-success { background: #CDEFD9; }
 
 /* ---- Modal, hasil, duel ---- */
-.qo .modal-content { background: #fff; color: #1D2B44; border: 3px solid #1D2B44; border-radius: 16px; box-shadow: 0 6px 0 #1D2B44; }
+.qo .modal-content { background: rgba(255,255,255,.72); color: #1D2B44; border: 1px solid var(--edge); border-radius: 24px; box-shadow: var(--sh-soft); }
 .qo .modal-title { color: #D5181F; }
-.qo .modal-header, .qo .modal-footer { border-color: #1D2B44; }
+.qo .modal-header, .qo .modal-footer { border-color: var(--edge-strong); }
 .qo .modal-body { color: #1D2B44; }
-.qo .count-option-button { background: #fff; color: #1D2B44; border: 3px solid #1D2B44; box-shadow: 0 4px 0 #1D2B44; }
+.qo .count-option-button { background: rgba(255,255,255,.72); color: #1D2B44; border: 1px solid var(--edge); box-shadow: var(--sh-soft); }
 .qo .count-option-button:hover:not(:disabled) { background: #FFF1CC; }
 .qo .count-option-button.is-selected { background: #FFB703; }
 .qo .count-option-text small { color: #4B5875; }
 .qo .help-list, .qo .help-list li { color: #1D2B44; }
-.qo .end-game-stat { color: #1D2B44; background: #FFF1DD; border: 2px solid #1D2B44; }
+.qo .end-game-stat { color: #1D2B44; background: rgba(255,255,255,.55); border: 1px solid var(--edge); }
 .qo .end-game-stat span { color: #D5181F; font-family: 'Fredoka', 'Nunito', sans-serif; font-variant-numeric: tabular-nums; }
-.qo .rank-insight { background: #FFF1DD; border: 2px solid #1D2B44; color: #1D2B44; }
-.qo .rank-insight.is-top { background: #FFE08A; border-color: #1D2B44; }
+.qo .rank-insight { background: rgba(255,255,255,.55); border: 1px solid var(--edge); color: #1D2B44; }
+.qo .rank-insight.is-top { background: #FFE08A; border-color: var(--edge-strong); }
 .qo .rank-insight.is-miss { background: #FFE3E0; }
-.qo .playful-input, .qo .form-control { background: #fff; color: #1D2B44; border: 3px solid #1D2B44; border-radius: 12px; }
-.qo .avatar-option { background: #fff; border: 2px solid #1D2B44; }
-.qo .avatar-option.is-selected, .qo .avatar-option[aria-checked="true"], .qo .avatar-option.is-active { background: #FFB703; box-shadow: 0 3px 0 #1D2B44; }
-.qo .multiplication-cell { background: #FFF1DD; border: 2px solid #1D2B44; color: #1D2B44; }
+.qo .playful-input, .qo .form-control { background: rgba(255,255,255,.72); color: #1D2B44; border: 1px solid var(--edge); border-radius: 14px; }
+.qo .avatar-option { background: rgba(255,255,255,.72); border: 1px solid var(--edge); }
+.qo .avatar-option.is-selected, .qo .avatar-option[aria-checked="true"], .qo .avatar-option.is-active { background: #FFB703; box-shadow: var(--sh-soft); }
+.qo .multiplication-cell { background: rgba(255,255,255,.55); border: 1px solid var(--edge); color: #1D2B44; }
 .qo .multiplication-title { color: #D5181F; } .qo .multiplication-line, .qo .multiplication-line strong { color: #1D2B44; }
 .qo .duel-room-code { background: #FFF1CC; border: 3px dashed #1D2B44; color: #D5181F; font-family: 'Fredoka', 'Nunito', sans-serif; }
-.qo .duel-winner-banner.is-win { background: #FFB703; color: #1D2B44; border: 3px solid #1D2B44; }
-.qo .duel-winner-banner.is-lose { background: #FFF1DD; color: #1D2B44; border: 3px solid #1D2B44; }
-.qo .duel-result-card { background: #fff; border: 3px solid #1D2B44; color: #1D2B44; }
+.qo .duel-winner-banner.is-win { background: #FFB703; color: #1D2B44; border: 1px solid var(--edge); }
+.qo .duel-winner-banner.is-lose { background: rgba(255,255,255,.55); color: #1D2B44; border: 1px solid var(--edge); }
+.qo .duel-result-card { background: rgba(255,255,255,.72); border: 1px solid var(--edge); color: #1D2B44; }
 .qo .duel-result-card.is-winner { background: #FFF1CC; box-shadow: 0 0 0 3px #FFB703; }
 #countdownOverlay.countdown-overlay { background: rgba(255,248,240,.94); }
 .qo .countdown-title, .qo .countdown-sub { color: #1D2B44; }
@@ -119,22 +117,22 @@ body:has(.qo)::before, body:has(.qo-page)::before { background: radial-gradient(
 .qo .btn-close { filter: none; opacity: 1; }
 
 /* ---- Podium: blok solid bertepi tebal ---- */
-.qo .podium-base { border: 3px solid #1D2B44; border-bottom: 0; color: #1D2B44; box-shadow: none; text-shadow: none; }
+.qo .podium-base { border: 1px solid var(--edge); border-bottom: 0; color: #1D2B44; box-shadow: none; text-shadow: none; }
 .qo .podium-first .podium-base { background: #FFB703; }
-.qo .podium-second .podium-base { background: #fff; }
+.qo .podium-second .podium-base { background: rgba(255,255,255,.72); }
 .qo .podium-third .podium-base { background: #FFD9A0; }
 .qo .podium-base span { color: #1D2B44; opacity: 1; font-family: 'Fredoka', 'Nunito', sans-serif; }
-.qo .podium-avatar, .qo .podium-first .podium-avatar, .qo .podium-second .podium-avatar, .qo .podium-third .podium-avatar { border: 3px solid #1D2B44; box-shadow: 0 3px 0 #1D2B44; }
-.qo .podium-second .podium-avatar, .qo .podium-third .podium-avatar { background: #fff; }
+.qo .podium-avatar, .qo .podium-first .podium-avatar, .qo .podium-second .podium-avatar, .qo .podium-third .podium-avatar { border: 1px solid var(--edge); box-shadow: var(--sh-soft); }
+.qo .podium-second .podium-avatar, .qo .podium-third .podium-avatar { background: rgba(255,255,255,.72); }
 .qo .podium-first .podium-avatar-wrap::before, .qo .podium-first .podium-avatar-wrap::after { color: #B67F00; }
 .qo .podium-score { font-family: 'Fredoka', 'Nunito', sans-serif; font-variant-numeric: tabular-nums; }
-.qo #knowledgeTimer { border-radius: 999px; padding: .25rem .75rem; background: #fff; }
+.qo #knowledgeTimer { border-radius: 999px; padding: .25rem .75rem; background: rgba(255,255,255,.72); }
 
 /* Jarak dalam modal (tepi tebal butuh napas) */
 .qo .modal-header { padding: .875rem 1rem .5rem; border-bottom: 0; }
 .qo .modal-body { padding: .5rem 1rem 1rem; }
 .qo .modal-footer { padding: .5rem 1rem 1rem; border-top: 0; }
-.qo .end-game-stat { margin: 0 0 .5rem; padding: .5rem .75rem; border-radius: 12px; }
+.qo .end-game-stat { margin: 0 0 .5rem; padding: .5rem .75rem; border-radius: 14px; }
 .qo .rank-insight { margin-top: .75rem; }
 
 /* Portrait pendek (<= 46em tinggi): soal panjang + petunjuk harus muat tanpa scroll */
@@ -148,7 +146,7 @@ body:has(.qo)::before, body:has(.qo-page)::before { background: radial-gradient(
 /* Landskap pendek: border 2px + padding rapat agar satu layar */
 @media (orientation: landscape) and (max-height: 30em) {
   .qo-page > .view.active { padding-block: .25rem .25rem; }
-  .qo .advmath-option-btn, .qo .knowledge-option-btn, .qo .advmath-hint-btn, .qo .keypad-btn { border-width: 2px; box-shadow: 0 2px 0 #1D2B44; }
+  .qo .advmath-option-btn, .qo .knowledge-option-btn, .qo .advmath-hint-btn, .qo .keypad-btn { border-width: 2px; box-shadow: var(--sh-soft); }
   .qo .question-row { margin: .125rem 0; }
   .qo .advmath-hint-row { margin: .125rem 0 0; }
   .qo .advmath-options-grid, .qo .knowledge-options-grid { margin: 0; gap: .25rem; }
@@ -165,3 +163,22 @@ body:has(.qo)::before, body:has(.qo-page)::before { background: radial-gradient(
   .qo .knowledge-option-btn, .qo .advmath-option-btn { padding-block: .75rem; min-height: 3.5rem; }
   .qo .advmath-hint-btn { min-height: 4rem; }
 }
+
+/* ========== GLASS (game 1–3) — menimpa gaya sebelumnya ========== */
+.qo .leaderboard-panel, .qo .modal-content, .qo .knowledge-question-card, .qo .advmath-question-card, .qo .question-card, .qo #question, .qo .game-topbar .progress-info, .qo .duel-opponent-bar {
+  background: var(--glass-bg); border: var(--glass-border); box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.qo .modal-content { background: rgba(255,255,255,.88); border-radius: 24px; }
+.qo .modal-overlay, .qo .modal-backdrop { background: rgba(29,43,68,.38); }
+.qo .rank-list-row, .qo .leaderboard-tabs { background: rgba(255,255,255,.55); border: 1px solid rgba(29,43,68,.10); }
+.qo .btn-playful-primary, .qo .keypad-btn-delete, .qo .keypad-btn-submit { background: linear-gradient(135deg, #FF4D54 0%, #D5181F 55%, #9E0E14 100%); color: #fff; border: 1px solid rgba(255,255,255,.55); }
+.qo .btn-playful-success { background: linear-gradient(135deg, #1E9E5A 0%, #137A44 60%, #0A5A31 100%); color: #fff; border: 1px solid rgba(255,255,255,.5); }
+.qo .btn-playful-secondary { background: #FFB703; color: #1D2B44; border: 1px solid rgba(255,255,255,.6); }
+.qo .btn-playful, .qo .keypad-btn, .qo .icon-button, .qo .advmath-option-btn, .qo .knowledge-option-btn, .qo .advmath-hint-btn { border-radius: 14px; transition: transform .12s, background-color .15s; }
+.qo .btn-playful:active, .qo .keypad-btn:active, .qo .advmath-option-btn:active, .qo .knowledge-option-btn:active { transform: scale(.97); }
+.qo .advmath-option-btn, .qo .knowledge-option-btn { background: rgba(255,255,255,.75); border: 1px solid var(--edge); box-shadow: var(--sh-soft); }
+.qo .advmath-hint-btn.is-active { background: rgba(255,183,3,.4); }
+.qo .progress-bar-fill { background: linear-gradient(90deg, #FF4D54, #D5181F); }
+.qo :focus-visible { outline: 3px solid #219EBC; outline-offset: 2px; box-shadow: none; }
+@media (hover: none) { .qo .btn-playful:hover, .qo .icon-button:hover { transform: none; } }

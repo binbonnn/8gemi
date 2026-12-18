@@ -17,7 +17,7 @@ const log = [], fails = [];
     const audit = async (label) => {
       const r = await p.evaluate(() => {
         const de = document.documentElement; const vw = de.clientWidth;
-        const out = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && cs.position !== 'fixed' && !e.closest('.rf-arena') && (r.right > vw + 1 || r.left < -1); }).slice(0, 3).map((e) => e.className || e.tagName);
+        const out = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && cs.position !== 'fixed' && !e.closest('.orbs') && !e.closest('.rf-arena') && (r.right > vw + 1 || r.left < -1); }).slice(0, 3).map((e) => e.className || e.tagName);
         const small = [...document.querySelectorAll('button,.btn,a.btn,input,[role=button]')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).visibility !== 'hidden' && (r.height < 43.5 || r.width < 43.5); }).slice(0, 3).map((e) => e.className || e.tagName);
         const arena = document.querySelector('.rf-arena'); const ar = arena && arena.getBoundingClientRect();
         const clipped = ar ? ar.right > vw + 1 || ar.left < -1 : false;

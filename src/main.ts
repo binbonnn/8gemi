@@ -1,5 +1,6 @@
 import './styles/main.css';
 import './styles/arcade.css';
+import { startIcons } from './core/icons';
 import { router, ROUTE_LOADERS } from './core/router';
 import { store } from './core/store';
 import { audio } from './core/audio';
@@ -40,6 +41,9 @@ ROUTE_LOADERS.set('refleks', async () => {
   router.register('refleks', refleksRoute());
 });
 
+// Orbs ambient (dekoratif, di belakang konten) + lapisan ikon SVG pengganti emoji.
+{ const o = document.createElement('div'); o.className = 'orbs'; o.setAttribute('aria-hidden', 'true'); o.innerHTML = '<i></i><i></i><i></i>'; document.body.prepend(o); }
+startIcons();
 audio.setEnabled(store.settings().sound);
 void router.start();
 
