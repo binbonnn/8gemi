@@ -1,8 +1,7 @@
 import { router, type Route } from '../../core/router';
-import { MODE_LENGKAP } from '../../core/features';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
-import { enabled as cloudEnabled, fetchBoard } from '../../core/cloud';
+import { enabled as cloudEnabled, fetchDuelWins } from '../../core/cloud';
 import { toast } from '../../core/ui';
 import { copyText, esc, uid } from '../../core/util';
 import type { BoardRow } from '../../engine/rank';
@@ -13,9 +12,9 @@ import { arenaShell, fmtInt, fmtMs, haptic, num, prefs, putPrefs, shell } from '
 import { runTrial } from './arena';
 import { duelHome, type DuelHost } from './duel';
 import type { LbOpts } from '../../core/leaderboard';
-import { lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
+import { exitGame, lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
 
-/* Duel Refleks: solo (Uji, Maraton, Harian), kalibrasi, statistik. Arena di arena.ts, duel online di duel.ts. */
+/* Reaksi: solo (Uji, Maraton, Harian), kalibrasi, statistik. Arena di arena.ts, duel online di duel.ts. */
 
 interface Ctl { host: HTMLElement; ac: AbortController; cleanups: Set<() => void>; dead: boolean; cancelTrial: (() => void) | null }
 const makeCtl = (host: HTMLElement): Ctl => ({ host, ac: new AbortController(), cleanups: new Set(), dead: false, cancelTrial: null });
@@ -24,7 +23,7 @@ const makeCtl = (host: HTMLElement): Ctl => ({ host, ac: new AbortController(), 
 export function refleksRoute(): Route {
   let ctl: Ctl | null = null;
   return {
-    title: 'Duel Refleks',
+    title: 'Reaksi',
     render(host, params) { if (ctl && !ctl.dead) dispose(ctl); ctl = makeCtl(host); mount(ctl, params?.code); },
     cleanup() { if (ctl) dispose(ctl); ctl = null; }
   };
@@ -49,10 +48,10 @@ function guard(on: boolean, c: Ctl): void {
 }
 
 interface Solo {
-  mode: 'uji' | 'maraton' | 'harian' | null; type: TType; seed: string; trials: TrialResult[]; index: number; score: number; combo: number; round: number;
+  mode: 'uji' | 'maraton' | 'harian' | 'reaksi' | null; total: number; type: TType; seed: string; trials: TrialResult[]; index: number; score: number; combo: number; round: number;
   deadline: number; day: string; daySeed: number; next: (() => void) | null; share: string; debug: TrialResult['debug'] | null; saveNote: string;
 }
-const fresh = (): Solo => ({ mode: null, type: 'T1', seed: '', trials: [], index: 0, score: 0, combo: 1, round: 0, deadline: 0, day: '', daySeed: 0, next: null, share: '', debug: null, saveNote: '' });
+const fresh = (): Solo => ({ mode: null, total: 0, type: 'T1', seed: '', trials: [], index: 0, score: 0, combo: 1, round: 0, deadline: 0, day: '', daySeed: 0, next: null, share: '', debug: null, saveNote: '' });
 
 function mount(c: Ctl, code?: string): void {
   let st = fresh();
@@ -62,37 +61,58 @@ function mount(c: Ctl, code?: string): void {
   const home = () => { stopAll(c); guard(false, c); st = fresh(); renderHome(); };
   const sfx = (r: TrialResult) => (r.falseStart || r.missed ? audio.wrong() : audio.correct());
 
-  /* ---------- Lobi (seragam Game 1–3) ---------- */
+  /* ---------- Lobi (seragam semua game) ---------- */
+  const nBtn = (act: string, n: number): string => `<button class="rf-mode" type="button" ${act}="${n}"><span class="rf-mode__glyph" aria-hidden="true">${n}</span><span class="rf-mode__body"><strong>${n} soal</strong><small>${n === 8 ? 'Cepat, dua putaran penuh.' : n === 16 ? 'Sedang, empat putaran penuh.' : 'Panjang, enam putaran penuh.'}</small></span></button>`;
   function renderHome(): void {
-    const p = prefs();
-    const day = dailyKey();
-    const played = store.getDaily('refleks-' + day);
-    const L = MODE_LENGKAP;
-    const mode = (id: string, glyph: string, title: string, desc: string, badge: string) =>
-      `<button class="rf-mode" type="button" data-rf-mode="${id}"><span class="rf-mode__glyph" aria-hidden="true">${glyph}</span><span class="rf-mode__body"><strong>${esc(title)}</strong><small>${esc(desc)}</small></span><span class="rf-mode__badge">${esc(badge)}</span></button>`;
-    const toggle = (k: string, label: string, on: boolean) => `<button class="chip${on ? ' is-active' : ''}" type="button" data-rf-toggle="${k}" aria-pressed="${on}">${label}</button>`;
-    const ks = L ? ['refleks:solo', 'refleks:daily'] : ['refleks:solo'];
     const lb: LbOpts = {
-      title: 'Refleks tercepat', hint: 'Skor tertinggi per mode.', globalOn: cloudEnabled(),
-      tabs: ks.map((k) => ({ key: k, label: k === 'refleks:solo' ? 'Solo' : 'Harian', fetch: () => fetchBoard(k), local: () => store.board(k) })),
-      value: (r) => `${fmtInt(r.score ?? 0)} poin`, sub: (r) => (r.avg ? `rata-rata ${fmtMs(r.avg)}` : '')
+      title: 'Reaksi tercepat', hint: 'Rata-rata waktu refleks terkecil per jumlah soal. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
+      tabs: [8, 16, 24].map((n) => ({ key: 'refleks:n:' + n, label: n + ' Soal', local: () => store.board('refleks:n:' + n) })),
+      duel: { key: '__duel', label: 'Duel', fetch: () => fetchDuelWins('refleks'), local: () => store.duelWins('refleks').map((w) => ({ id: w.id, name: w.name, avatar: w.avatar, score: w.wins })) },
+      value: (r) => fmtMs(r.timeMs ?? 0), sub: (r) => (r.correct != null ? `${r.correct} soal` : '')
     };
     const o: LobbyOpts = {
-      title: 'Duel Refleks', desc: 'Menunggu, membidik, menahan diri, memilih benar. Main solo atau duel online. Waktu diukur di perangkatmu sendiri.',
-      note: store.isRegistered() ? undefined : 'Mode tamu: skor hanya tersimpan selama tab terbuka. Buat profil di Beranda untuk papan global dan duel online.', lb,
-      solo: () => ({ title: 'Main Solo', hint: 'Pilih mode permainan.', html: `${L ? `<div class="stat" data-daily-status><span>Harian hari ini</span><strong class="tiny">${played ? `Sudah dimainkan · ${fmtInt(played.score)} poin` : 'Belum dimainkan'}</strong></div>` : ''}<div class="rf-modes">
-        ${mode('uji', '◎', L ? 'Uji Refleks' : 'Main solo', '5 percobaan dari satu tantangan. Rata-rata, median, dan konsistensi.', 'SOLO')}
-        ${L ? mode('maraton', '∞', 'Maraton 60 Detik', 'Keempat tantangan bergilir. Kombo sampai ×5.', 'SOLO') : ''}
-        ${L ? mode('harian', '◷', 'Harian', played ? `Sudah dimainkan · ${fmtInt(played.score)} poin` : '7 percobaan dari benih WIB yang sama untuk semua.', 'HARIAN') : ''}</div>` }),
-      duel: () => ({ title: 'Duel 1v1', hint: 'Klasik, Campur, atau Taktis dengan kartu rahasia (butuh profil).', html: `<div class="rf-modes">${mode('duel', '⚔', 'Duel Online', 'Pilih varian lalu buat atau gabung room.', 'ONLINE')}</div>` }),
-      settings: () => { const q = prefs(); return { title: 'Setting', html: `<div class="rf-toggles" role="group" aria-label="Pengaturan">
-        ${toggle('colorBlind', '◐ Buta warna', q.colorBlind)}${toggle('haptics', '≋ Getar', q.haptics)}${toggle('debug', '⌗ Debug t0', q.debug)}
-        <button class="chip" type="button" data-rf-calibrate>⌁ Kalibrasi (offset ${q.calibration} ms)</button></div>
-        <p class="tiny muted">Latensi layar dan perangkat menambah sekitar 20–60 ms. Angka di sini tidak untuk dibandingkan antar perangkat.</p>` }; }
+      title: 'Reaksi', desc: 'Empat tantangan refleks bergantian: Sinyal, Bidik, Pilih, dan Kotak. Semakin kecil rata-rata waktumu, semakin tinggi peringkatmu.',
+      note: store.isRegistered() ? undefined : 'Mode tamu: skor tidak masuk papan. Duel memerlukan profil.', lb,
+      rules: { title: 'Aturan permainan', html: `<ul><li>Soal berjalan otomatis: Sinyal, Bidik, Pilih, Kotak, lalu kembali ke Sinyal sampai semua soal selesai.</li><li>Skor = rata-rata waktu refleks seluruh soal (total waktu dibagi jumlah soal). False start dan tidak menekan mendapat penalti waktu.</li><li>Peringkat solo hanya membandingkan jumlah soal yang sama.</li><li>Duel 1v1: lawan memainkan soal yang sama; pemain yang lebih cepat memenangkan soal itu. Pemenang duel mendapat 1 poin di papan DUEL.</li></ul>` },
+      help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih 8, 16, atau 24 soal.</li><li>Setiap soal menampilkan jenisnya, misalnya REFLEKS SINYAL. Ikuti petunjuk di layar dan tekan secepat mungkin.</li><li>Jangan menekan sebelum waktunya (false start).</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
+      solo: () => ({ title: 'Main Solo', hint: 'Pilih jumlah soal.', html: `<div class="rf-modes">${[8, 16, 24].map((n) => nBtn('data-rf-n', n)).join('')}</div>` }),
+      duelCreate: () => ({ title: 'Buat Room', hint: 'Pilih jumlah soal. Lawan memainkan soal yang sama.', html: `<div class="rf-modes">${[8, 16, 24].map((n) => nBtn('data-rf-buat', n)).join('')}</div>` }),
+      duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode 5 karakter dari lawan.', html: `<div class="rf-join"><label for="rfCodeL">Kode room</label><input id="rfCodeL" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"><button class="btn btn--primary" type="button" data-rf-join-l>Gabung</button></div>` })
     };
-    void p;
     paint(c, lobbyHtml(o));
     lobbyBind(c.host, o, () => !c.dead);
+  }
+
+  /* ---------- Reaksi terpadu: soal bergantian Sinyal, Bidik, Pilih, Kotak ---------- */
+  function startReaksi(n: number): void {
+    st = { ...fresh(), mode: 'reaksi', total: n };
+    guard(true, c);
+    paint(c, arenaShell('<span class="rf-wait">Siap</span>', 'rf--reaksi'));
+    later(c, 300, nextReaksi);
+  }
+  function nextReaksi(): void {
+    if (st.index >= st.total) return finishReaksi();
+    st.round = st.index + 1;
+    const type = TYPES[st.index % 4]!;
+    paint(c, arenaShell('<span class="rf-wait">Siap</span>', 'rf--reaksi'));
+    foot(c)(`REFLEKS ${TYPE_NAMES[type].toUpperCase()} · soal ${st.round} dari ${st.total}`);
+    c.cancelTrial = runTrial(c.host.querySelector('[data-rf-arena]')!, { type, round: st.round, seed: `reaksi-${Date.now()}-${st.round}`, offset: prefs().calibration }, foot(c), (res) => {
+      c.cancelTrial = null; st.trials.push(res); st.index++; sfx(res); haptic(20);
+      showTrialResult(res, `REFLEKS ${TYPE_NAMES[type].toUpperCase()} · soal ${st.index} dari ${st.total}`, st.index >= st.total ? 'Lihat hasil' : 'Soal berikutnya', nextReaksi);
+    });
+  }
+  function finishReaksi(): void {
+    const n = st.trials.length, total = st.trials.reduce((a, t) => a + num(t.effective), 0), avg = n ? Math.round((total / n) * 10) / 10 : 0;
+    guard(false, c);
+    const tersimpan = store.isRegistered();
+    if (tersimpan && n === st.total) store.addLocalScore('refleks:n:' + st.total, { timeMs: avg, score: Math.round(avg), correct: n, meta: { label: st.total + ' soal' } });
+    store.recordActivity({ game: 'refleks', label: `Reaksi ${st.total} soal`, value: avg + ' ms rata-rata' });
+    const rows = st.trials.map((t, i) => `<tr><td>${i + 1}</td><td>${esc(TYPE_NAMES[t.type])}</td><td>${fmtMs(t.effective)}${t.falseStart ? ' · false start' : t.missed ? ' · tidak menekan' : ''}</td></tr>`).join('');
+    paint(c, `<section class="panel rf-result"><p class="kicker">Reaksi · ${st.total} soal</p><h2>${fmtMs(avg)} rata-rata</h2>
+      <div class="stats"><div class="stat"><span>Total waktu</span><strong>${fmtMs(total)}</strong></div><div class="stat"><span>Rata-rata</span><strong>${fmtMs(avg)}</strong></div></div>
+      <div class="rf-table-wrap"><table class="rf-table"><thead><tr><th scope="col">Soal</th><th scope="col">Jenis refleks</th><th scope="col">Waktu</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="tiny muted" data-rf-save>${tersimpan ? 'Hasil masuk papan peringkat profilmu.' : 'Mode tamu: hasil tidak masuk papan.'}</p>
+      <div class="rf-actions"><button class="btn btn--primary" type="button" data-rf-again>Ulangi ${st.total} soal</button><button class="btn btn--ghost" type="button" data-rf-home>Kembali ke lobi</button></div></section>`);
   }
 
   /* ---------- Layar umum ---------- */
@@ -232,7 +252,7 @@ function mount(c: Ctl, code?: string): void {
     submit('refleks:daily', { score: st.score, avg: 0, consistency: K.consistency(st.trials.map((t) => num(t.ms))), correct: DAILY_TRIALS, mode: 'harian-' + st.day });
     store.markDaily('refleks-' + st.day, st.score);
     store.recordActivity({ game: 'refleks', label: 'Harian Refleks', value: fmtInt(st.score) + ' poin' });
-    st.share = `Duel Refleks harian ${st.day} · ${fmtInt(st.score)} poin · ${st.trials.length} percobaan`;
+    st.share = `Reaksi harian ${st.day} · ${fmtInt(st.score)} poin · ${st.trials.length} percobaan`;
     guard(false, c);
     paint(c, `<section class="panel rf-result"><p class="kicker">Tantangan harian · ${esc(st.day)}</p><h2>${fmtInt(st.score)} poin</h2>
       <p>Benih WIB yang sama untuk semua pemain hari ini.</p>${bars(st.trials.map((t) => t.effective))}${debugBox()}${saveNoteHtml()}
@@ -302,7 +322,7 @@ function mount(c: Ctl, code?: string): void {
   c.host.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button, [data-rf-toggle]');
     if (!t || !c.host.contains(t)) return;
-    if (t.hasAttribute('data-exit')) { void router.go('hub'); return; }
+    if (t.hasAttribute('data-exit')) { void exitGame(c.host, home); return; }
     if (t.hasAttribute('data-rf-home')) { home(); return; }
     if (t.dataset.rfToggle) {
       const k = t.dataset.rfToggle; putPrefs({ [k]: !prefs()[k as 'colorBlind'] });
@@ -313,12 +333,19 @@ function mount(c: Ctl, code?: string): void {
     if (t.hasAttribute('data-rf-calibrate')) { calibrate(); return; }
     const m = t.dataset.rfMode;
     if (m) { ({ uji: ujiPicker, maraton: startMaraton, harian: startHarian, duel: () => duelHome(duelHost) } as Record<string, () => void>)[m]?.(); return; }
+    if (t.dataset.rfN) { startReaksi(Number(t.dataset.rfN)); return; }
+    if (t.dataset.rfBuat) { duelHome(duelHost, undefined, Number(t.dataset.rfBuat)); return; }
+    if (t.hasAttribute('data-rf-join-l')) {
+      const raw = (c.host.querySelector<HTMLInputElement>('#rfCodeL')?.value ?? '').toUpperCase().trim();
+      if (!/^[A-Z0-9]{5}$/.test(raw)) { toast({ type: 'warning', title: 'Kode salah', msg: 'Kode room harus 5 karakter huruf/angka.' }); return; }
+      duelHome(duelHost, raw); return;
+    }
     if (t.dataset.rfType) { startUji(t.dataset.rfType as TType); return; }
-    if (t.hasAttribute('data-rf-again')) { if (st.mode === 'uji') startUji(st.type); else if (st.mode === 'maraton') startMaraton(); else startHarian(); return; }
+    if (t.hasAttribute('data-rf-again')) { if (st.mode === 'reaksi') startReaksi(st.total); else if (st.mode === 'uji') startUji(st.type); else if (st.mode === 'maraton') startMaraton(); else startHarian(); return; }
     if (t.hasAttribute('data-rf-next')) { const f = st.next; st.next = null; f?.(); return; }
     if (t.hasAttribute('data-rf-share')) {
       const text = st.share;
-      if (navigator.share) void navigator.share({ title: 'Duel Refleks', text }).catch(() => {});
+      if (navigator.share) void navigator.share({ title: 'Reaksi', text }).catch(() => {});
       else void copyText(text).then(() => toast({ title: 'Teks disalin', type: 'success' })).catch(() => toast({ title: text, type: 'info' }));
     }
   }, { signal });
@@ -333,7 +360,7 @@ function mount(c: Ctl, code?: string): void {
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden || !c.cancelTrial || !st.mode) return; // solo saja; duel ditangani duel.ts
-    const redo = st.mode === 'uji' ? nextUji : st.mode === 'harian' ? nextHarian : st.mode === 'maraton' ? tickMaraton : null;
+    const redo = st.mode === 'reaksi' ? nextReaksi : st.mode === 'uji' ? nextUji : st.mode === 'harian' ? nextHarian : st.mode === 'maraton' ? tickMaraton : null;
     c.cancelTrial(); c.cancelTrial = null;
     toast({ type: 'info', title: 'Percobaan dibatalkan', msg: 'Tab disembunyikan. Percobaan diulang.' });
     if (redo) { if (st.mode === 'maraton') st.round--; later(c, 400, redo); }

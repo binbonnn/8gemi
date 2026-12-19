@@ -18,7 +18,7 @@ const extra = (mode: SMode, epoch: number, joker: boolean): Record<string, unkno
   game: 'susun', phase: 'lobby', epoch, ronde: 0, joker, skor: { host: 0, guest: 0 }, selesai: {}, progres: {}, beber: {}, hasil: {}, kata: { host: [], guest: [] }, durasiMs: mode === 'race' ? 90000 : 120000
 });
 
-export function susunDuel(h: SusunHost, mode: SMode, code?: string): void {
+export function susunDuel(h: SusunHost, mode: SMode, code?: string, ukuran?: number): void {
   const kembali = '<div class="su-actions"><button class="btn btn--ghost" type="button" data-su="home">Kembali</button></div>';
   if (!store.isRegistered()) {
     h.paint(`<section class="su-result"><p class="kicker">Duel online</p><h2>Profil diperlukan</h2><p>Buat profil pemain di Beranda dulu. Mode solo tetap bisa dimainkan sebagai tamu.</p>${kembali}</section>`); return;
@@ -27,8 +27,8 @@ export function susunDuel(h: SusunHost, mode: SMode, code?: string): void {
     h.paint(`<section class="su-result"><p class="kicker">Duel online</p><h2>Server belum dikonfigurasi</h2><p>Duel online butuh koneksi server. Server belum dikonfigurasi di build ini.</p>${kembali}</section>`); return;
   }
   active.get(h.ac)?.destroy(false);
-  const c = new DuelCtl(h, mode);
-  if (code) void c.join(code); else c.picker();
+  const c = new DuelCtl(h, mode, ukuran);
+  if (code) void c.join(code); else if (ukuran) void c.create(); else c.picker();
 }
 
 class DuelCtl {
@@ -39,7 +39,7 @@ class DuelCtl {
   private sig = ''; private quiet = false; private unInput: (() => void) | null = null;
   private msg = ''; private msgTipe = ''; private aksi: { kata: string; alasan: string } | null = null; private flash = false; private shake = false; private bump = 0;
 
-  constructor(private h: SusunHost, private mode: SMode) {
+  constructor(private h: SusunHost, private mode: SMode, private ukuran = 7) {
     h.addCleanup(() => this.destroy(true));
     if (!bound.has(h.ac)) { bound.add(h.ac); h.host.addEventListener('click', (e) => active.get(h.ac)?.onClick(e), { signal: h.ac.signal }); }
     active.set(h.ac, this);
@@ -91,7 +91,7 @@ class DuelCtl {
         emas: (idx) => { this.flash = true; this.bump++; this.render(); this.h.later(750, () => { this.flash = false; this.bump++; this.render(); }); toast({ type: 'info', title: 'Huruf Emas berpindah', msg: `Sekarang ubin ke-${idx.map((i) => i + 1).join(', ')} bernilai ganda.`, ms: 2400 }); this.h.haptic(30); },
         raceEnd: (win, aku, lawan, kata) => this.endRace(win, aku, lawan, kata), coopEnd: (res, kon, kata) => this.endCoop(res, kon, kata)
       }
-    }, { mode: this.mode, seat: room.seat() as Seat, epoch: Number(d.epoch) || Date.now(), code: doc.code, joker: !!d.joker });
+    }, { mode: this.mode, seat: room.seat() as Seat, epoch: Number(d.epoch) || Date.now(), code: doc.code, joker: !!d.joker, ukuran: this.ukuran });
     this.m = m;
     room.on('doc', (x: NetDoc | null) => m.onDoc(x));
     room.on('mulai', (x) => m.onMulai(x)); room.on('progres', (x) => m.onProgres(x)); room.on('selesai', (x) => m.onSelesai(x)); room.on('beber', (x) => m.onBeber(x)); room.on('lanjut', (x) => m.onLanjut(x));

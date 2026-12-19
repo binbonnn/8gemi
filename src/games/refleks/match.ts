@@ -18,8 +18,9 @@ export const CARD_INFO: Record<CardId, { name: string; icon: string; desc: strin
   fog: { name: 'Kabut', icon: '🌫', desc: 'Lawan melihat pengecoh sebelum stimulus asli.' }
 };
 export const CARD_IDS = Object.keys(CARD_INFO) as CardId[];
-export const MAX_ROUND = 6;
-export const WIN_ROUNDS = 5;
+/** Jumlah soal duel dikodekan di seed (seed % 3), sehingga skema room Firestore tidak berubah. */
+export const TOTALS = [8, 16, 24] as const;
+export const encodeSeed = (n: number): number => { const idx = Math.max(0, TOTALS.indexOf(n as 8 | 16 | 24)); const s = Math.floor(Math.random() * 0x7ffffff0); return s - (s % 3) + idx; };
 export const PEER_WARN_MS = 10000;
 export const PEER_WO_MS = 20000;
 export const CARD_PICK_MS = 5000;
@@ -85,9 +86,10 @@ export class Match {
   private cancels = new Set<() => void>();
   private picked = false;
   private disposed = false;
+  total = 8; maxRound = 11;
 
   constructor(private d: MatchDeps, o: { mode: Mode; seed: number; seat: Seat; code: string }) {
-    this.mode = o.mode; this.seed = o.seed; this.seat = o.seat; this.code = o.code;
+    this.mode = o.mode; this.seed = o.seed; this.total = TOTALS[Math.abs(Math.floor(o.seed)) % 3]!; this.maxRound = this.total + 3; this.seat = o.seat; this.code = o.code;
     this.practiceDone = d.practiced;
   }
 
@@ -135,8 +137,7 @@ export class Match {
   /* ---------- kartu ---------- */
   startRound(): void {
     if (!this.isHost || this.phase !== 'match') return;
-    const decider = this.round > WIN_ROUNDS;
-    const noCards = this.round === 1 || decider || this.mode !== 'taktis';
+    const noCards = true;
     this.cards = { host: null, guest: null };
     if (noCards) { void this.sendStart(); return; }
     // Kosongkan kartu di doc DULU, baru umumkan fase kartu: cadangan baca-doc tidak boleh melihat kartu ronde lalu.
@@ -180,12 +181,12 @@ export class Match {
   /* ---------- ronde ---------- */
   async sendStart(): Promise<void> {
     if (!this.isHost || this.phase !== 'match') return;
-    const type: TType = this.mode === 'klasik' ? 'T1' : pickType(this.seed + '-' + this.epoch, this.round);
+    const type: TType = TYPES[(this.round - 1) % 4]!;
     const seed = `${this.seed}-${this.epoch}-${this.round}`;
     const delay = planDelay(type, this.round, seed, this.lastDelay);
     this.lastDelay = delay;
     const fogFor: Seat | null = this.cards.host === 'fog' ? 'guest' : this.cards.guest === 'fog' ? 'host' : null;
-    const plan: Plan = { epoch: this.epoch, round: this.round, type, delay: Math.round(delay), seed, fogFor, decider: this.round > WIN_ROUNDS };
+    const plan: Plan = { epoch: this.epoch, round: this.round, type, delay: Math.round(delay), seed, fogFor, decider: this.round > this.total };
     this.lastPlan = plan; this.results = {}; this.phase = 'play';
     try { await this.d.bus.send('start', { seat: this.seat, ...plan }); } catch (e) { this.fail(e); return; }
     if (this.disposed || this.finished || this.phase !== 'play' || this.lastPlan !== plan) return;
@@ -248,8 +249,8 @@ export class Match {
     this.later(r.replay ? 2200 : 2800, () => {
       if (this.epoch !== epoch || this.finished) return;
       if (r.replay) { this.phase = 'match'; void this.sendStart(); return; }
-      if (this.round >= WIN_ROUNDS && this.scores.host !== this.scores.guest) { this.finishMatch(); return; }
-      if (this.round >= MAX_ROUND) { this.finishMatch(); return; }
+      if (this.round >= this.total && this.scores.host !== this.scores.guest) { this.finishMatch(); return; }
+      if (this.round >= this.maxRound) { this.finishMatch(); return; }
       this.round += 1; this.phase = 'match'; this.startRound();
     });
   }
@@ -270,7 +271,7 @@ export class Match {
     this.phase = 'result';
     this.d.ui.cancelPlay();
     this.d.ui.roundResult({ ...(m as RoundPayload), scores: { ...this.scores }, used: this.used, replay: !!m.replay, reason: String(m.reason ?? '') });
-    if (!m.replay && this.round < MAX_ROUND) this.round += 1;
+    if (!m.replay && this.round < this.maxRound) this.round += 1;
   }
 
   /* ---------- akhir ---------- */

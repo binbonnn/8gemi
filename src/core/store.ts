@@ -121,6 +121,17 @@ export const store = {
     return { rank, isBest: rank === 1, saved };
   },
 
+  /** Papan kategori yang hanya tersimpan di profil/memori (tanpa pengiriman skor ke server). */
+  addLocalScore(key: string, entry: BoardRow): { rank: number | null } {
+    if (!store.isRegistered()) return { rank: null }; // tanpa profil tidak masuk papan
+    const record: BoardRow = { id: makeId('sc'), name: state.profile.name, avatar: state.profile.avatar, date: new Date().toISOString(), ...entry };
+    if (state.profile.uid) record.uid = state.profile.uid;
+    const { board, rank } = insertScore(key, state.boards[key] ?? [], record);
+    state.boards[key] = board;
+    schedule();
+    return { rank };
+  },
+
   recordActivity(a: Omit<Activity, 'id' | 'date'>): void {
     const entry: Activity = { id: makeId('act'), date: new Date().toISOString(), ...a };
     state.activity = [entry, ...state.activity].slice(0, 14);

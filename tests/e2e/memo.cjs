@@ -24,6 +24,7 @@ async function playRounds(p, rs, wrongAt = [], extra = async () => {}) {
   }
 }
 
+const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 390, height: 800 }, timezoneId: 'Asia/Jakarta' });
@@ -40,72 +41,39 @@ async function playRounds(p, rs, wrongAt = [], extra = async () => {}) {
   ok('uid fake tersedia', !!uid, uid);
 
   // ---- lobi
-  await p.click('a[data-go="memo"]'); await p.waitForSelector('[data-start="practice"]');
-  ok('lobi: 6 mode, 4 kesulitan, 3 ronde, 5 modifier', (await p.locator('[data-mode]').count()) === 6 && (await p.locator('[data-diff]').count()) === 4 && (await p.locator('[data-rounds]').count()) === 3 && (await p.locator('[data-mod]').count()) === 5);
-  await p.click('[data-mode="sequence"]'); ok('pilih mode → aria-pressed', (await p.locator('[data-mode="sequence"]').getAttribute('aria-pressed')) === 'true');
-  await p.click('[data-mode="snapshot"]');
+  await p.click('a[data-go="memo"]'); await p.waitForSelector('[data-lobby-root]');
+  ok('lobi: komponen wajib (tanpa Setting)', (await p.locator('.lobby__title').count()) === 1 && (await p.locator('.lobby__desc').count()) === 1 && (await p.locator('[data-lobby="sound"]').count()) === 1 && (await p.locator('[data-lobby="help"]').count()) === 1 && (await p.locator('details.lobby__rules').count()) === 1 && (await p.locator('[data-lobby="solo"]').count()) === 1 && (await p.locator('[data-lobby="duel"]').count()) === 1 && (await p.locator('[data-lb]').count()) === 1 && (await p.locator('[data-lobby="settings"]').count()) === 0);
+  ok('papan: 13 kategori SOLO (6 + 4 + 3) + 1 DUEL', (await p.locator('.lb__tab').count()) === 13 && (await p.locator('.lb__tabs').count()) === 3 && (await p.locator('[data-lb-mode]').count()) === 2);
+  ok('papan: 6 tab tantangan hanya ikon (aria-label)', (await p.locator('.lb__tab--ico[aria-label]').count()) === 6);
+  ok('lobi: tanpa overflow', !(await overflow(p)));
+  await p.click('[data-lobby="solo"]');
+  ok('solo: dua panel + satu tombol Main Solo', (await p.locator('.lobby-sheet .memo-cfg__panel').count()) === 2 && (await p.locator('.lobby-sheet [data-start="standard"]').count()) === 1 && (await p.locator('.lobby-sheet [data-mode]').count()) === 6 && (await p.locator('.lobby-sheet [data-diff]').count()) === 4 && (await p.locator('.lobby-sheet [data-rounds]').count()) === 3);
+  await p.waitForTimeout(500);
+  ok('solo: tanpa scroll di layar mobile (tombol terlihat)', await p.evaluate(() => { const b = document.querySelector('.lobby-sheet [data-start="standard"]').getBoundingClientRect(); return b.bottom <= window.innerHeight && b.top >= 0; }));
+  await p.click('[data-mode="sequence"]'); ok('pilih jenis → aria-pressed', (await p.locator('[data-mode="sequence"]').getAttribute('aria-pressed')) === 'true');
+  await p.click('[data-diff="hard"]'); await p.click('[data-rounds="20"]');
+  ok('pilihan tersimpan di tempat (lembar tidak tertutup)', (await p.locator('.lobby-sheet').count()) === 1 && (await p.locator('[data-diff="hard"]').getAttribute('aria-pressed')) === 'true' && (await p.locator('[data-rounds="20"]').getAttribute('aria-pressed')) === 'true');
+  await p.click('[data-mode="snapshot"]'); await p.click('[data-diff="normal"]'); await p.click('[data-rounds="10"]');
+  await p.keyboard.press('Escape');
+  await p.click('[data-lobby="duel"]'); await p.click('[data-lobby="create"]');
+  ok('buat room: dua panel + tombol Buat Room', (await p.locator('.lobby-sheet .memo-cfg__panel').count()) === 2 && (await p.locator('.lobby-sheet [data-duel-create]').count()) === 1);
+  await p.keyboard.press('Escape');
+  await p.click('[data-lobby="duel"]'); await p.click('[data-lobby="join"]'); ok('gabung room: tombol kode', (await p.locator('.lobby-sheet [data-duel-join]').count()) === 1); await p.keyboard.press('Escape');
+  await p.click('details.lobby__rules summary'); ok('rules: terbuka', await p.evaluate(() => document.querySelector('details.lobby__rules').open)); await p.click('details.lobby__rules summary');
+  await p.click('[data-lobby="help"]'); ok('help: lembar terbuka', /Cara bermain/.test(await p.locator('.lobby-sheet').innerText())); await p.keyboard.press('Escape');
 
-  // ---- latihan: keluar memunculkan konfirmasi
-  await p.click('[data-start="practice"]'); await p.waitForSelector('.memo-stage');
-  ok('latihan: tidak ada indikator nyawa', (await p.locator('[data-lives]').count()) === 0);
+  // ---- Main Solo: sesi peringkat (3 nyawa, 3 petunjuk), keluar → LOBI
+  await p.click('[data-lobby="solo"]'); await p.click('[data-start="standard"]'); await p.waitForSelector('.memo-stage');
+  ok('solo: 3 nyawa tampil (sesi peringkat)', (await p.locator('[data-lives]').innerText()) === '3');
   await p.click('[data-exit]'); await p.waitForSelector('.modal');
   ok('keluar saat bermain → konfirmasi', /Keluar dari sesi Memo/.test(await p.locator('.modal').innerText()));
   await p.click('.modal [data-i="0"]'); await p.waitForTimeout(150);
   ok('Lanjut bermain tetap di sesi', (await p.locator('.memo-stage').count()) === 1);
-  await p.click('[data-exit]'); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('.cards');
-  ok('Ya, keluar → hub', true);
-
-  // ---- harian 10 ronde, ronde ke-3 sengaja salah
-  const date = await p.evaluate(() => { const d = new Date(); const q = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + q(d.getMonth() + 1) + '-' + q(d.getDate()); });
-  const rs = rounds('daily', 'memo-daily-' + date, 10);
-  ok('semua 6 mode muncul di harian', new Set(rs.map((r) => r.mode)).size === 6, [...new Set(rs.map((r) => r.mode))].join(','));
-  await p.click('a[data-go="memo"]'); await p.waitForSelector('[data-start="daily"]');
-  await p.click('[data-start="daily"]');
-  await playRounds(p, rs, [2], async (i, r) => {
-    if (i === 0) ok('harian: 3 nyawa tampil', (await p.locator('[data-lives]').innerText()) === '3');
-    if (i === 0) ok('harian: hint 3', /\(3\)/.test(await p.locator('[data-hint]').innerText()));
-    if (i === 3) ok('nyawa 2 setelah satu salah', (await p.locator('[data-lives]').innerText()) === '2');
-  });
-  await p.waitForSelector('.result', { timeout: 8000 });
-  const rt = await p.locator('.result').innerText();
-  ok('hasil: 9 dari 10 benar', /9 dari 10 ronde benar/.test(rt), rt.split('\n').slice(0, 3).join(' | '));
-  await p.waitForFunction(() => /Tersimpan di profil Memo/.test(document.querySelector('[data-save]')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
-  const saveTxt = await p.locator('[data-save]').innerText();
-  ok('sesi tersimpan ke profil', /Tersimpan di profil Memo/.test(saveTxt), saveTxt);
-  ok('masuk papan global', /masuk papan global/.test(saveTxt));
-  const prof = await ls(p, 'memo_profiles/' + uid);
-  ok('profil memo: st.sessions=1, bestScore>0', prof && prof.st.sessions === 1 && prof.st.bestScore > 0, JSON.stringify(prof && prof.st).slice(0, 120));
-  ok('pencapaian first & daily', prof && prof.ach.first && prof.ach.daily, JSON.stringify(prof && prof.ach));
-  ok('papan global daily terisi', !!(await ls(p, `memo_boards/daily_${date}/entries/${uid}`)));
-  ok('nama terkunci di memo_names', !!(await ls(p, 'memo_names/bintang')));
-  ok('papan lokal bertambah', (await p.locator('.board li').count()) >= 1);
-  await p.click('[data-again]'); await p.waitForSelector('.memo-stage');
-  ok('Main lagi (harian) memulai sesi baru', (await p.locator('[data-score]').innerText()) === '0');
-  await p.click('[data-exit]'); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('.cards');
-
-  await p.click('a[data-go="memo"]'); await p.waitForSelector('[data-prof-name]', { timeout: 8000 });
-  await p.waitForSelector('[data-daily-status]');
-  ok('lobi: harian Sudah dimainkan · skor', /Sudah dimainkan · [\d.]+ poin/.test(await p.locator('[data-daily-status]').innerText()), await p.locator('[data-daily-status]').innerText());
-  await p.waitForSelector('[data-memo-prof]');
-  ok('lobi: profil menampilkan 1 sesi', /1 sesi/.test(await p.locator('[data-memo-prof]').innerText()));
-  ok('lobi: pencapaian first+daily terbuka', (await p.locator('.memo-ach__i.is-on').count()) >= 2);
-  await p.click('[data-exit]'); await p.waitForSelector('.cards');
-
-  // ---- sesi kedua dengan seed sama: papan hanya naik bila skor lebih besar; sesi tersimpan 2x
-  // ---- endless: 2 ronde benar lalu berhenti
-  const er = rounds('endless', undefined, 1); // seed acak → jawab lewat DOM apa adanya (jalur UI, bukan benar/salah)
-  await p.click('a[data-go="memo"]'); await p.waitForSelector('[data-start="endless"]'); await p.click('[data-start="endless"]');
-  await p.waitForSelector('.memo-stage.is-recall, [data-mini]', { timeout: 40000 });
-  ok('endless: ronde tak berbatas (tanpa "/ n")', !/\//.test(await p.locator('.memo-hud .stat strong').first().innerText()));
-  ok('hint tersedia di tahap jawab', (await p.locator('[data-hint]:not([disabled])').count()) <= 1);
-  await p.click('[data-exit]'); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('.cards');
-
-  // ---- boss: ronde pertama = snapshot hard
-  await p.click('a[data-go="memo"]'); await p.waitForSelector('[data-start="boss"]'); await p.click('[data-start="boss"]');
-  await p.waitForSelector('.memo-stage.is-brief');
-  ok('boss: badge fase 1', /Fase 1/.test(await p.locator('.memo-hud .badge').first().innerText()), await p.locator('.memo-hud .badge').first().innerText());
-  await p.click('[data-exit]'); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('.cards');
-
+  await p.click('[data-exit]'); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('[data-lobby-root]', { timeout: 4000 });
+  ok('Ya, keluar → LOBI Memo (bukan Hub)', (await p.locator('.cards').count()) === 0 && /memo/.test(await p.evaluate(() => location.hash)));
+  await p.click('[data-lb-mode="duel"]'); await p.waitForTimeout(300);
+  ok('papan DUEL: tiga baris tab tersembunyi', await p.evaluate(() => document.querySelector('[data-lb-tabset]').hidden));
+  ok('tanpa penyimpanan data game di localStorage asli', await p.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith('fakefs:')).length === 0));
   ok('tidak ada error konsol/halaman', errs.length === 0, errs.join(' || ').slice(0, 300));
   console.log(log.join('\n')); console.log(fails.length ? '\nGAGAL:\n' + fails.join('\n') : '\nSEMUA OK (' + log.length + ' cek)');
   await b.close(); process.exit(fails.length ? 1 : 0);

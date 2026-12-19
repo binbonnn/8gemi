@@ -1,19 +1,19 @@
 import { router, type Route } from '../../core/router';
-import { MODE_LENGKAP } from '../../core/features';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
 import { confetti, countdown, modal, toast } from '../../core/ui';
 import { esc } from '../../core/util';
-import { duelSection, handleDuelClick, type MemoDuelCtx, type MemoDuelDeps } from './duel';
+import { handleDuelClick, type MemoDuelCtx, type MemoDuelDeps } from './duel';
 import { formatScore, shell } from './layout';
 import { enabled as cloudEnabled } from '../../core/cloud';
+import type { BoardRow } from '../../engine/rank';
 import * as Core from './core';
 import { MemoRun, makeCfg, type Style } from './session';
 import { Phases } from './phases';
 import type { LbOpts } from '../../core/leaderboard';
-import { lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
+import { exitGame, lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
 import { ACH, localBoard, remoteKey } from './data';
-import { checkName, fetchBoard, getProfile, registerProfile, saveSession, type MemoProfile, type MemoSave } from './cloud';
+import { checkName, fetchBoard, fetchMemoDuelWins, getProfile, registerProfile, saveSession, type MemoProfile, type MemoSave } from './cloud';
 import type { Item, Round, Session, SessionStatus } from './types';
 
 /* ===================== Data tampilan ===================== */
@@ -28,8 +28,7 @@ const ROUNDS = [10, 20, 30];
 const modeName = (id: string): string => (Core.MODE_INFO as Record<string, { name: string }>)[id]?.name ?? id.toUpperCase();
 const diffLabel = (d: string): string => `${DIFF_NAME[d] ?? d} ×${Number((Core.DIFF_INFO as Record<string, { mult: number }>)[d]?.mult ?? 1).toFixed(1).replace('.', ',')}`;
 const modInfo = (id: string): { name: string; desc: string } => (Core.MODIFIERS as Record<string, { name: string; desc: string }>)[id] ?? { name: id, desc: '' };
-const MOD_IDS = Object.keys(Core.MODIFIERS as object);
-const STYLE_LABEL: Record<string, string> = { practice: 'Latihan', standard: 'Latihan', daily: 'Tantangan harian', endless: 'Endless', boss: 'Boss', duel: 'Duel' };
+const STYLE_LABEL: Record<string, string> = { practice: 'Latihan', standard: 'Main solo', daily: 'Tantangan harian', endless: 'Endless', boss: 'Boss', duel: 'Duel' };
 const dailySeed = (): string => `memo-daily-${Core.dateKey()}`;
 
 /* Pengaturan lobi bertahan selama tab terbuka. */
@@ -56,59 +55,56 @@ export function memoRoute(): Route {
 
 /* ===================== Lobi ===================== */
 function lobby(c: Ctl): void {
-  const L = MODE_LENGKAP;
   reset(c);
   const guest = !store.isRegistered();
-  const played = store.getDaily(Core.dateKey());
-  const memoLb = (): LbOpts => ({
-    title: 'Pengingat terbaik', hint: 'Skor tertinggi. Tab global mengikuti mode dan kesulitan yang dipilih.', globalOn: cloudEnabled(),
-    tabs: [
-      { key: 'global', label: 'Global · mode terpilih', fetch: async () => { const r = await fetchBoard(remoteKey({ type: 'standard', mode: prefs.mode, diff: prefs.diff, plannedRounds: prefs.rounds, dateKey: null })); return r.ok ? r.rows : []; }, local: () => store.board('memo') },
-      { key: 'memo', label: 'Lokal · semua sesi', local: () => store.board('memo') },
-      { key: 'memo:daily', label: 'Lokal · harian', local: () => store.board('memo:daily') }
-    ],
-    value: (r) => `${formatScore(r.score ?? 0)} poin`, sub: (r) => r.meta?.label ?? ''
-  });
-  const desc = L ? 'Ingat. Kenali. Kalahkan lupa. Enam mode, lima modifier, tantangan harian, Endless, dan Boss lima fase. Ronde dibuat dari seed sehingga bisa diulang persis.' : 'Ingat. Kenali. Kalahkan lupa. Pilih mode, kesulitan, dan jumlah ronde. Main solo untuk latihan, atau tantang teman lewat duel online.';
+  const memoLb = (): LbOpts => {
+    const cache = new Map<string, BoardRow[]>();
+    const merged = (tabKey: string): (() => Promise<BoardRow[]>) => async () => {
+      const hit = cache.get(tabKey); if (hit) return hit;
+      const [kind, val] = tabKey.split(':') as [string, string];
+      const modes = kind === 'mode' ? [val] : MODES, diffs = kind === 'diff' ? [val] : Object.keys(DIFF_NAME), rounds = kind === 'rounds' ? [Number(val)] : ROUNDS;
+      const keys: string[] = [];
+      for (const m of modes) for (const d of diffs) for (const r of rounds) keys.push(remoteKey({ type: 'standard', mode: m, diff: d, plannedRounds: r, dateKey: null }));
+      const all = await Promise.all(keys.map((k) => fetchBoard(k, 10).then((r) => (r.ok ? r.rows : [])).catch(() => [] as BoardRow[])));
+      const best = new Map<string, BoardRow>();
+      for (const r of all.flat()) { const id = String(r.uid || r.name); const old = best.get(id); if (!old || (r.score ?? 0) > (old.score ?? 0)) best.set(id, r); }
+      const out = [...best.values()].sort((x, y) => (y.score ?? 0) - (x.score ?? 0)).slice(0, 10);
+      cache.set(tabKey, out); return out;
+    };
+    const ico = (m: string): string => `<span style="color:${MODE_STYLE[m]!.color}">${MODE_STYLE[m]!.glyph}</span>`;
+    return {
+      title: 'Pengingat terbaik', hint: 'Skor tertinggi per kategori. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
+      tabs: [
+        ...MODES.map((m) => ({ key: 'mode:' + m, label: modeName(m), group: 'mode', icon: ico(m), fetch: merged('mode:' + m), local: () => [] as BoardRow[] })),
+        ...Object.keys(DIFF_NAME).map((d) => ({ key: 'diff:' + d, label: diffLabel(d), group: 'diff', fetch: merged('diff:' + d), local: () => [] as BoardRow[] })),
+        ...ROUNDS.map((n) => ({ key: 'rounds:' + n, label: n + ' Ronde', group: 'rounds', fetch: merged('rounds:' + n), local: () => [] as BoardRow[] }))
+      ],
+      duel: { key: '__duel', label: 'Duel', fetch: () => fetchMemoDuelWins(), local: () => [] as BoardRow[] },
+      value: (r) => `${formatScore(r.score ?? 0)} poin`, sub: (r) => r.meta?.label ?? ''
+    };
+  };
+  const configPanels = (act: 'start' | 'create'): string => `
+    <div class="memo-cfg">
+      <section class="memo-cfg__panel" aria-label="Jenis tantangan"><h3>Jenis Tantangan</h3>
+        <div class="memo-cfg__modes" role="group" aria-label="Jenis tantangan">${MODES.map((id) => { const st = MODE_STYLE[id]!;
+          return `<button class="memo-mode${prefs.mode === id ? ' is-on' : ''}" type="button" data-mode="${id}" aria-pressed="${prefs.mode === id}" style="--mc:${st.color}"><span class="memo-mode__g" aria-hidden="true">${st.glyph}</span><strong>${esc(modeName(id))}</strong></button>`; }).join('')}</div></section>
+      <section class="memo-cfg__panel" aria-label="Kesulitan dan jumlah ronde"><h3>Kesulitan</h3>
+        <div class="seg memo-cfg__seg" role="group" aria-label="Kesulitan">${Object.keys(DIFF_NAME).map((d) => `<button type="button" class="seg__b${prefs.diff === d ? ' is-on' : ''}" data-diff="${d}" aria-pressed="${prefs.diff === d}">${esc(diffLabel(d))}</button>`).join('')}</div>
+        <h3>Jumlah Ronde</h3>
+        <div class="seg memo-cfg__seg memo-cfg__seg--3" role="group" aria-label="Jumlah ronde">${ROUNDS.map((n) => `<button type="button" class="seg__b${prefs.rounds === n ? ' is-on' : ''}" data-rounds="${n}" aria-pressed="${prefs.rounds === n}">${n}</button>`).join('')}</div></section>
+    </div>
+    <div class="row memo-cfg__go">${act === 'start'
+      ? '<button class="btn btn--primary btn--lg" type="button" data-start="standard">Main Solo</button>'
+      : `<button class="btn btn--primary btn--lg" type="button" data-duel-create ${cloudEnabled() && !guest ? '' : 'disabled'}>Buat Room</button>`}</div>`;
   const o: LobbyOpts = {
-    title: 'Memo Mayhem', desc, note: guest ? 'Mode tamu: skor hanya tersimpan selama tab terbuka. Buat profil di Beranda agar masuk papan global dan pencapaian.' : undefined,
+    title: 'Memo Mayhem', desc: 'Ingat. Kenali. Kalahkan lupa. Enam jenis tantangan memori, empat tingkat kesulitan, dan tiga pilihan jumlah ronde. Main solo atau duel online.',
+    note: guest ? 'Mode tamu: skor tidak masuk papan global. Duel memerlukan profil.' : undefined,
     lb: memoLb(),
-    solo: () => ({ title: 'Main Solo', hint: 'Pilih mode, kesulitan, dan jumlah ronde.', html: `
-      ${L ? `<div class="stat" data-daily-status><span>Harian hari ini</span><strong class="tiny">${played ? `Sudah dimainkan · ${formatScore(played.score)} poin` : 'Belum dimainkan'}</strong></div>` : ''}
-      <div class="memo-modes" role="group" aria-label="Mode memori">
-        ${MODES.map((id) => { const i = (Core.MODE_INFO as Record<string, { name: string; desc: string }>)[id]!; const st = MODE_STYLE[id]!;
-          return `<button class="memo-mode${prefs.mode === id ? ' is-on' : ''}" type="button" data-mode="${id}" aria-pressed="${prefs.mode === id}" style="--mc:${st.color}">
-            <span class="memo-mode__g" aria-hidden="true">${st.glyph}</span><strong>${esc(i.name)}</strong><small>${esc(i.desc)}</small></button>`; }).join('')}
-      </div>
-      <fieldset class="seg" aria-label="Kesulitan"><legend class="sr">Kesulitan</legend>
-        ${Object.keys(DIFF_NAME).map((d) => `<button type="button" class="seg__b${prefs.diff === d ? ' is-on' : ''}" data-diff="${d}" aria-pressed="${prefs.diff === d}">${esc(diffLabel(d))}</button>`).join('')}
-      </fieldset>
-      <fieldset class="seg" aria-label="Jumlah ronde"><legend class="sr">Jumlah ronde</legend>
-        ${ROUNDS.map((n) => `<button type="button" class="seg__b${prefs.rounds === n ? ' is-on' : ''}" data-rounds="${n}" aria-pressed="${prefs.rounds === n}">${n} ronde</button>`).join('')}
-      </fieldset>
-      ${L ? `<div class="memo-mods" role="group" aria-label="Modifier latihan">
-        ${MOD_IDS.map((id) => { const on = prefs.mods.includes(id); return `<button type="button" class="seg__b${on ? ' is-on' : ''}" data-mod="${id}" aria-pressed="${on}" title="${esc(modInfo(id).desc)}"><span aria-hidden="true">${MOD_GLYPH[id] ?? '✦'}</span> ${esc(modInfo(id).name)}</button>`; }).join('')}
-      </div>
-      <p class="tiny muted" data-modnote>${esc(modNote())}</p>` : ''}
-            <div class="row">
-        <button class="btn btn--primary btn--lg" type="button" data-start="practice">▶ ${L ? 'Mulai latihan' : 'Main solo'}</button>
-        ${L ? `<button class="btn" type="button" data-start="daily">◈ Tantangan harian${played ? ' · sudah dimainkan' : ''}</button>
-        <button class="btn btn--ghost" type="button" data-start="endless">∞ Endless</button>
-        <button class="btn btn--ghost" type="button" data-start="boss">☠ Boss 5 fase</button>` : ''}
-      </div>
-` }),
-    duel: () => ({ title: 'Duel 1v1', html: duelSection() }),
-    settings: () => ({ title: 'Setting', html: `    <section class="memo-prof" data-memo-prof aria-live="polite"><h2>Profil Memo</h2>${guest
-      ? '<p class="tiny muted">Mode tamu: profil Memo tidak disimpan. Buat profil di Beranda untuk mendaftarkan nama dan mengumpulkan pencapaian.</p>'
-      : cloudEnabled() ? '<p class="muted" role="status" data-prof-body>Memuat profil…</p>' : '<p class="tiny muted">Mode lokal: profil global tidak aktif.</p>'}</section>
-    <section><h2>Aturan</h2>${!L ? '<ul class="rules"><li>Main solo: nyawa dan petunjuk tak terbatas, tidak masuk papan global.</li><li>Duel: dua pemain mendapat ronde yang sama, tanpa petunjuk dan tanpa nyawa. Skor tertinggi menang.</li><li>Skor ronde: dasar 100 × kesulitan × kombo, bonus kecepatan, dan bonus sempurna.</li></ul>' : ''}${L ? `<ul class="rules">
-      <li>Latihan: nyawa dan petunjuk tak terbatas, modifier boleh dipilih, tidak masuk papan global.</li>
-      <li>Harian, Endless, dan Boss: 3 nyawa dan 3 petunjuk. Harian 10 ronde, Boss 5 fase × 2 ronde, Endless naik tingkat tiap 4 ronde.</li>
-      <li>Skor ronde: dasar 100 × kesulitan × kombo, bonus kecepatan, bonus tanpa petunjuk, dan bonus sempurna. Petunjuk memotong 20 poin.</li>
-      <li>Modifier di luar latihan muncul otomatis sesuai aturan inti.</li>
-    </ul>` : ''}</section>
-` }),
-    onOpen: (n) => { if (n === 'settings' && !guest && cloudEnabled()) loadProfile(c); }
+    rules: { title: 'Aturan permainan', html: `<ul><li>Skor ronde: dasar 100 × kesulitan × kombo, ditambah bonus kecepatan dan bonus sempurna.</li><li>Solo: nyawa dan petunjuk tak terbatas.</li><li>Duel 1v1: dua pemain mendapat ronde yang sama, tanpa petunjuk dan tanpa nyawa. Skor tertinggi menang.</li><li>Kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },
+    help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jenis tantangan, kesulitan, dan jumlah ronde.</li><li>Perhatikan pola yang ditampilkan, lalu ulangi atau kenali sesuai tantangan.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
+    solo: () => ({ title: 'Main Solo', hint: 'Pilih tantangan, kesulitan, dan jumlah ronde.', html: configPanels('start') }),
+    duelCreate: () => ({ title: 'Buat Room', hint: 'Lawan mendapat ronde yang sama.', html: configPanels('create') }),
+    duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode room dari lawan.', html: `<div class="row"><button class="btn btn--primary btn--lg" type="button" data-duel-join ${cloudEnabled() && !guest ? '' : 'disabled'}>Masukkan kode room</button></div>${guest ? '<p class="note" role="note">Buat profil di Beranda dulu untuk bermain duel online.</p>' : ''}` })
   };
   c.host.innerHTML = shell(lobbyHtml(o));
   lobbyBind(c.host, o, () => !c.dead);
@@ -118,11 +114,14 @@ function lobby(c: Ctl): void {
     if (t.closest('[data-exit]')) { void router.go('hub'); return; }
     if (handleDuelClick(t, c, duelDeps(c))) return;
     const m = t.closest<HTMLElement>('[data-mode]');
-    if (m) { audio.click(); prefs.mode = m.dataset.mode!; lobby(c); return; }
+    const pick = (el: HTMLElement, attr: string, val: string, cls: string): void => {
+      el.closest('.memo-cfg__panel')?.querySelectorAll<HTMLElement>(`[${attr}]`).forEach((b) => { const on = b.getAttribute(attr) === val; b.classList.toggle(cls, on); b.setAttribute('aria-pressed', String(on)); });
+    };
+    if (m) { audio.click(); prefs.mode = m.dataset.mode!; pick(m, 'data-mode', prefs.mode, 'is-on'); return; }
     const d = t.closest<HTMLElement>('[data-diff]');
-    if (d) { audio.click(); prefs.diff = d.dataset.diff!; lobby(c); return; }
+    if (d) { audio.click(); prefs.diff = d.dataset.diff!; pick(d, 'data-diff', prefs.diff, 'is-on'); return; }
     const r = t.closest<HTMLElement>('[data-rounds]');
-    if (r) { audio.click(); prefs.rounds = Number(r.dataset.rounds); lobby(c); return; }
+    if (r) { audio.click(); prefs.rounds = Number(r.dataset.rounds); pick(r, 'data-rounds', String(prefs.rounds), 'is-on'); return; }
     const mo = t.closest<HTMLElement>('[data-mod]');
     if (mo) {
       audio.click();
@@ -195,9 +194,6 @@ async function openRegister(c: Ctl): Promise<void> {
   });
 }
 
-const modNote = (): string => prefs.mods.length
-  ? prefs.mods.map((id) => `${modInfo(id).name}: ${modInfo(id).desc}`).join(' · ')
-  : 'Tanpa modifier. Pilih satu atau lebih untuk menambah tekanan (hanya latihan).';
 
 function boardList(rows: Array<{ name?: string; avatar?: string; score?: number; meta?: { label?: string } }>): string {
   if (!rows.length) return '<p class="empty">Belum ada skor. Selesaikan satu sesi.</p>';
@@ -507,7 +503,7 @@ function play(c: Ctl, run: MemoRun, style: Style, duel?: MemoDuelCtx): void {
   const host = c.host;
   host.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
-    if (t.closest('[data-exit]')) { void router.go('hub'); return; }
+    if (t.closest('[data-exit]')) { void exitGame(host, () => { c.cleanups.forEach((f) => { try { f(); } catch { /* abaikan */ } }); c.cleanups.clear(); lobby(c); }); return; }
     if (t.closest('[data-hint]')) { useHint(); return; }
     if (t.closest('[data-next]')) { next(); return; }
     if (t.closest('[data-stop]')) { run.stopped = true; finish('completed'); return; }
@@ -740,7 +736,7 @@ function result(c: Ctl, run: MemoRun, style: Style, s: Session, rank: number | n
   upload();
   c.host.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
-    if (t.closest('[data-exit]')) { void router.go('hub'); return; }
+    if (t.closest('[data-exit]')) { lobby(c); return; }
     if (t.closest('[data-lobby]')) { lobby(c); return; }
     if (t.closest('[data-retry]')) { upload(); return; }
     if (t.closest('[data-again]')) {

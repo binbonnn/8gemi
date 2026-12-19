@@ -20,15 +20,24 @@ const rack = (p) => p.$$eval('.su-tile', (t) => t.map((x) => x.firstChild.textCo
   ok('hub: kartu Susun siap', (await p.locator('a.card[data-go="susun"]').count()) === 1 && (await p.locator('a.card[data-go="susun"].is-soon').count()) === 0);
   await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', 'Rina');
   await p.click('.modal [data-i="1"]'); await p.waitForFunction(() => document.querySelector('.chip')?.textContent.includes('Rina'));
-  await p.click('a[data-go="susun"]'); await p.waitForSelector('[data-v="bebas"]');
-  ok('lobi: 6 mode di lembar Solo+Duel', (await p.locator('[data-lobby="solo"]').count()) === 1 && (await p.locator('[data-lobby="duel"]').count()) === 1 && (await p.locator('.lb__tab').count()) === 6);
-  await p.click('[data-lobby="solo"]'); ok('lembar solo: 4 mode', (await p.locator('.lobby-sheet .su-mode').count()) === 4); await p.keyboard.press('Escape'); await p.click('[data-lobby="duel"]'); ok('lembar duel: 2 mode', (await p.locator('.lobby-sheet .su-mode').count()) === 2); await p.keyboard.press('Escape');
+  await p.click('a[data-go="susun"]'); await p.waitForSelector('[data-lobby-root]');
+  ok('lobi: komponen wajib', (await p.locator('.lobby__title').count()) === 1 && (await p.locator('.lobby__desc').count()) === 1 && (await p.locator('[data-lobby="sound"]').count()) === 1 && (await p.locator('[data-lobby="help"]').count()) === 1 && (await p.locator('details.lobby__rules').count()) === 1 && (await p.locator('[data-lobby="solo"]').count()) === 1 && (await p.locator('[data-lobby="duel"]').count()) === 1 && (await p.locator('[data-lb]').count()) === 1 && (await p.locator('[data-lobby="settings"]').count()) === 1);
+  ok('papan: 3 kategori + SOLO/DUEL', (await p.locator('.lb__tab').count()) === 3 && (await p.locator('[data-lb-mode]').count()) === 2);
+  await p.click('[data-lobby="solo"]'); ok('solo: 6/7/8 huruf', (await p.locator('.lobby-sheet [data-su="mulai"]').count()) === 3); await p.keyboard.press('Escape');
+  await p.click('[data-lobby="duel"]'); ok('duel: Buat/Gabung', (await p.locator('.lobby-sheet [data-lobby="create"]').count()) === 1 && (await p.locator('.lobby-sheet [data-lobby="join"]').count()) === 1);
+  await p.click('[data-lobby="create"]'); ok('buat room: 6/7/8', (await p.locator('.lobby-sheet [data-su="buat"]').count()) === 3); await p.keyboard.press('Escape');
+  await p.click('[data-lobby="settings"]'); ok('setting: 3 ON/OFF (buta warna, getaran, tinjau)', (await p.locator('.lobby-sheet .su-toggle').count()) === 3 && /Pemandu buta warna/.test(await p.locator('.lobby-sheet').innerText()) && /Tinjau kata/.test(await p.locator('.lobby-sheet').innerText()));
+  await p.click('.lobby-sheet [data-v="colorBlind"]'); ok('setting: buta warna aktif', await p.evaluate(() => !!document.querySelector('.su-shell.is-colorblind')));
+  await p.click('.lobby-sheet [data-v="colorBlind"]'); await p.keyboard.press('Escape');
   ok('beranda: tema susun', (await p.evaluate(() => document.documentElement.dataset.theme)) === 'susun');
   ok('beranda: tanpa overflow', !(await overflow(p)));
-
+  // Keluar dari permainan -> lobi (bukan Hub)
+  await p.click('[data-su="mulai"][data-v="6"]'); await p.waitForSelector('.su-board');
+  ok('solo 6: 6 ubin', (await rack(p)).length === 6);
+  await p.click('[data-exit]'); await p.waitForSelector('.modal', { timeout: 3000 }); await p.click('.modal [data-i="1"]'); await p.waitForSelector('[data-lobby-root]', { timeout: 4000 });
+  ok('keluar saat bermain: kembali ke LOBI', (await p.locator('.cards').count()) === 0 && /susun/.test(await p.evaluate(() => location.hash)));
   // Bebas
-  await p.click('[data-su="ukuran"][data-v="7"]');
-  await p.click('[data-v="bebas"]'); await p.waitForSelector('.su-board');
+  await p.click('[data-su="mulai"][data-v="7"]'); await p.waitForSelector('.su-board');
   const r1 = await rack(p);
   ok('bebas: 7 ubin', r1.length === 7, r1.join(''));
   ok('bebas: ubin >= 44px', await p.evaluate(() => [...document.querySelectorAll('.su-tile')].every((t) => { const r = t.getBoundingClientRect(); return r.width >= 43.5 && r.height >= 43.5; })));
@@ -60,44 +69,7 @@ const rack = (p) => p.$$eval('.su-tile', (t) => t.map((x) => x.firstChild.textCo
   ok('bebas: 1 dokumen susun_records', rk.length === 1, String(rk.length));
   if (rk.length) { const d = await doc(p, rk[0].slice(7)); ok('bebas: field & mode sah', d.mode === 'Latihan Bebas' && d.kata === tiga.length && d.score > 0 && d.bintang >= 0 && d.bintang <= 3, JSON.stringify(d)); }
   ok('hasil: tanpa overflow', !(await overflow(p)));
-  await p.click('[data-su="home"]'); await p.waitForSelector('[data-v="harian"]');
-
-  // Harian: sekali sehari
-  await p.click('[data-v="harian"]'); await p.waitForSelector('.su-board');
-  const key = C.wibDateKey(new Date()), rkH = await rack(p);
-  const sh = C.generateRack(D, C.dailySeed(key, 7), 7, { recent: [] });
-  ok('harian: rak = seed harian', sh && rkH.slice().sort().join('') === sh.huruf.slice().sort().join(''), rkH.join(''));
-  ok('harian: tanpa tombol petunjuk', (await p.locator('[data-su="petunjuk"]').count()) === 0);
-  const vh = sh ? C.subwordsOf(D, sh.huruf).filter((w) => w.length >= 4)[0] : 'abc';
-  await p.keyboard.type(vh); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
-  // keluar tengah ronde → penjaga, lalu paksa keluar
-  await p.click('[data-exit]'); await p.waitForSelector('.modal', { timeout: 3000 });
-  ok('keluar saat main: dialog konfirmasi', /Keluar/.test(await p.locator('.modal').innerText()));
-  await p.click('.modal [data-i="1"]').catch(() => {}); await p.waitForSelector('.cards', { timeout: 4000 }).catch(() => {});
-  await p.click('a[data-go="susun"]'); await p.waitForSelector('[data-v="harian"]');
-  await p.click('[data-v="harian"]'); await p.waitForTimeout(300);
-  ok('harian: tidak bisa diulang setelah keluar', (await p.locator('.su-board').count()) === 0 && /sudah dimainkan/i.test(await p.locator('body').innerText()));
-  await p.waitForTimeout(600);
-
-  // Level
-  await p.click('[data-v="level"]').catch(async () => { await p.click('[data-su="home"]'); await p.click('[data-v="level"]'); });
-  await p.waitForSelector('.su-levels');
-  ok('level: 30 sel, hanya level 1 terbuka', (await p.locator('.su-level').count()) === 30 && (await p.locator('.su-level:not([disabled])').count()) === 1);
-  ok('level: tanpa overflow', !(await overflow(p)));
-  await p.click('.su-level[data-v="1"]'); await p.waitForSelector('.su-board');
-  const cfg = C.levelConfig(1); const r2 = await rack(p);
-  ok('level 1: ukuran rak sesuai', r2.length === cfg.ukuran, `${r2.length}/${cfg.ukuran}`);
-  const vl = C.subwordsOf(D, r2).filter((w) => w.length >= cfg.minPanjang).sort((a, b) => b.length - a.length).slice(0, 10);
-  for (const w of vl) { await p.keyboard.type(w); await p.keyboard.press('Enter'); await p.waitForTimeout(60); }
-  await p.clock.fastForward(cfg.durasi * 1000 + 5000); await p.waitForSelector('.su-result', { timeout: 8000 });
-  await p.waitForTimeout(700);
-  const lk = await keys(p, 'susun_records/');
-  ok('level: dokumen kedua + label Kampanye', lk.length === 2, String(lk.length));
-  const dl = (await Promise.all(lk.map((k) => doc(p, k.slice(7))))).find((d) => /Kampanye/.test(d.mode));
-  ok('level: mode sah', !!dl && dl.mode === 'Kampanye · Level 1', JSON.stringify(dl));
-  await p.click('[data-su="home"]'); await p.waitForSelector('.lb__tab');
-  ok('papan: 6 tab, tanpa lencana', (await p.locator('.lb__tab').count()) === 6 && (await p.locator('.su-badge').count()) === 0);
-  ok('statistik: tanpa overflow', !(await overflow(p)));
+  await p.click('[data-su="home"]'); await p.waitForSelector('[data-lobby-root]');
   ok('tanpa galat konsol', errs.length === 0, errs.join(' | ').slice(0, 300));
   console.log(log.join('\n')); if (fails.length) console.log(fails.join('\n'));
   await b.close(); process.exit(fails.length ? 1 : 0);

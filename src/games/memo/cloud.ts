@@ -189,3 +189,14 @@ export async function registerProfile(raw: string, o: { uid: string; icon: strin
     return { ok: false, reason: describeError(e) };
   }
 }
+
+/** Papan kemenangan duel Memo: dibaca dari profil publik (st.duelWins), hanya yang punya kemenangan. */
+export async function fetchMemoDuelWins(max = 10): Promise<BoardRow[]> {
+  const db = getDb();
+  if (!db) return [];
+  try {
+    await ensureAuth();
+    const snap = await withTimeout(getDocs(query(collection(db, 'memo_profiles'), orderBy('st.duelWins', 'desc'), limit(max))), 12000, 'Memuat papan duel Memo melebihi 12 detik.');
+    return snap.docs.map((d) => { const x = d.data() as Record<string, unknown>; const st = (x.st ?? {}) as Record<string, unknown>; return { id: d.id, uid: String(x.uid ?? d.id), name: String(x.name ?? 'Pemain'), avatar: String(x.icon ?? '🦊'), score: Number(st.duelWins) || 0 } satisfies BoardRow; }).filter((r) => (r.score ?? 0) > 0);
+  } catch { return []; }
+}

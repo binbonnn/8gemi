@@ -1,5 +1,4 @@
 import { router, type Route } from '../../core/router';
-import { MODE_LENGKAP } from '../../core/features';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
 import { toast, modal } from '../../core/ui';
@@ -10,18 +9,18 @@ import { loadWords } from './words';
 import { KEY_ROWS, clock, entryHTML, gridHTML, kataPrefs, keyboardHTML, progressHTML, putKata, putStats, reviewHTML, shareGrid } from './render';
 import { kataDuel } from './duel';
 import type { LbOpts } from '../../core/leaderboard';
-import { lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
-import { enabled as cloudEnabled, fetchBoard } from '../../core/cloud';
+import { exitGame, lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
+import { enabled as cloudEnabled, fetchDuelWins } from '../../core/cloud';
 import type { KataHost } from './host';
 
-/* Tebak Kata Angkasa: Latihan Bebas, Misi Harian, Ekspedisi, Statistik. Duel (Balapan Sandi, Co-op) di duel.ts. */
+/* Katakunci: Latihan Bebas, Misi Harian, Ekspedisi, Statistik. Duel (Balapan Sandi, Co-op) di duel.ts. */
 
 interface Ctl { host: HTMLElement; ac: AbortController; cleanups: Set<() => void>; dead: boolean }
 
 export function kataRoute(): Route {
   let ctl: Ctl | null = null;
   return {
-    title: 'Tebak Kata Angkasa',
+    title: 'Katakunci',
     render(host, params) { if (ctl && !ctl.dead) dispose(ctl); ctl = { host, ac: new AbortController(), cleanups: new Set(), dead: false }; mount(ctl, params?.code); },
     cleanup() { if (ctl) dispose(ctl); ctl = null; }
   };
@@ -54,7 +53,7 @@ function mount(c: Ctl, code?: string): void {
   const stopTimers = (): void => { c.cleanups.forEach((f) => { try { f(); } catch { /* abaikan */ } }); c.cleanups.clear(); };
   const shell = (inner: string, sub = ''): string => `<div class="game-shell ka-shell${kataPrefs().colorBlind ? ' ka--colorblind' : ''}" data-game="kata">
     <header class="game-bar"><button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke beranda">← Beranda</button>
-    <h1><span aria-hidden="true">🚀</span> Tebak Kata Angkasa${sub ? ` <small class="muted">${esc(sub)}</small>` : ''}</h1></header>
+    <h1><span aria-hidden="true">🚀</span> Katakunci${sub ? ` <small class="muted">${esc(sub)}</small>` : ''}</h1></header>
     <div class="ka-content" data-ka-content>${inner}</div></div>`;
   const paint = (inner: string, sub = ''): void => { c.host.innerHTML = shell(inner, sub); };
   const guard = (on: boolean): void => {
@@ -65,31 +64,28 @@ function mount(c: Ctl, code?: string): void {
   const haptic = (ms: number): void => { try { if (kataPrefs().haptics && navigator.vibrate) navigator.vibrate(ms); } catch { /* abaikan */ } };
   const home = (): void => { stopTimers(); guard(false); g = null; typing = null; renderHome(); };
 
-  /* ---------------- Lobi (seragam Game 1–3) ---------------- */
+  /* ---------------- Lobi (seragam semua game) ---------------- */
+  const lenBtn = (act: string, n: number): string => `<button class="ka-mode" type="button" data-ka="${act}" data-v="${n}"><span class="ka-mode__icon" aria-hidden="true">${n}</span><strong>${n} Huruf</strong><small>${n === 4 ? 'Kata pendek, 5 percobaan.' : n === 5 ? 'Ukuran standar, 6 percobaan.' : 'Kata panjang, lebih banyak kemungkinan.'}</small></button>`;
   function renderHome(): void {
-    const p = kataPrefs(), L = MODE_LENGKAP;
-    const mode = (id: string, icon: string, title: string, desc: string) => `<button class="ka-mode" type="button" data-ka="${id}"><span class="ka-mode__icon" aria-hidden="true">${icon}</span><strong>${esc(title)}</strong><small>${esc(desc)}</small></button>`;
-    const chip = (k: string, label: string, on: boolean) => `<div class="ka-setting"><span>${label}</span><button class="chip${on ? ' is-active' : ''}" type="button" data-ka="${k}" aria-pressed="${on}">${on ? 'Aktif' : 'Mati'}</button></div>`;
-    const done = store.getDaily('kata-' + K.wibDateKey(new Date()));
-    const keys = L ? ['kata:solo', 'kata:daily', 'kata:ekspedisi'] : ['kata:solo'];
+    const fmtT = (ms: number): string => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)} mnt ${s % 60} dtk` : `${s} dtk`; };
     const lb: LbOpts = {
-      title: 'Pilot terbaik', hint: 'Skor tertinggi per mode.', globalOn: cloudEnabled(),
-      tabs: keys.map((k) => ({ key: k, label: ({ 'kata:solo': 'Latihan Bebas', 'kata:daily': 'Misi Harian', 'kata:ekspedisi': 'Ekspedisi' } as Record<string, string>)[k]!, fetch: () => fetchBoard(k), local: () => store.board(k) })),
-      value: (r) => `${r.score ?? 0} poin`, sub: (r) => (r.percobaan != null && r.panjang ? `${r.percobaan} percobaan · ${r.panjang} huruf` : '')
+      title: 'Penebak tercepat', hint: 'Waktu tercepat menemukan kata, per jumlah huruf. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
+      tabs: [4, 5, 6].map((n) => ({ key: 'kata:t:' + n, label: n + ' Huruf', local: () => store.board('kata:t:' + n) })),
+      duel: { key: '__duel', label: 'Duel', fetch: () => fetchDuelWins('kata'), local: () => store.duelWins('kata').map((w) => ({ id: w.id, name: w.name, avatar: w.avatar, score: w.wins })) },
+      value: (r) => fmtT(r.timeMs ?? 0), sub: (r) => (r.percobaan != null ? `${r.percobaan} percobaan` : '')
     };
+    const q = kataPrefs();
+    const chip = (k: string, label: string, on: boolean) => `<div class="ka-setting"><span>${label}</span><button class="chip${on ? ' is-active' : ''}" type="button" data-ka="${k}" aria-pressed="${on}">${on ? 'ON' : 'OFF'}</button></div>`;
     const o: LobbyOpts = {
-      title: 'Tebak Kata Angkasa', desc: 'Satu kata, satu orbit yang tepat. Tebakan adalah peluncuran roket, dan setiap huruf memberi petunjuk arah.',
-      note: store.isRegistered() ? undefined : 'Mode tamu: skor hanya tersimpan selama tab terbuka. Duel online memerlukan profil.', lb,
-      solo: () => ({ title: 'Main Solo', hint: 'Pilih mode permainan.', html: `<div class="ka-modes">
-        ${L ? mode('harian', '☀', 'Misi Harian', done ? `Sudah dimainkan · ${done.score} poin` : 'Satu kata untuk semua, sekali sehari') : ''}
-        ${mode('latihan', '◇', L ? 'Latihan Bebas' : 'Main solo', 'Kata acak, tanpa batas')}
-        ${L ? mode('ekspedisi', '✧', 'Ekspedisi', '5 sektor, modifier, dan Modul') : ''}</div>` }),
-      duel: () => ({ title: 'Duel 1v1', hint: 'Pilih varian duel online (butuh profil).', html: `<div class="ka-modes">${mode('sandi', '⚡', 'Balapan Sandi', 'Duel 3 ronde dengan kode room')}${mode('coop', '♡', 'Co-op Bergantian', 'Satu papan, bergantian, 6 reaksi')}</div>` }),
-      settings: () => { const q = kataPrefs(); return { title: 'Setting', html: `<div class="ka-settings">
-        <div class="ka-setting"><span>Panjang kata</span><div class="seg" role="group" aria-label="Panjang kata">${[4, 5, 6].map((n) => `<button class="seg__btn${q.panjang === n ? ' is-active' : ''}" type="button" data-ka="panjang" data-v="${n}" aria-pressed="${q.panjang === n}">${n}</button>`).join('')}</div></div>
-        ${chip('hard', 'Mode Sulit', q.hard)}${chip('colorblind', 'Ikon buta warna', q.colorBlind)}${chip('keyboard', 'Keyboard tetap', q.keyboardFixed)}${chip('haptics', 'Getar', q.haptics)}</div>` }; }
+      title: 'Katakunci', desc: 'Tebak kata rahasia dalam beberapa percobaan. Setiap huruf memberi petunjuk: tepat, salah tempat, atau tidak ada.',
+      note: store.isRegistered() ? undefined : 'Mode tamu: skor tidak masuk papan. Duel memerlukan profil.', lb,
+      rules: { title: 'Aturan permainan', html: `<ul><li>Pilih panjang kata: 4, 5, atau 6 huruf.</li><li>Hijau: huruf benar di tempat benar. Kuning: huruf ada tapi salah tempat. Abu-abu: tidak ada.</li><li>Tebakan harus kata yang ada di daftar. Tebakan tidak valid tidak memakai percobaan.</li><li>Peringkat solo: waktu tercepat menemukan kata, hanya dibandingkan pada jumlah huruf yang sama.</li><li>Duel 1v1: tiga ronde, kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },
+      help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jumlah huruf.</li><li>Ketik tebakan dengan keyboard layar atau keyboard perangkat, lalu Enter.</li><li>Pakai petunjuk warna untuk menebak kata berikutnya.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
+      solo: () => ({ title: 'Main Solo', hint: 'Pilih jumlah huruf.', html: `<div class="ka-modes">${[4, 5, 6].map((n) => lenBtn('mulai', n)).join('')}</div>` }),
+      duelCreate: () => ({ title: 'Buat Room', hint: 'Pilih jumlah huruf. Lawan bermain dengan kata yang sama.', html: `<div class="ka-modes">${[4, 5, 6].map((n) => lenBtn('buat', n)).join('')}</div>` }),
+      duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode 5 karakter dari lawan.', html: `<label class="su-formlabel" for="kaKodeL">Kode room<input id="kaKodeL" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"></label><div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="gabung">Gabung</button></div>` }),
+      settings: () => ({ title: 'Setting', html: `<div class="ka-settings">${chip('colorblind', 'Mode buta warna', q.colorBlind)}${chip('keyboard', 'Keyboard tetap', q.keyboardFixed)}${chip('haptics', 'Getaran', q.haptics)}</div>` })
     };
-    void p;
     paint(lobbyHtml(o));
     lobbyBind(c.host, o, () => !c.dead);
   }
@@ -199,6 +195,7 @@ function mount(c: Ctl, code?: string): void {
     });
     putStats(r.stats);
     const label = g.mode === 'harian' ? 'Misi harian' : 'Latihan bebas';
+    if (won && g.mode === 'latihan') store.addLocalScore('kata:t:' + g.panjang, { timeMs: ms, score: r.score, percobaan: tries, panjang: g.panjang, meta: { label } });
     store.addScore(g.mode === 'harian' ? 'kata:daily' : 'kata:solo', { score: r.score, percobaan: tries, panjang: g.panjang, menang: won, meta: { label } });
     store.recordActivity({ game: 'kata', label: g.mode === 'harian' ? 'Misi Harian' : 'Latihan Bebas', value: `${won ? 'Selesai' : 'Gagal'} · ${tries} percobaan` });
     if (g.mode === 'harian' && today === g.harianKey) store.markDaily('kata-' + g.harianKey, r.score);
@@ -291,7 +288,7 @@ function mount(c: Ctl, code?: string): void {
   c.host.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button, [data-ka]');
     if (!t || !c.host.contains(t) || (t as HTMLButtonElement).disabled) return;
-    if (t.hasAttribute('data-exit')) { void router.go('hub'); return; }
+    if (t.hasAttribute('data-exit')) { void exitGame(c.host, home); return; }
     const a = t.dataset.ka, v = t.dataset.v ?? '';
     if (!a) return;
     if (a === 'home') return home();
@@ -302,9 +299,16 @@ function mount(c: Ctl, code?: string): void {
     const toggles: Record<string, string> = { hard: 'hard', colorblind: 'colorBlind', keyboard: 'keyboardFixed', haptics: 'haptics' };
     if (toggles[a]) {
       const k = toggles[a]!, on = !(kataPrefs() as unknown as Record<string, unknown>)[k];
-      putKata({ [k]: on }); t.classList.toggle('is-active', on); t.setAttribute('aria-pressed', String(on)); t.textContent = on ? 'Aktif' : 'Mati';
+      putKata({ [k]: on }); t.classList.toggle('is-active', on); t.setAttribute('aria-pressed', String(on)); t.textContent = on ? 'ON' : 'OFF';
       if (a === 'colorblind') c.host.querySelector('.ka-shell')?.classList.toggle('ka--colorblind', on);
       return;
+    }
+    if (a === 'mulai') { putKata({ panjang: Number(v) }); return startSolo('latihan'); }
+    if (a === 'buat') { if (W) kataDuel(kh(), 'sandi', undefined, Number(v)); return; }
+    if (a === 'gabung') {
+      const raw = (c.host.querySelector<HTMLInputElement>('#kaKodeL')?.value ?? '').toUpperCase().trim();
+      if (!/^[A-Z0-9]{5}$/.test(raw)) { toast({ type: 'warning', title: 'Kode salah', msg: 'Kode room harus 5 karakter huruf/angka.' }); return; }
+      if (W) kataDuel(kh(), 'sandi', raw); return;
     }
     if (a === 'latihan') return startSolo('latihan');
     if (a === 'harian') {
@@ -317,7 +321,7 @@ function mount(c: Ctl, code?: string): void {
     if (a === 'finish-exp') return finishExpedition();
     if (a === 'again') return startSolo('latihan');
     if (a === 'share' && g) {
-      const text = shareGrid(g.rows, 'Tebak Kata Angkasa' + (g.mode === 'harian' ? ' ' + g.harianKey : ''), g.maks);
+      const text = shareGrid(g.rows, 'Katakunci' + (g.mode === 'harian' ? ' ' + g.harianKey : ''), g.maks);
       void copyText(text).then(() => toast({ type: 'success', title: 'Hasil disalin', msg: 'Grid emoji siap dibagikan tanpa membocorkan kata.' }))
         .catch(() => void modal({ title: 'Bagikan hasil', body: `<pre>${esc(text)}</pre>`, actions: [{ label: 'Tutup', value: null, variant: 'primary' }] }));
       return;

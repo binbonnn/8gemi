@@ -15,7 +15,7 @@ export function kataPrefs(): KataPrefs {
   const p = store.kata();
   const n = Number(p.panjang);
   return {
-    panjang: n === 4 || n === 6 ? n : 5, hard: !!p.hard, colorBlind: !!p.colorBlind, keyboardFixed: !!p.keyboardFixed, diam: !!p.diam, haptics: !!p.haptics,
+    panjang: n === 4 || n === 6 ? n : 5, hard: false, colorBlind: !!p.colorBlind, keyboardFixed: !!p.keyboardFixed, diam: !!p.diam, haptics: !!p.haptics,
     stats: normalizeStats(p.stats)
   };
 }

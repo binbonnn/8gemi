@@ -1,5 +1,4 @@
 import { router, type Route } from '../../core/router';
-import { MODE_LENGKAP } from '../../core/features';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
 import { toast, modal } from '../../core/ui';
@@ -11,8 +10,9 @@ import { loadDict } from './words';
 import { LABEL_MODE, barsHTML, boardHTML, clock, controlsHTML, entryHTML, foundHTML, hintHTML, jokerPickHTML, putStats, putSusun, susunPrefs, terlewatHTML } from './render';
 import type { SusunHost } from './host';
 import type { LbOpts } from '../../core/leaderboard';
-import { lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
-import { enabled as cloudEnabled, fetchBoard } from '../../core/cloud';
+import { exitGame, lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
+import { enabled as cloudEnabled, fetchDuelWins } from '../../core/cloud';
+import type { BoardRow } from '../../engine/rank';
 
 /* Susun Kata: Latihan Bebas, Tantangan Harian, 30 Level, Kata Panjang, Statistik. Duel (Race, Co-op) di duel.ts. */
 
@@ -101,38 +101,27 @@ function mount(c: Ctl): void {
     : `<ul class="su-tinjauan">${tinjauan.slice().reverse().map((t) => `<li><span class="su-tinjauan__tag">${t.jenis === 'usul' ? 'Usul' : 'Laporan'}</span><strong>${esc(t.kata.toUpperCase())}</strong><small>${esc(t.info)}</small></li>`).join('')}</ul><p class="su-note">Daftar ini hanya ada di memori tab. Salin manual sebelum menutup tab.</p>`;
 
   /* ---------------- Beranda ---------------- */
+  const sizeBtn = (act: string, n: number, sub: string): string => `<button class="su-mode" type="button" data-su="${act}" data-v="${n}"><span class="su-mode__icon" aria-hidden="true">${n}</span><strong>${n} Huruf</strong><small>${esc(sub)}</small></button>`;
+  const SIZE_SUB: Record<number, string> = { 6: 'Rak lebih pendek, kata lebih mudah ditemukan.', 7: 'Ukuran seimbang, standar permainan.', 8: 'Rak terpanjang, pengali kata paling besar.' };
   function renderHome(): void {
     layar = 'home';
-    const pr = susunPrefs(), st = pr.stats, hari = C.wibDateKey(new Date()), sudah = st.harian[hari];
-    const tertinggi = Math.max(0, ...Object.entries(st.level).filter(([, v]) => v > 0).map(([k]) => Number(k)));
-    const L = MODE_LENGKAP;
-    const semua = [
-      ['bebas', '✦', L ? 'Latihan Bebas' : 'Main solo', '90 detik, rak 6–8 huruf, tanpa batas. Skor terbaik masuk papan.'],
-      ['harian', '◷', 'Tantangan Harian', sudah ? 'Sudah dimainkan hari ini · lihat hasilmu.' : 'Rak sama untuk semua pemain, sekali per hari WIB.'],
-      ['level', '⬡', '30 Level', `Rak deterministik dan aturan bertingkat. Tertinggi: ${tertinggi}/30.`],
-      ['panjang', '↗', 'Kata Panjang', '120 detik, hanya kata 5+ huruf yang dihitung.'],
-      ['race', '⚔', 'Race Unik', 'Tiga ronde, kata Unik ×1,5. Perlu profil terdaftar.'],
-      ['coop', '♟', 'Co-op Bersama', '120 detik, satu daftar kata untuk berdua. Perlu profil terdaftar.']
-    ] as const;
-    const btn = ([id, ic, nm, ds]: readonly [string, string, string, string]): string => `<button class="su-mode" type="button" data-su="mode" data-v="${id}"><span class="su-mode__icon" aria-hidden="true">${ic}</span><strong>${esc(nm)}</strong><small>${esc(ds)}</small></button>`;
-    const solo = semua.filter(([id]) => (L ? ['bebas', 'harian', 'level', 'panjang'] : ['bebas']).includes(id));
-    const duel = semua.filter(([id]) => id === 'race' || id === 'coop');
-    const ks = L ? ['bebas', 'harian', 'level', 'panjang', 'race', 'coop'] : ['bebas', 'race', 'coop'];
+    const rows = (key: string): BoardRow[] => store.board(key);
     const lb: LbOpts = {
-      title: 'Penyusun kata terbaik', hint: 'Skor tertinggi per mode.', globalOn: cloudEnabled(),
-      tabs: ks.map((k) => ({ key: 'susun:' + k, label: LABEL_MODE[k]!, fetch: () => fetchBoard('susun:' + k), local: () => store.board('susun:' + k) })),
+      title: 'Penyusun kata terbaik', hint: 'Skor tertinggi per ukuran rak. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
+      tabs: [6, 7, 8].map((n) => ({ key: 'susun:bebas:' + n, label: n + ' Huruf', local: () => rows('susun:bebas:' + n) })),
+      duel: { key: '__duel', label: 'Duel', fetch: () => fetchDuelWins('susun'), local: () => store.duelWins('susun').map((w) => ({ id: w.id, name: w.name, avatar: w.avatar, score: w.wins })) },
       value: (r) => `${r.score ?? 0} poin`, sub: (r) => (r.kata ? `${r.kata} kata` : '')
     };
     const o: LobbyOpts = {
       title: 'Susun Kata', desc: 'Susun kata sebelum raknya dingin. Setiap kata memakai nilai huruf dan pengali panjang; kata yang memakai semua huruf memberi bonus 50. Huruf Emas berpindah di detik 30 dan 60.',
-      note: store.isRegistered() ? undefined : 'Mode tamu: skor hanya tersimpan selama tab terbuka. Race dan Co-op memerlukan profil.', lb,
-      solo: () => ({ title: 'Main Solo', hint: 'Pilih mode permainan.', html: `<div class="su-modes">${solo.map(btn).join('')}</div>` }),
-      duel: () => ({ title: 'Duel 1v1', hint: 'Pilih varian duel online (butuh profil).', html: `<div class="su-modes">${duel.map(btn).join('')}</div>` }),
-      settings: () => { const q = susunPrefs(); return { title: 'Setting', html: `<div class="su-settings__group"><span class="su-settings__label">Ukuran rak (Bebas)</span>${[6, 7, 8].map((n) => `<button class="su-toggle" type="button" data-su="ukuran" data-v="${n}" aria-pressed="${q.ukuran === n}">${n} huruf</button>`).join('')}</div>
-        <div class="su-settings__group"><button class="su-toggle" type="button" data-su="toggle" data-v="haptics" aria-pressed="${q.haptics}">Getar</button><button class="su-toggle" type="button" data-su="toggle" data-v="colorBlind" aria-pressed="${q.colorBlind}">Penanda buta warna</button></div>
-        <div class="su-settings__group"><button class="su-toggle" type="button" data-su="mode" data-v="stats">Tinjau kata</button></div>` }; }
+      note: store.isRegistered() ? undefined : 'Mode tamu: skor tidak masuk papan global. Duel memerlukan profil.', lb,
+      rules: { title: 'Aturan permainan', html: `<ul><li>Susun kata dari huruf di rak sebelum waktu habis (90 detik).</li><li>Skor kata = jumlah nilai huruf × pengali panjang kata.</li><li>Memakai semua huruf rak memberi bonus kata kunci 50.</li><li>Huruf Emas bernilai ganda dan berpindah di detik 30 dan 60.</li><li>Duel 1v1: tiga ronde. Kata yang dicari sama dengan lawan tidak mendapat pengali ×1,5. Kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },
+      help: { title: 'Cara bermain', html: `<ol><li>Pilih Main Solo, lalu ukuran rak 6, 7, atau 8 huruf.</li><li>Ketuk huruf di rak untuk menyusun kata, lalu tekan Kirim.</li><li>Gunakan Acak untuk mengocok rak, Hapus untuk membatalkan huruf.</li><li>Duel 1v1: Buat Room dan bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
+      solo: () => ({ title: 'Main Solo', hint: 'Pilih ukuran rak.', html: `<div class="su-modes">${[6, 7, 8].map((n) => sizeBtn('mulai', n, SIZE_SUB[n]!)).join('')}</div>` }),
+      duelCreate: () => ({ title: 'Buat Room', hint: 'Pilih ukuran rak untuk duel Race Unik. Lawan memakai rak yang sama.', html: `<div class="su-modes">${[6, 7, 8].map((n) => sizeBtn('buat', n, SIZE_SUB[n]!)).join('')}</div>` }),
+      duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode 5 karakter dari lawan.', html: `<label class="su-formlabel" for="suKodeL">Kode room<input id="suKodeL" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"></label><div class="su-actions"><button class="btn btn--primary" type="button" data-su="gabung">Gabung</button></div>` }),
+      settings: () => { const q = susunPrefs(); return { title: 'Setting', html: `<div class="su-settings__group"><button class="su-toggle" type="button" data-su="toggle" data-v="colorBlind" aria-pressed="${q.colorBlind}">Pemandu buta warna</button><button class="su-toggle" type="button" data-su="toggle" data-v="haptics" aria-pressed="${q.haptics}">Getaran</button><button class="su-toggle" type="button" data-su="toggle" data-v="tinjau" aria-pressed="${q.tinjau}">Tinjau kata</button></div><p class="muted tiny">Tinjau kata: tampilkan kata terlewat terbaik di layar hasil.</p>` }; }
     };
-    void pr; void st;
     paint(lobbyHtml(o));
     lobbyBind(c.host, o, () => c.host.isConnected);
   }
@@ -283,6 +272,7 @@ function mount(c: Ctl): void {
     putStats(ap.stats);
     const label = p.mode === 'harian' ? `${LABEL_MODE.harian} · ${p.dateKey}` : p.mode === 'level' ? `${LABEL_MODE.level} · Level ${p.level}` : LABEL_MODE[p.mode]!;
     store.addScore('susun:' + p.mode, { score: r.skor, kata: dih.length, bintang, meta: { label } });
+    if (p.mode === 'bebas') store.addLocalScore('susun:bebas:' + p.ukuran, { score: r.skor, kata: dih.length, bintang, meta: { label } });
     store.recordActivity({ game: 'susun', label, value: `${r.skor} poin · ${dih.length} kata · ${bintang} bintang` });
     if (p.mode === 'harian') store.markDaily('susun-' + p.dateKey, r.skor);
     hasil = { mode: p.mode, skor: r.skor, bintang, maks, kata: dih.length, total: r.cfg.rack.kataValid.length, persen, terpanjang: top?.kata ?? '—', terlewat, level: p.level, dateKey: p.dateKey };
@@ -296,7 +286,7 @@ function mount(c: Ctl): void {
       <div class="su-stars" role="img" aria-label="${b} dari 3 bintang">${'★'.repeat(b)}${'☆'.repeat(3 - b)}</div>
       <p class="su-note">${esc(LABEL_MODE[h.mode]!)}${h.mode === 'level' ? ' · Level ' + h.level : ''}${h.total ? ` · Kamu menemukan ${h.kata} dari ${h.total} kata (${h.persen}%)` : ''}</p>
       <div class="stats"><div class="stat"><span>Skor</span><strong>${h.skor}</strong></div><div class="stat"><span>Kata ditemukan</span><strong>${h.kata}</strong></div><div class="stat"><span>Kata terpanjang</span><strong>${esc(h.terpanjang.toUpperCase())}</strong></div><div class="stat"><span>Skor maksimum rak</span><strong>${h.maks || '—'}</strong></div></div>
-      <h3>Kata terlewat terbaik</h3>${terlewatHTML(h.terlewat)}
+      ${susunPrefs().tinjau ? `<h3>Kata terlewat terbaik</h3>${terlewatHTML(h.terlewat)}` : ''}
       <div class="su-actions">${lanjut ? `<button class="btn btn--primary" type="button" data-su="level" data-v="${h.level + 1}">Level berikutnya</button>` : ''}${h.mode !== 'harian' ? '<button class="btn btn--primary" type="button" data-su="again">Ronde baru</button>' : ''}<button class="btn btn--ghost" type="button" data-su="share">Bagikan hasil</button><button class="btn btn--ghost" type="button" data-su="usul">Usul kata</button><button class="btn btn--ghost" type="button" data-su="home">Beranda game</button></div></section>`);
   }
   const shareText = (): string => { const h = hasil!; return `Susun Kata · ${LABEL_MODE[h.mode]} — ${h.skor} poin, ${h.kata} kata, ${h.bintang}/3 bintang${h.total ? `, ${h.persen}% kata ditemukan` : ''}. Kata terpanjang: ${h.terpanjang}`; };
@@ -306,11 +296,11 @@ function mount(c: Ctl): void {
     host: c.host, ac: c.ac, dict: D!, isDead: () => c.dead, paint: (h) => paint(h), shell, later, addCleanup: (f) => { c.cleanups.add(f); return () => c.cleanups.delete(f); }, guard, home, sfx, haptic,
     onInput: (h) => { input = h; return () => { if (input === h) input = null; }; }, report: aksiLapor
   });
-  async function bukaDuel(mode: 'race' | 'coop', kode?: string): Promise<void> {
+  async function bukaDuel(mode: 'race' | 'coop', kode?: string, ukuran?: number): Promise<void> {
     if (!D) return;
     layar = 'duel';
     const m = await import('./duel');
-    if (!c.dead) m.susunDuel(sh(), mode, kode);
+    if (!c.dead) m.susunDuel(sh(), mode, kode, ukuran);
   }
 
   /* ---------------- Event ---------------- */
@@ -318,7 +308,7 @@ function mount(c: Ctl): void {
   c.host.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button, [data-su]');
     if (!t || !c.host.contains(t) || (t as HTMLButtonElement).disabled) return;
-    if (t.hasAttribute('data-exit')) { void router.go('hub'); return; }
+    if (t.hasAttribute('data-exit')) { void exitGame(c.host, home); return; }
     const a = t.dataset.su, v = t.dataset.v ?? '';
     if (!a) return;
     if (a === 'home') return home();
@@ -331,6 +321,13 @@ function mount(c: Ctl): void {
       return;
     }
     if (a === 'level') return startRound('level', Number(v));
+    if (a === 'mulai') { putSusun({ ukuran: Number(v) }); return startRound('bebas'); }
+    if (a === 'buat') return void bukaDuel('race', undefined, Number(v));
+    if (a === 'gabung') {
+      const raw = (c.host.querySelector<HTMLInputElement>('#suKodeL')?.value ?? '').toUpperCase().trim();
+      if (!/^[A-Z0-9]{5}$/.test(raw)) { toast({ type: 'warning', title: 'Kode salah', msg: 'Kode room harus 5 karakter huruf/angka.' }); return; }
+      return void bukaDuel('race', raw);
+    }
     if (a === 'ukuran') { putSusun({ ukuran: Number(v) }); c.host.querySelectorAll<HTMLElement>('[data-su="ukuran"]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))); return; }
     if (a === 'toggle') {
       const on = !(susunPrefs() as unknown as Record<string, unknown>)[v]; putSusun({ [v]: on }); t.setAttribute('aria-pressed', String(on));

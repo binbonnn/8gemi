@@ -5,8 +5,8 @@ import { toast } from '../../core/ui';
 import { copyText, esc } from '../../core/util';
 import { MsgRoom, normalizeCode, CODE_RE, type NetDoc, type Seat } from '../../engine/net';
 import { arenaShell, fmtMs, haptic, prefs, putPrefs } from './layout';
-import { CARD_IDS, CARD_INFO, Match, type CardId, type Mode, type Plan, type RoundPayload, type MatchUi } from './match';
-import type { TrialCfg, TrialResult } from './trial';
+import { CARD_IDS, CARD_INFO, Match, encodeSeed, type CardId, type Mode, type Plan, type RoundPayload, type MatchUi } from './match';
+import { TYPE_NAMES, type TrialCfg, type TrialResult } from './trial';
 
 
 /* Duel online Refleks: tampilan + pengendali jaringan di atas Match (match.ts) dan MsgRoom (engine/net.ts). */
@@ -26,9 +26,8 @@ const MODE_INFO: Record<Mode, { name: string; desc: string }> = {
   taktis: { name: 'Taktis', desc: 'Campur + 4 kartu rahasia' }
 };
 const bound = new WeakSet<AbortController>();
-const randomSeed = (): number => Math.floor(Math.random() * 0x7fffffff);
 
-export function duelHome(h: DuelHost, code?: string): void {
+export function duelHome(h: DuelHost, code?: string, total?: number): void {
   if (!store.isRegistered()) {
     h.paint(`<section class="panel rf-result"><p class="kicker">Duel online</p><h2>Profil diperlukan</h2>
       <p>Buat profil pemain di Beranda dulu. Mode solo tetap bisa dimainkan sebagai tamu.</p>
@@ -42,7 +41,7 @@ export function duelHome(h: DuelHost, code?: string): void {
     return;
   }
   const ctl = new DuelCtl(h);
-  if (code) void ctl.join(code); else ctl.picker();
+  if (code) void ctl.join(code); else if (total) void ctl.create(total); else ctl.picker();
 }
 
 class DuelCtl {
@@ -81,17 +80,17 @@ class DuelCtl {
     try { history.replaceState(history.state, '', '#/refleks'); } catch { /* abaikan */ }
     this.h.paint(`<section class="panel rf-result"><p class="kicker">Duel online</p><h2>Pilih format</h2>
       <p>Kode room 5 karakter. Pembuat room menjadi host. Pemain putus ditunggu 20 detik.</p>
-      <div class="rf-formats">${(Object.keys(MODE_INFO) as Mode[]).map((m) => `<button class="rf-format" type="button" data-rf-create="${m}"><strong>${MODE_INFO[m].name}</strong><small>${MODE_INFO[m].desc}</small></button>`).join('')}</div>
+      <div class="rf-formats">${[8, 16, 24].map((n) => `<button class="rf-format" type="button" data-rf-create="${n}"><strong>${n} soal</strong><small>Sinyal, Bidik, Pilih, Kotak bergantian</small></button>`).join('')}</div>
       <div class="rf-join"><label for="rfCode">Kode room</label>
         <input id="rfCode" data-rf-code maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE">
         <button class="btn btn--primary" type="button" data-rf-join>Gabung</button></div>
       <div class="rf-actions"><button class="btn btn--ghost" type="button" data-rf-home>Kembali</button></div></section>`);
   }
 
-  async create(mode: Mode): Promise<void> {
+  async create(total: number): Promise<void> {
     try {
       const room = new MsgRoom(COLL);
-      const doc = await room.createRoom({ mode, seed: randomSeed() });
+      const doc = await room.createRoom({ mode: 'campur' as Mode, seed: encodeSeed(total) });
       this.enter(room, doc);
       toast({ type: 'success', title: 'Room dibuat', msg: `Bagikan kode ${doc.code} ke lawanmu.` });
     } catch (e) { this.netError(e); }
@@ -135,7 +134,7 @@ class DuelCtl {
     this.rematching = true;
     try {
       const fresh = new MsgRoom(COLL);
-      const doc = await fresh.createRoom({ mode: m.mode, seed: randomSeed() });
+      const doc = await fresh.createRoom({ mode: m.mode, seed: encodeSeed(m.total) });
       await old.sendRaw(m.code, 'rematch', { code: doc.code, seed: doc.seed, mode: m.mode, seat: m.seat }).catch(() => {});
       const oldSeat = m.seat;
       this.enter(fresh, doc);
@@ -201,7 +200,7 @@ class DuelCtl {
       play(plan: Plan, o) {
         h.paint(arenaShell('<span class="rf-wait">Siap · ronde ' + plan.round + '</span>', 'rf--duel'));
         const m = self.match!;
-        h.foot(`Ronde ${plan.round} · ${plan.type} · kartu lawan terpakai: ${m.used[m.opp].length}`);
+        h.foot(`REFLEKS ${TYPE_NAMES[plan.type].toUpperCase()} · soal ${plan.round}${plan.round > m.total ? ' (penentu)' : ` dari ${m.total}`}`);
         h.runTrial({ type: plan.type, round: plan.round, seed: plan.seed, delay: plan.delay, fog: o.fog, shield: o.shield, count: plan.type === 'T3' ? 4 : null, offset: prefs().calibration }, (r) => { audio[r.falseStart || r.missed ? 'wrong' : 'correct'](); haptic(20); o.onDone(r); });
       },
       cancelPlay() { h.cancelTrial(); },
@@ -248,7 +247,7 @@ class DuelCtl {
     if (activeCtl.get(this.h.ac) !== this) return;
     const t = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!t || !this.h.host.contains(t)) return;
-    if (t.dataset.rfCreate) { void this.create(t.dataset.rfCreate as Mode); return; }
+    if (t.dataset.rfCreate) { void this.create(Number(t.dataset.rfCreate)); return; }
     if (t.hasAttribute('data-rf-join')) {
       const input = this.h.host.querySelector<HTMLInputElement>('[data-rf-code]');
       const code = normalizeCode(input?.value);

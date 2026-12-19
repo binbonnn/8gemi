@@ -39,14 +39,15 @@ async function runMatch(p, delay, opts = {}) {
   const A = await ctx.newPage(), B = await ctx.newPage(); const errs = [];
   for (const [n, p] of [['A', A], ['B', B]]) { p.on('pageerror', (e) => errs.push(n + ':' + e)); p.on('console', (m) => m.type() === 'error' && errs.push(n + ':' + m.text())); await p.goto(URL); await p.waitForSelector('.cards'); }
   await profile(A, 'Anto'); await profile(B, 'Budi');
-  for (const p of [A, B]) { await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-rf-mode="duel"]'); await p.click('[data-rf-mode="duel"]'); await p.waitForSelector('[data-rf-create]'); }
-  await A.click('[data-rf-create="klasik"]'); await A.waitForSelector('[data-rf-code-display]');
+  for (const p of [A, B]) { await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-lobby-root]'); }
+  await A.click('[data-lobby="duel"]'); await A.click('[data-lobby="create"]'); await A.click('[data-rf-buat="8"]'); await A.waitForSelector('[data-rf-code-display]');
   const code = (await A.locator('[data-rf-code-display]').innerText()).trim(); ok('kode room 5 karakter', /^[A-Z0-9]{5}$/.test(code), code);
   const d0 = await ls(A, 'refleks_duels/' + code);
-  ok('dokumen room sesuai skema', d0.status === 'waiting' && d0.v === 1 && d0.mode === 'klasik' && d0.guest === null && Array.isArray(d0.messages) && Object.keys(d0.host).sort().join() === 'avatar,lastSeen,name,ready,uid');
-  await B.fill('[data-rf-code]', 'x'); await B.click('[data-rf-join]');
-  ok('kode tidak valid ditolak (toast, tetap di picker)', (await B.locator('[data-rf-join]').count()) === 1);
-  await B.fill('[data-rf-code]', code.toLowerCase()); await B.click('[data-rf-join]');
+  ok('dokumen room sesuai skema', d0.status === 'waiting' && d0.v === 1 && d0.mode === 'campur' && d0.seed % 3 === 0 && d0.guest === null && Array.isArray(d0.messages) && Object.keys(d0.host).sort().join() === 'avatar,lastSeen,name,ready,uid');
+  await B.click('[data-lobby="duel"]'); await B.click('[data-lobby="join"]');
+  await B.fill('#rfCodeL', 'x'); await B.click('[data-rf-join-l]');
+  ok('kode tidak valid ditolak (tetap di lembar gabung)', (await B.locator('[data-rf-join-l]').count()) === 1);
+  await B.fill('#rfCodeL', code.toLowerCase()); await B.click('[data-rf-join-l]');
   await A.waitForFunction(() => /Lawan sudah bergabung|Menunggu lawan siap/.test(document.querySelector('.rf-lobby h2')?.textContent || ''), null, { timeout: 8000 });
   ok('host melihat tamu bergabung', /Budi/.test(await txt(A)));
   const d1 = await ls(A, 'refleks_duels/' + code); ok('guest tertulis di room', d1.guest?.uid && d1.guest.name === 'Budi');
@@ -70,7 +71,7 @@ async function runMatch(p, delay, opts = {}) {
   await A.click('[data-rf-leave]'); await A.waitForSelector('[data-rf-create]');
 
   // Duel kedua: keluar sengaja di lobi -> lawan kembali ke picker
-  await A.click('[data-rf-create="taktis"]'); await A.waitForSelector('[data-rf-code-display]');
+  await A.click('[data-rf-create="8"]'); await A.waitForSelector('[data-rf-code-display]');
   const code2 = (await A.locator('[data-rf-code-display]').innerText()).trim();
   await B.fill('[data-rf-code]', code2); await B.click('[data-rf-join]'); await A.waitForSelector('text=Budi');
   await B.click('[data-rf-leave]');

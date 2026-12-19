@@ -11,13 +11,13 @@ const CARDS: Card[] = [
   { id: 'knowledge', glyph: '?', title: 'Pengetahuan Dasar', blurb: 'Ronde 60 detik, empat pilihan, ada pembahasan.', ready: true },
   { id: 'advmath', glyph: '✦', title: 'Perkalian Lanjutan', blurb: 'Soal berat, hint berbatas waktu, penalti kumulatif.', ready: true },
   { id: 'memo', glyph: '🧠', title: 'Memo Mayhem', blurb: 'Enam mode memori, solo dan duel online.', ready: true },
-  { id: 'refleks', glyph: '⚡', title: 'Duel Refleks', blurb: 'Empat tantangan refleks, solo dan duel online.', ready: true },
-  { id: 'kata', glyph: '🚀', title: 'Tebak Kata Angkasa', blurb: 'Tebak kata rahasia, solo dan duel online.', ready: true },
+  { id: 'refleks', glyph: '⚡', title: 'Reaksi', blurb: 'Empat tantangan refleks bergantian, solo dan duel online.', ready: true },
+  { id: 'kata', glyph: '🚀', title: 'Katakunci', blurb: 'Tebak kata rahasia, solo dan duel online.', ready: true },
   { id: 'susun', glyph: '🔤', title: 'Susun Kata', blurb: 'Susun huruf jadi kata, solo dan duel online.', ready: true },
   { id: 'piksel', glyph: '🏎️', title: 'Piksel Prix', blurb: '10 sirkuit balap piksel, keyboard dan sentuh.', ready: true }
 ];
 const AVATARS = ['🦊', '🐼', '🐯', '🐸', '🦉', '🐙', '🦄', '🐧', '🐱', '🐶', '🦁', '🐢'];
-const GAME_NAME: Record<string, string> = { multiply: 'Perkalian 1–10', knowledge: 'Pengetahuan Dasar', advmath: 'Perkalian Lanjutan', memo: 'Memo Mayhem', refleks: 'Duel Refleks', kata: 'Tebak Kata Angkasa', susun: 'Susun Kata', piksel: 'Piksel Prix' };
+const GAME_NAME: Record<string, string> = { multiply: 'Perkalian 1–10', knowledge: 'Pengetahuan Dasar', advmath: 'Perkalian Lanjutan', memo: 'Memo Mayhem', refleks: 'Reaksi', kata: 'Katakunci', susun: 'Susun Kata', piksel: 'Piksel Prix' };
 
 export function openProfile(): Promise<unknown> {
   const p = store.profile();

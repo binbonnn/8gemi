@@ -14,11 +14,13 @@ async function ensure(page, sel) {
   if (!(await page.locator('[data-lobby-root]').count())) return;
   await close();
   if (await vis()) return;
-  for (const k of ['solo', 'duel', 'settings']) {
-    const btn = page.locator(`[data-lobby="${k}"]`).first();
-    if (!(await btn.count())) continue;
-    await btn.click().catch(() => {});
-    await page.waitForTimeout(40);
+  for (const seq of [['solo'], ['settings'], ['help'], ['duel'], ['duel', 'create'], ['duel', 'join']]) {
+    for (const k of seq) {
+      const btn = page.locator(`[data-lobby="${k}"]`).first();
+      if (!(await btn.count())) break;
+      await btn.click().catch(() => {});
+      await page.waitForTimeout(40);
+    }
     if (await vis()) return;
     await close();
   }

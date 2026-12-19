@@ -4,11 +4,11 @@ import type { Input, Player, Round, RoundResult, RunCfg, Session, SessionStatus,
 /* Mesin sesi Memo Mayhem: murni (tanpa DOM, tanpa timer). View mengatur fase & waktu,
    mesin ini memegang nyawa, kombo, skor, hint, dan ringkasan sesi. Aturan = game-memo.js asli. */
 
-export type Style = 'practice' | 'daily' | 'endless' | 'boss' | 'duel';
+export type Style = 'practice' | 'standard' | 'daily' | 'endless' | 'boss' | 'duel';
 export interface CfgOpts { mode?: string; diff?: string; rounds?: number; seed?: string; mods?: string[] }
 
 export function makeCfg(style: Style, o: CfgOpts = {}): RunCfg {
-  const type: SessionType = style === 'practice' ? 'standard' : style;
+  const type: SessionType = style === 'practice' || style === 'standard' ? 'standard' : style;
   const special = type === 'daily' || type === 'endless' || type === 'boss';
   return {
     type,

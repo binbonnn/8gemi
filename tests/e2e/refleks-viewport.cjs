@@ -27,21 +27,17 @@ const log = [], fails = [];
       (bad ? fails : log).push(`${bad ? 'FAIL' : 'OK  '} ${w}x${h} f${f} ${label} sx=${r.sx} out=${r.out} kecil=${r.small} arenaLuar=${r.clipped}`);
     };
     await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-lobby-root]'); await audit('beranda');
-    for (const t of ['T1', 'T2', 'T3', 'T4']) {
-      await p.click('[data-rf-mode="uji"]'); await p.waitForSelector(`[data-rf-type="${t}"]`); if (t === 'T1') await audit('pilih-jenis');
-      await p.click(`[data-rf-type="${t}"]`); await p.waitForSelector('[data-rf-arena]'); await audit(t + '-tunggu');
-      await p.waitForSelector('[data-rf-target], .rf-box.is-lit, .rf-arena--go, .rf-shape, .rf-signal-mark', { timeout: 8000 }).catch(() => {});
-      await p.waitForTimeout(250); await audit(t + '-stimulus');
-      if (t === 'T1') { await p.locator('[data-rf-arena]').click(); await p.waitForSelector('[data-rf-next]', { timeout: 5000 }).catch(() => {}); await audit('T1-hasil'); }
-      await p.evaluate(() => document.querySelector('[data-exit]')?.click()); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('.cards');
-      await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-lobby-root]');
-    }
-    await p.click('[data-lobby="solo"]'); await audit('lembar solo'); await p.keyboard.press('Escape'); await p.click('[data-lobby="settings"]'); await audit('lembar setting'); await p.keyboard.press('Escape');
-    await p.click('[data-rf-calibrate]'); await p.waitForSelector('[data-rf-arena]'); await audit('kalibrasi');
-    await p.evaluate(() => document.querySelector('[data-exit]')?.click()); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('.cards');
-    await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-lobby-root]');
-    await p.click('[data-rf-mode="duel"]'); await p.waitForSelector('[data-rf-create]'); await audit('duel-pilih');
-    await p.click('[data-rf-create="taktis"]'); await p.waitForSelector('[data-rf-code-display]'); await audit('duel-lobi');
+    await p.click('[data-lobby="solo"]'); await audit('lembar solo'); await p.click('[data-rf-n="8"]'); await p.waitForSelector('[data-rf-arena]'); await audit('soal-tunggu');
+    await p.waitForSelector('[data-rf-target], .rf-box.is-lit, .rf-arena--go, .rf-shape, .rf-signal-mark', { timeout: 8000 }).catch(() => {});
+    await p.waitForTimeout(250); await audit('soal-stimulus');
+    await p.locator('[data-rf-arena]').click().catch(() => {}); await p.waitForSelector('[data-rf-next]', { timeout: 5000 }).catch(() => {}); await audit('soal-hasil');
+    await p.evaluate(() => document.querySelector('[data-exit]')?.click()); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('[data-lobby-root]');
+    await p.click('[data-lobby="help"]'); await audit('lembar bantuan'); await p.keyboard.press('Escape');
+    await p.click('details.lobby__rules summary'); await audit('rules terbuka'); await p.click('details.lobby__rules summary');
+    await p.click('[data-lobby="duel"]'); await audit('lembar duel'); await p.click('[data-lobby="create"]'); await audit('buat room'); await p.keyboard.press('Escape');
+    await p.click('[data-lobby="duel"]'); await p.click('[data-lobby="join"]'); await audit('gabung room'); await p.keyboard.press('Escape');
+    await p.click('[data-lb-mode="duel"]'); await audit('papan duel'); await p.click('[data-lb-mode="solo"]');
+    await p.click('[data-lobby="duel"]'); await p.click('[data-lobby="create"]'); await p.click('[data-rf-buat="8"]'); await p.waitForSelector('[data-rf-code-display]'); await audit('duel-lobi');
     if (errs.length) fails.push(`FAIL ${w}x${h} f${f} error ${errs[0]}`);
     await ctx.close();
   }

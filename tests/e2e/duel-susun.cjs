@@ -21,13 +21,14 @@ const typeWord = async (p, w) => { await p.keyboard.type(w); await p.keyboard.pr
   const A = await ctx.newPage(), B = await ctx.newPage(); const errs = [];
   for (const [n, p] of [['A', A], ['B', B]]) { p.on('pageerror', (e) => errs.push(n + ':' + e)); p.on('console', (m) => m.type() === 'error' && errs.push(n + ':' + m.text())); await p.clock.install(); await p.goto(URL); await p.waitForSelector('.cards'); }
   await profile(A, 'Anto'); await profile(B, 'Budi');
-  const open = async (mode) => { for (const p of [A, B]) { await p.click('a[data-go="susun"]'); await p.waitForSelector('[data-v="' + mode + '"]'); await p.click('[data-v="' + mode + '"]'); await p.waitForSelector('[data-su="net-buat"]'); } };
+  const open = async () => { for (const p of [A, B]) { await p.click('a[data-go="susun"]'); await p.waitForSelector('[data-lobby-root]'); } };
   const lobby = async () => {
-    await A.click('[data-su="net-buat"]'); await A.waitForSelector('.su-code');
+    await A.click('[data-lobby="duel"]'); await A.click('[data-lobby="create"]'); await A.click('[data-su="buat"][data-v="7"]'); await A.waitForSelector('.su-code');
     const code = (await A.locator('.su-code').innerText()).trim(); ok('kode room 5 karakter', /^[A-Z0-9]{5}$/.test(code), code);
-    await B.fill('#suKode', 'x'); await B.click('[data-su="net-gabung"]');
-    ok('kode tidak valid ditolak', (await B.locator('[data-su="net-gabung"]').count()) === 1);
-    await B.fill('#suKode', code.toLowerCase()); await B.click('[data-su="net-gabung"]');
+    await B.click('[data-lobby="duel"]'); await B.click('[data-lobby="join"]');
+    await B.fill('#suKodeL', 'x'); await B.click('[data-su="gabung"]');
+    ok('kode tidak valid ditolak', (await B.locator('[data-su="gabung"]').count()) === 1);
+    await B.fill('#suKodeL', code.toLowerCase()); await B.click('[data-su="gabung"]');
     await A.waitForFunction(() => !/Menunggu pasangan bergabung/.test(document.querySelector('.su-lobby h2')?.textContent || 'x') && !!document.querySelector('[data-su="net-siap"]:not([disabled])'), null, { timeout: 8000 });
     await A.click('[data-su="net-siap"]'); await B.waitForSelector('[data-su="net-siap"]:not([disabled])'); await B.click('[data-su="net-siap"]');
     return code;
@@ -35,7 +36,7 @@ const typeWord = async (p, w) => { await p.keyboard.type(w); await p.keyboard.pr
   const ff = async (ms) => { await A.clock.fastForward(ms); await B.clock.fastForward(ms); };
 
   /* ===== Race Unik ===== */
-  await open('race');
+  await open();
   ok('hub Race tanpa overflow', !(await overflow(A)));
   const code = await lobby();
   const d0 = await ls(A, 'susun_rooms/' + code);
@@ -83,38 +84,6 @@ const typeWord = async (p, w) => { await p.keyboard.type(w); await p.keyboard.pr
   await A.waitForSelector('.su-lobby .su-code'); await B.waitForFunction((c) => { const e = document.querySelector('.su-code'); return e && e.textContent.trim() !== c; }, code, { timeout: 10000 });
   ok('rematch: B pindah ke room baru', true);
 
-  /* ===== Co-op ===== */
-  for (const p of [A, B]) { await p.click('[data-su="home"]'); await p.waitForSelector('[data-v="bebas"]'); await p.click('[data-exit]'); await p.waitForSelector('.cards'); }
-  await open('coop');
-  const c2 = await lobby();
-  const dc = await ls(A, 'susun_rooms/' + c2); ok('Co-op: skema room', dc.mode === 'coop' && dc.game === 'susun');
-  await A.waitForSelector('.su-board', { timeout: 10000 }); await B.waitForSelector('.su-board', { timeout: 10000 });
-  const rc = await rack(A); ok('Co-op: rak sama, tanpa petunjuk', rc.join('') === (await rack(B)).join('') && (await A.locator('[data-su="petunjuk"]').count()) === 0);
-  const kc = (await ls(A, 'susun_rooms/' + c2)).kataKunci;
-  const vc = C.subwordsOf(D, rc).filter((w) => w.length >= 4 && w !== kc).sort((x, y) => y.length - x.length);
-  await A.waitForTimeout(1100);
-  await typeWord(A, vc[0]);
-  await B.waitForFunction((w) => [...document.querySelectorAll('.su-chip--partner')].some((c) => c.textContent.startsWith(w)), vc[0].toUpperCase(), { timeout: 6000 });
-  ok('Co-op: kata A tampil di B sebagai pasangan', true);
-  await typeWord(B, vc[0]); await B.waitForTimeout(100);
-  ok('Co-op: kata yang sama tidak dihitung ulang', /sudah ditemukan/i.test(await B.locator('.su-note[aria-live]').innerText()));
-  await typeWord(B, vc[1]);
-  await A.waitForFunction((w) => [...document.querySelectorAll('.su-chip--partner')].some((c) => c.textContent.startsWith(w)), vc[1].toUpperCase(), { timeout: 6000 });
-  const tA = (await A.locator('.su-playhead .stat strong').first().innerText()), tB = (await B.locator('.su-playhead .stat strong').first().innerText());
-  ok('Co-op: skor bersama sama di kedua sisi', tA === tB && Number(tA) > 0, `${tA}|${tB}`);
-  await B.click('[data-su="reaksi"][data-v="🔥"]'); await A.waitForSelector('.su-react-float', { timeout: 4000 }); ok('reaksi emoji tampil di pasangan', true);
-  ok('Co-op: tombol reaksi >= 44px', await B.evaluate(() => [...document.querySelectorAll('.su-react')].every((e) => { const r = e.getBoundingClientRect(); return r.width >= 43.5 && r.height >= 43.5; })));
-  ok('Co-op: tanpa overflow (main)', !(await overflow(A)) && !(await overflow(B)));
-  await ff(125000);
-  for (const p of [A, B]) await p.waitForFunction(() => /Co-op selesai/.test(document.querySelector('.su-result .kicker')?.textContent || ''), null, { timeout: 15000 });
-  const sa = await A.locator('.su-stars').getAttribute('aria-label'), sb = await B.locator('.su-stars').getAttribute('aria-label');
-  const gA = await A.locator('.stats .stat strong').first().innerText(), gB = await B.locator('.stats .stat strong').first().innerText();
-  ok('Co-op: bintang & skor gabungan sama', sa === sb && gA === gB && gA === tA, `${sa}|${sb} ${gA}|${gB}`);
-  await A.waitForTimeout(900);
-  const rec2 = await keys(A, 'susun_records/'), docs2 = await Promise.all(rec2.map((k) => ls(A, k.slice(7))));
-  const co = docs2.filter((d) => d.mode === 'Co-op Bersama');
-  ok('susun_records: 2 dokumen Co-op Bersama', co.length === 2 && co.every((d) => d.score === Number(gA) && d.bintang >= 0 && d.bintang <= 3), JSON.stringify(co.map((d) => [d.name, d.score, d.kata, d.bintang])));
-  ok('Co-op: tanpa overflow (hasil)', !(await overflow(A)) && !(await overflow(B)));
   ok('tanpa galat konsol', errs.length === 0, errs.join(' | ').slice(0, 400));
   console.log(log.join('\n')); if (fails.length) console.log(fails.join('\n'));
   console.log(`${log.length} OK, ${fails.length} FAIL`); await b.close(); process.exit(fails.length ? 1 : 0);

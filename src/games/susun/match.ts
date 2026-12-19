@@ -21,7 +21,7 @@ export interface SFx {
   coopEnd(res: CoopRes, kontribusi: number, kataSaya: number): void;
 }
 export interface SDeps { bus: Bus; fx: SFx; after(ms: number, fn: () => void): () => void; now(): number; dict: C.Dict; rand(): number }
-export interface SInit { mode: SMode; seat: Seat; epoch: number; code: string; joker?: boolean }
+export interface SInit { mode: SMode; seat: Seat; epoch: number; code: string; joker?: boolean; ukuran?: number }
 
 export const RACE_MS = 90000, COOP_MS = 120000, RONDE_N = 3, LEAD_MS = 900, WO_MS = 6000, PROGRES_GAP = 1500, REAKSI_GAP = 350, HASIL_MS = 8000;
 export const EMOJI = ['👏', '🔥', '💡', '😮', '😄', '🤔'];
@@ -58,7 +58,9 @@ export class SusunMatch {
   private cancel: (() => void) | null = null; private cancelWo: (() => void) | null = null; private cancelProg: (() => void) | null = null; private cancelHasil: (() => void) | null = null;
   private lastProg = 0; private lastReaksi = -1e9; private recent: string[] = []; private sisaJeda = 0;
 
-  constructor(private d: SDeps, i: SInit) { this.mode = i.mode; this.seat = i.seat; this.epoch = i.epoch; this.code = i.code; this.joker = !!i.joker; }
+  constructor(private d: SDeps, i: SInit) { this.mode = i.mode; this.seat = i.seat; this.epoch = i.epoch; this.code = i.code; this.joker = !!i.joker; this.ukuran = [6, 7, 8].includes(Number(i.ukuran)) ? Number(i.ukuran) : 7; }
+  /** Ukuran rak (6/7/8). Hanya host yang menentukan; tamu memakai huruf yang diterima. */
+  readonly ukuran: number;
   get opp(): Seat { return other(this.seat); }
   get isHost(): boolean { return this.seat === 'host'; }
   get deadline(): number { return this.mulai + this.durasi; }
@@ -105,7 +107,7 @@ export class SusunMatch {
 
   /* ---------- mulai ronde ---------- */
   private makeRack(seed: number): C.Rack | null {
-    const rak = C.generateRack(this.d.dict, seed, 7, { recent: this.recent });
+    const rak = C.generateRack(this.d.dict, seed, this.ukuran, { recent: this.recent });
     if (!rak) return null;
     this.recent.push(rak.kataKunci); if (this.recent.length > 100) this.recent.shift();
     if (this.mode === 'race' && this.joker) {
@@ -133,7 +135,7 @@ export class SusunMatch {
     const rak = this.makeRack(seed);
     if (!rak) { this.layar = 'gone'; this.pesan = 'Rak gagal dibuat.'; this.ch(); return; }
     const durasi = this.mode === 'race' ? RACE_MS : COOP_MS;
-    const jadwal = C.goldSchedule(seed, 7, rak.emas);
+    const jadwal = C.goldSchedule(seed, this.ukuran, rak.emas);
     const payload = { epoch: this.epoch, mode: this.mode, ronde, seed, rak: { huruf: rak.huruf, emas: rak.emas, kataKunci: rak.kataKunci }, jadwal, durasiMs: durasi, joker: this.mode === 'race' && this.joker, mulaiMs: this.d.now() + LEAD_MS };
     void this.d.bus.send('mulai', payload).catch(() => {});
     const reset = this.mode === 'race'

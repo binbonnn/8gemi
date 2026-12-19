@@ -16,7 +16,7 @@ const NAME: Record<KMode, string> = { sandi: 'Balapan Sandi', coop: 'Co-op Berga
 const bound = new WeakSet<AbortController>();
 const active = new WeakMap<AbortController, DuelCtl>();
 
-export function kataDuel(h: KataHost, mode: KMode, code?: string): void {
+export function kataDuel(h: KataHost, mode: KMode, code?: string, panjang?: number): void {
   if (!store.isRegistered()) {
     h.paint(`<section class="panel ka-result"><p class="kicker">Duel online</p><h2>Profil diperlukan</h2><p>Buat profil pemain di Beranda dulu. Mode solo tetap bisa dimainkan sebagai tamu.</p>
       <div class="ka-actions"><button class="btn btn--ghost" type="button" data-ka="home">Kembali</button></div></section>`);
@@ -28,8 +28,8 @@ export function kataDuel(h: KataHost, mode: KMode, code?: string): void {
     return;
   }
   active.get(h.ac)?.destroy(false);
-  const c = new DuelCtl(h, mode);
-  if (code) void c.join(code); else c.picker();
+  const c = new DuelCtl(h, mode, panjang);
+  if (code) void c.join(code); else if (panjang) void c.create(); else c.picker();
 }
 
 class DuelCtl {
@@ -39,7 +39,7 @@ class DuelCtl {
   private iv: ReturnType<typeof setInterval> | null = null;
   private sig = ''; private quiet = false; private unType: (() => void) | null = null;
 
-  constructor(private h: KataHost, private mode: KMode) {
+  constructor(private h: KataHost, private mode: KMode, private panjang = 5) {
     h.addCleanup(() => this.destroy(true));
     if (!bound.has(h.ac)) { bound.add(h.ac); h.host.addEventListener('click', (e) => active.get(h.ac)?.onClick(e), { signal: h.ac.signal }); }
     active.set(h.ac, this);
@@ -79,7 +79,7 @@ class DuelCtl {
 
   private words(n: number, salt: string): string[] {
     const out: string[] = [], seed = salt + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
-    for (let i = 0; i < n; i++) { const w = K.pickWord({ length: 5, seed: seed + '-' + i, salt, words: this.h.words, avoid: out }); if (w) out.push(w); }
+    for (let i = 0; i < n; i++) { const w = K.pickWord({ length: this.panjang, seed: seed + '-' + i, salt, words: this.h.words, avoid: out }); if (w) out.push(w); }
     return out;
   }
   private enter(room: MsgRoom, doc: NetDoc): void {

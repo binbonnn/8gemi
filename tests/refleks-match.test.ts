@@ -50,13 +50,13 @@ function rig(mode: Mode, script: Script, o: { latency?: number; echo?: boolean }
 const hostFast: Script = { ms: (_r, seat) => ({ ms: seat === 'host' ? 200 : 260 }) };
 
 describe('Duel Refleks: protokol dua sisi', () => {
-  it('klasik: host selalu lebih cepat -> menang 5-0 di ronde 5; kedua sisi sepakat', async () => {
+  it('format N-soal (seed%3=0 → 8): host selalu lebih cepat -> menang 8-0 di soal 8; jenis bergantian; kedua sisi sepakat', async () => {
     const t = rig('klasik', hostFast); t.start(); await t.clock.run(120000);
     for (const s of ['host', 'guest'] as Seat[]) {
       expect(t.log[s].finals).toEqual([{ w: 'host', wo: false }]);
-      expect(t.log[s].rounds.length).toBe(5);
-      expect(t.log[s].rounds.at(-1)!.scores).toEqual({ host: 5, guest: 0 });
-      expect(t.log[s].plans.every((p) => p.type === 'T1')).toBe(true);
+      expect(t.log[s].rounds.length).toBe(8);
+      expect(t.log[s].rounds.at(-1)!.scores).toEqual({ host: 8, guest: 0 });
+      expect(t.log[s].plans.map((p) => p.type).join()).toBe('T1,T2,T3,T4,T1,T2,T3,T4');
     }
     const d = t.log.host.plans.map((p) => p.delay);
     for (let i = 1; i < d.length; i++) expect(Math.abs(d[i]! - d[i - 1]!)).toBeGreaterThanOrEqual(400);
@@ -82,7 +82,8 @@ describe('Duel Refleks: protokol dua sisi', () => {
     expect(t.log.host.finals[0]).toEqual({ w: 'guest', wo: false });
   });
 
-  it('taktis: ronde 1 tanpa kartu, ronde 2-5 ada pemilih kartu, ronde penentu tanpa kartu', async () => {
+  // Kartu dinonaktifkan pada format N-soal (Reaksi); kode kartu tetap ada tetapi tidak dipakai.
+  it.skip('taktis: ronde 1 tanpa kartu, ronde 2-5 ada pemilih kartu, ronde penentu tanpa kartu', async () => {
     // 3-3 setelah 5 ronde: R1 H, R2 G, R3 H(gandakan), R4 G, R5 G -> ronde 6 menentukan
     const win: Record<number, Seat> = { 1: 'host', 2: 'guest', 3: 'host', 4: 'guest', 5: 'guest', 6: 'host' };
     const t = rig('taktis', { ms: (r, seat) => ({ ms: win[r] === seat ? 200 : 300 }), card: (r, seat) => (r === 3 && seat === 'host' ? 'double' : null) });
@@ -96,7 +97,8 @@ describe('Duel Refleks: protokol dua sisi', () => {
     }
   });
 
-  it('kartu terpakai tercatat sekali per kartu di kedua sisi (bug sumber: ganda di sisi tamu)', async () => {
+  // Kartu dinonaktifkan pada format N-soal (Reaksi); kode kartu tetap ada tetapi tidak dipakai.
+  it.skip('kartu terpakai tercatat sekali per kartu di kedua sisi (bug sumber: ganda di sisi tamu)', async () => {
     const t = rig('taktis', { ms: (_r, seat) => ({ ms: seat === 'host' ? 200 : 300 }), card: (r, seat) => (r === 2 && seat === 'guest' ? 'shield' : r === 3 && seat === 'guest' ? 'fog' : null) });
     t.start(); await t.clock.run(400000);
     const last = (s: Seat) => t.log[s].rounds.at(-1)!;
@@ -105,7 +107,8 @@ describe('Duel Refleks: protokol dua sisi', () => {
     expect(t.log.guest.plans.find((p) => p.round === 3)!.fogFor).toBe('host');
   });
 
-  it('Gandakan + Pembatal membatalkan dua kartu; Gandakan kalah memberi lawan 2 poin', async () => {
+  // Kartu dinonaktifkan pada format N-soal (Reaksi); kode kartu tetap ada tetapi tidak dipakai.
+  it.skip('Gandakan + Pembatal membatalkan dua kartu; Gandakan kalah memberi lawan 2 poin', async () => {
     const t = rig('taktis', { ms: (_r, seat) => ({ ms: seat === 'host' ? 200 : 300 }), card: (r, seat) => (r === 2 && seat === 'host' ? 'double' : r === 2 && seat === 'guest' ? 'cancel' : r === 3 && seat === 'guest' ? 'double' : null) });
     t.start(); await t.clock.run(400000);
     const r = t.log.host.rounds;

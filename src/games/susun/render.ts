@@ -10,10 +10,10 @@ export const LABEL_MODE: Record<string, string> = {
   bebas: 'Latihan Bebas', harian: 'Tantangan Harian', level: 'Kampanye', panjang: 'Kata Panjang', race: 'Race Unik', coop: 'Co-op Bersama'
 };
 export const EMOJI = ['👏', '🔥', '💡', '😮', '😄', '🤔'];
-export interface SusunPrefs { ukuran: number; haptics: boolean; colorBlind: boolean; stats: Stats }
+export interface SusunPrefs { ukuran: number; haptics: boolean; colorBlind: boolean; tinjau: boolean; stats: Stats }
 export function susunPrefs(): SusunPrefs {
   const p = store.susun(), u = Number(p.ukuran);
-  return { ukuran: u === 6 || u === 8 ? u : 7, haptics: !!p.haptics, colorBlind: !!p.colorBlind, stats: normalizeStats(p.stats) };
+  return { ukuran: u === 6 || u === 8 ? u : 7, haptics: !!p.haptics, colorBlind: !!p.colorBlind, tinjau: p.tinjau !== false, stats: normalizeStats(p.stats) };
 }
 export const putSusun = (patch: Record<string, unknown>): void => store.setSusun(patch);
 export const putStats = (s: Stats): void => store.setSusun({ stats: s });

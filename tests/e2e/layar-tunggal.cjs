@@ -27,10 +27,10 @@ const log = [], fails = [];
       await quiz('multiply'); await measure('G1 main');
       await quiz('knowledge'); await measure('G2 main');
       await quiz('advmath'); await measure('G3 main');
-      await open('memo'); await p.click('[data-start="practice"]'); await measure('Memo solo');
-      await open('refleks'); await p.click('[data-rf-mode="uji"]'); await p.locator('[data-rf-type]').first().click(); await measure('Refleks solo');
-      await open('kata'); await p.click('[data-ka="latihan"]'); await measure('Kata solo');
-      await open('susun'); await p.click('[data-v="bebas"]'); await p.clock.runFor(3500); await measure('Susun solo');
+      await open('memo'); await p.click('[data-start="standard"]'); await measure('Memo solo');
+      await open('refleks'); await p.click('[data-rf-n="8"]'); await measure('Refleks solo');
+      await open('kata'); await p.click('[data-ka="mulai"][data-v="5"], [data-ka="mulai"] >> nth=1'); await measure('Kata solo');
+      await open('susun'); await p.click('[data-su="mulai"][data-v="6"]'); await p.clock.runFor(3500); await measure('Susun solo');
       await open('piksel'); await p.click('[data-pk="drive"]'); await p.click('[data-pk="rotate-dismiss"]').catch(() => {}); await measure('Piksel balap');
     } catch (e) { fails.push(`FAIL ${w}x${h} f${f} galat skrip: ${String(e).split('\n')[0]}`); }
     await ctx.close();
