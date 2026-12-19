@@ -21,7 +21,8 @@ const rack = (p) => p.$$eval('.su-tile', (t) => t.map((x) => x.firstChild.textCo
   await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', 'Rina');
   await p.click('.modal [data-i="1"]'); await p.waitForFunction(() => document.querySelector('.chip')?.textContent.includes('Rina'));
   await p.click('a[data-go="susun"]'); await p.waitForSelector('[data-v="bebas"]');
-  ok('beranda: 7 mode', (await p.locator('.su-mode').count()) === 7);
+  ok('lobi: 6 mode di lembar Solo+Duel', (await p.locator('[data-lobby="solo"]').count()) === 1 && (await p.locator('[data-lobby="duel"]').count()) === 1 && (await p.locator('.lb__tab').count()) === 6);
+  await p.click('[data-lobby="solo"]'); ok('lembar solo: 4 mode', (await p.locator('.lobby-sheet .su-mode').count()) === 4); await p.keyboard.press('Escape'); await p.click('[data-lobby="duel"]'); ok('lembar duel: 2 mode', (await p.locator('.lobby-sheet .su-mode').count()) === 2); await p.keyboard.press('Escape');
   ok('beranda: tema susun', (await p.evaluate(() => document.documentElement.dataset.theme)) === 'susun');
   ok('beranda: tanpa overflow', !(await overflow(p)));
 
@@ -94,7 +95,7 @@ const rack = (p) => p.$$eval('.su-tile', (t) => t.map((x) => x.firstChild.textCo
   ok('level: dokumen kedua + label Kampanye', lk.length === 2, String(lk.length));
   const dl = (await Promise.all(lk.map((k) => doc(p, k.slice(7))))).find((d) => /Kampanye/.test(d.mode));
   ok('level: mode sah', !!dl && dl.mode === 'Kampanye · Level 1', JSON.stringify(dl));
-  await p.click('[data-su="home"]'); await p.click('[data-v="stats"]'); await p.waitForSelector('.lb__tab');
+  await p.click('[data-su="home"]'); await p.waitForSelector('.lb__tab');
   ok('papan: 6 tab, tanpa lencana', (await p.locator('.lb__tab').count()) === 6 && (await p.locator('.su-badge').count()) === 0);
   ok('statistik: tanpa overflow', !(await overflow(p)));
   ok('tanpa galat konsol', errs.length === 0, errs.join(' | ').slice(0, 300));

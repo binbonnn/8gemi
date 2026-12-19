@@ -12,7 +12,8 @@ import { DAILY_TRIALS, MARATHON_MS, UJI_TRIALS, calibrationOffset, dailyKey, dai
 import { arenaShell, fmtInt, fmtMs, haptic, num, prefs, putPrefs, shell } from './layout';
 import { runTrial } from './arena';
 import { duelHome, type DuelHost } from './duel';
-import { lbBind, lbHtml, type LbOpts } from '../../core/leaderboard';
+import type { LbOpts } from '../../core/leaderboard';
+import { lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
 
 /* Duel Refleks: solo (Uji, Maraton, Harian), kalibrasi, statistik. Arena di arena.ts, duel online di duel.ts. */
 
@@ -61,40 +62,37 @@ function mount(c: Ctl, code?: string): void {
   const home = () => { stopAll(c); guard(false, c); st = fresh(); renderHome(); };
   const sfx = (r: TrialResult) => (r.falseStart || r.missed ? audio.wrong() : audio.correct());
 
-  /* ---------- Beranda ---------- */
+  /* ---------- Lobi (seragam Game 1–3) ---------- */
   function renderHome(): void {
     const p = prefs();
-    const solo = store.board('refleks:solo')[0], daily = store.board('refleks:daily')[0];
     const day = dailyKey();
     const played = store.getDaily('refleks-' + day);
-    const wins = store.duelWins('refleks').reduce((a, r) => a + r.wins, 0);
     const L = MODE_LENGKAP;
     const mode = (id: string, glyph: string, title: string, desc: string, badge: string) =>
       `<button class="rf-mode" type="button" data-rf-mode="${id}"><span class="rf-mode__glyph" aria-hidden="true">${glyph}</span><span class="rf-mode__body"><strong>${esc(title)}</strong><small>${esc(desc)}</small></span><span class="rf-mode__badge">${esc(badge)}</span></button>`;
     const toggle = (k: string, label: string, on: boolean) => `<button class="chip${on ? ' is-active' : ''}" type="button" data-rf-toggle="${k}" aria-pressed="${on}">${label}</button>`;
-    paint(c, `<section class="panel hero rf-hero">
-      <p class="kicker">Arena reaksi</p><h2>Empat cara untuk cepat.</h2>
-      <p>Menunggu, membidik, menahan diri, memilih benar. Main solo atau duel online. Waktu diukur di perangkatmu sendiri.</p>
-      ${store.isRegistered() ? '' : '<p class="note" role="note">Mode tamu: skor hanya tersimpan selama tab terbuka. Buat profil di Beranda untuk papan global dan duel online.</p>'}
-      <div class="stats">
-        <div class="stat"><span>Gelar</span><strong class="tiny">${esc(p.bestT1 ? K.rankTitle(p.bestT1) : 'Belum ada')}</strong></div>
-        <div class="stat"><span>Rekor solo</span><strong>${solo ? fmtInt(solo.score ?? 0) : '—'}</strong></div>
-        ${L ? `<div class="stat" data-daily-status><span>Harian hari ini</span><strong class="tiny">${played ? `Sudah dimainkan · ${fmtInt(played.score)} poin` : 'Belum dimainkan'}</strong></div>` : ''}
-        <div class="stat"><span>Menang duel</span><strong>${wins}</strong></div>
-        ${L ? `<div class="stat"><span>Rekor harian</span><strong>${daily ? fmtInt(daily.score ?? 0) : '—'}</strong></div>` : ''}
-        <div class="stat"><span>Offset</span><strong class="tiny" data-rf-offset>${p.calibration} ms</strong></div>
-      </div></section>
-    <section class="panel"><h2>Pilih mode</h2><div class="rf-modes">
-      ${mode('uji', '◎', 'Main solo', '5 percobaan dari satu tantangan. Rata-rata, median, dan konsistensi.', 'SOLO')}
-      ${L ? mode('maraton', '∞', 'Maraton 60 Detik', 'Keempat tantangan bergilir. Kombo sampai ×5.', 'SOLO') : ''}
-      ${L ? mode('harian', '◷', 'Harian', '7 percobaan dari benih WIB yang sama untuk semua.', 'HARIAN') : ''}
-      ${mode('duel', '⚔', 'Duel Online', 'Klasik, Campur, atau Taktis dengan kartu rahasia.', 'ONLINE')}
-      ${mode('stat', '▤', 'Papan Peringkat', 'Skor tertinggi solo dan harian.', 'PERINGKAT')}
-    </div>
-    <div class="rf-toggles" role="group" aria-label="Pengaturan">
-      ${toggle('colorBlind', '◐ Buta warna', p.colorBlind)}${toggle('haptics', '≋ Getar', p.haptics)}${toggle('debug', '⌗ Debug t0', p.debug)}
-      <button class="chip" type="button" data-rf-calibrate>⌁ Kalibrasi</button></div>
-    <p class="tiny muted">Latensi layar dan perangkat menambah sekitar 20–60 ms. Angka di sini tidak untuk dibandingkan antar perangkat.</p></section>`);
+    const ks = L ? ['refleks:solo', 'refleks:daily'] : ['refleks:solo'];
+    const lb: LbOpts = {
+      title: 'Refleks tercepat', hint: 'Skor tertinggi per mode.', globalOn: cloudEnabled(),
+      tabs: ks.map((k) => ({ key: k, label: k === 'refleks:solo' ? 'Solo' : 'Harian', fetch: () => fetchBoard(k), local: () => store.board(k) })),
+      value: (r) => `${fmtInt(r.score ?? 0)} poin`, sub: (r) => (r.avg ? `rata-rata ${fmtMs(r.avg)}` : '')
+    };
+    const o: LobbyOpts = {
+      title: 'Duel Refleks', desc: 'Menunggu, membidik, menahan diri, memilih benar. Main solo atau duel online. Waktu diukur di perangkatmu sendiri.',
+      note: store.isRegistered() ? undefined : 'Mode tamu: skor hanya tersimpan selama tab terbuka. Buat profil di Beranda untuk papan global dan duel online.', lb,
+      solo: () => ({ title: 'Main Solo', hint: 'Pilih mode permainan.', html: `${L ? `<div class="stat" data-daily-status><span>Harian hari ini</span><strong class="tiny">${played ? `Sudah dimainkan · ${fmtInt(played.score)} poin` : 'Belum dimainkan'}</strong></div>` : ''}<div class="rf-modes">
+        ${mode('uji', '◎', L ? 'Uji Refleks' : 'Main solo', '5 percobaan dari satu tantangan. Rata-rata, median, dan konsistensi.', 'SOLO')}
+        ${L ? mode('maraton', '∞', 'Maraton 60 Detik', 'Keempat tantangan bergilir. Kombo sampai ×5.', 'SOLO') : ''}
+        ${L ? mode('harian', '◷', 'Harian', played ? `Sudah dimainkan · ${fmtInt(played.score)} poin` : '7 percobaan dari benih WIB yang sama untuk semua.', 'HARIAN') : ''}</div>` }),
+      duel: () => ({ title: 'Duel 1v1', hint: 'Klasik, Campur, atau Taktis dengan kartu rahasia (butuh profil).', html: `<div class="rf-modes">${mode('duel', '⚔', 'Duel Online', 'Pilih varian lalu buat atau gabung room.', 'ONLINE')}</div>` }),
+      settings: () => { const q = prefs(); return { title: 'Setting', html: `<div class="rf-toggles" role="group" aria-label="Pengaturan">
+        ${toggle('colorBlind', '◐ Buta warna', q.colorBlind)}${toggle('haptics', '≋ Getar', q.haptics)}${toggle('debug', '⌗ Debug t0', q.debug)}
+        <button class="chip" type="button" data-rf-calibrate>⌁ Kalibrasi (offset ${q.calibration} ms)</button></div>
+        <p class="tiny muted">Latensi layar dan perangkat menambah sekitar 20–60 ms. Angka di sini tidak untuk dibandingkan antar perangkat.</p>` }; }
+    };
+    void p;
+    paint(c, lobbyHtml(o));
+    lobbyBind(c.host, o, () => !c.dead);
   }
 
   /* ---------- Layar umum ---------- */
@@ -241,18 +239,6 @@ function mount(c: Ctl, code?: string): void {
       <div class="rf-actions"><button class="btn btn--primary" type="button" data-rf-share>Bagikan teks</button><button class="btn btn--ghost" type="button" data-rf-home>Kembali</button></div></section>`);
   }
 
-  /* ---------- Papan peringkat ---------- */
-  function stats(): void {
-    const ks = MODE_LENGKAP ? ['refleks:solo', 'refleks:daily'] : ['refleks:solo'];
-    const o: LbOpts = {
-      title: 'Refleks tercepat', hint: 'Skor tertinggi per mode.', globalOn: cloudEnabled(),
-      tabs: ks.map((k) => ({ key: k, label: k === 'refleks:solo' ? 'Solo' : 'Harian', fetch: () => fetchBoard(k), local: () => store.board(k) })),
-      value: (r) => `${fmtInt(r.score ?? 0)} poin`, sub: (r) => (r.avg ? `rata-rata ${fmtMs(r.avg)}` : '')
-    };
-    paint(c, `${lbHtml(o)}<div class="rf-actions"><button class="btn btn--primary" type="button" data-rf-home>Kembali</button></div>`);
-    lbBind(c.host, o, () => !c.dead);
-  }
-
   /* ---------- Kalibrasi ketuk-irama ---------- */
   function calibrate(): void {
     const asyncs: number[] = [];
@@ -326,7 +312,7 @@ function mount(c: Ctl, code?: string): void {
     }
     if (t.hasAttribute('data-rf-calibrate')) { calibrate(); return; }
     const m = t.dataset.rfMode;
-    if (m) { ({ uji: ujiPicker, maraton: startMaraton, harian: startHarian, stat: stats, duel: () => duelHome(duelHost) } as Record<string, () => void>)[m]?.(); return; }
+    if (m) { ({ uji: ujiPicker, maraton: startMaraton, harian: startHarian, duel: () => duelHome(duelHost) } as Record<string, () => void>)[m]?.(); return; }
     if (t.dataset.rfType) { startUji(t.dataset.rfType as TType); return; }
     if (t.hasAttribute('data-rf-again')) { if (st.mode === 'uji') startUji(st.type); else if (st.mode === 'maraton') startMaraton(); else startHarian(); return; }
     if (t.hasAttribute('data-rf-next')) { const f = st.next; st.next = null; f?.(); return; }

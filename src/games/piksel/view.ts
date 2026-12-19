@@ -7,7 +7,8 @@ import { PALET, RENDER, TUNING_BAWAAN, deepCopy, deepMerge, makeCfg, FISIKA, typ
 import * as C from './core';
 import * as T from './tracks';
 import { AKSI, LAP_TOTAL, Sesi, type Aksi } from './sesi';
-import { lbBind, lbHtml, type LbOpts } from '../../core/leaderboard';
+import type { LbOpts } from '../../core/leaderboard';
+import { lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
 import type { BoardRow } from '../../engine/rank';
 
 /* Piksel Prix: pemilih 10 sirkuit, Latihan A1, kemudi keyboard + sentuh, panel F2. Logika di sesi.ts / core.ts / tracks.ts. */
@@ -112,8 +113,11 @@ function mount(c: Ctl): void {
   const shell = (inner: string): string => `<div class="game-shell pk-shell${pikselPrefs().reducedMotion ? ' is-dim' : ''}" data-game="piksel">
     <header class="game-bar"><button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke beranda">← Beranda</button><h1><span aria-hidden="true">🏎️</span> Piksel Prix</h1></header>
     <div class="pk-content" data-pk-content>${inner}</div>${debugHtml()}</div>`;
+  let lobbyOpts: LobbyOpts | null = null;
   const paint = (inner: string): void => {
     const box = $('[data-pk-content]'); if (box) box.innerHTML = inner;
+    if (host.querySelector('[data-lobby-root]')) host.querySelector('.lobby-sheet')?.remove();
+    if (lobbyOpts && host.querySelector('[data-lobby-root]')) lobbyBind(host, lobbyOpts, () => !c.dead);
   };
   function debugHtml(): string {
     const cfg = activeConfig();
@@ -146,21 +150,21 @@ function mount(c: Ctl): void {
         <span class="pk-track__isi"><span class="pk-track__nama">${esc(d.nama)}</span><span class="pk-track__meta">${Math.round(t.panjang)} px · ${t.gerbangS.length} checkpoint · ${esc(d.tema)}</span></span>
         <span class="pk-track__kanan"><span class="pk-track__bintang" role="img" aria-label="Kesulitan ${d.kesulitan} dari 4">${bintang(d.kesulitan)}</span><span class="pk-track__rekor">${rekor ? 'Rekor ' + esc(detik(rekor)) : 'Belum ada rekor'}</span></span></button>`;
     }).join('');
-    return `<div class="pk-home"><section class="pk-hero"><p class="pk-tag">10 sirkuit · ${LAP_TOTAL} lap</p>
-      <h2 class="pk-title">Pilih sirkuit, lalu bakar aspalnya.</h2>
-      <p>Sepuluh lintasan panjang dengan tikungan, checkpoint, dan dinding. Keyboard dan sentuh${L ? ', serta panel F2 untuk menyetel rasa kemudi' : ''}.</p>
-      <div class="row pk-hero__actions">
-        <button class="btn btn--primary btn--lg" type="button" data-pk="drive">${L ? 'Mulai balapan' : 'Main solo'}</button>
-        ${L ? '<button class="btn" type="button" data-pk="latihan">Latihan A1</button>\n        <button class="btn" type="button" data-pk="debug">Setelan F2</button>' : ''}
-        <button class="btn" type="button" data-pk="papan">Papan Peringkat</button>
-        <button class="btn btn--ghost" type="button" data-pk="gas-manual" aria-pressed="${p.gasManual}">Gas Manual: ${p.gasManual ? 'aktif' : 'mati'}</button></div></section>
-      <section class="pk-pick" aria-label="Pemilih sirkuit"><h2>Pilih sirkuit</h2><div class="pk-track-list">${kartu}</div></section>
-      ${L ? `<div class="pk-info-grid">
-        <article class="pk-info"><h2>Kontrol</h2><p><b>W/↑</b> gas · <b>S/↓</b> rem dan mundur · <b>A/D</b> atau <b>←/→</b> belok · <b>Spasi</b> drift · <b>Shift</b> nitro · <b>R</b> reset · <b>P</b> jeda · <b>F2</b> setelan.</p>
-          <p class="muted">Di layar sentuh: belok di kiri, Rem/Drift/Nitro di kanan. Gas otomatis <span data-pk-gas-info>${p.gasManual ? 'mati (Gas Manual aktif)' : 'aktif'}</span>.</p></article>
-        <article class="pk-info"><h2>Titik awal L4.1</h2><p>Puncak <b>${cfg.fisika.kecepatanPuncak} px/s</b>, akselerasi <b>${cfg.fisika.akselerasi} px/s²</b>, rem <b>${cfg.fisika.rem} px/s²</b>.</p>
-          <p class="muted">Sesi latihan: ${st.sesiA1 || 0} · balapan: ${st.balapan || 0}.</p></article></div>
-      <p class="pk-warning">Rasa kemudi belum dinilai pemilik. Panel F2 disediakan supaya konstanta bisa disetel tanpa membaca kode.</p>` : ''}</div>`;
+    const lb: LbOpts = {
+      title: 'Pembalap tercepat', hint: 'Waktu tercepat per sirkuit di perangkat ini.',
+      tabs: T.DAFTAR.map((d) => ({ key: d.id, label: d.nama, local: () => papanRows(d.id) })),
+      value: (r) => detik(r.timeMs ?? 0), sub: (r) => (r.mistakes ? `${r.mistakes} tabrakan` : 'tanpa tabrakan')
+    };
+    lobbyOpts = {
+      title: 'Piksel Prix', desc: `Sepuluh sirkuit panjang dengan tikungan, checkpoint, dan dinding. ${LAP_TOTAL} lap per balapan. Keyboard dan sentuh${L ? ', serta panel F2 untuk menyetel rasa kemudi' : ''}.`, lb,
+      solo: () => ({ title: 'Main Solo', hint: 'Pilih sirkuit, lalu mulai.', html: `<div class="pk-track-list">${kartu}</div>
+        <div class="row pk-hero__actions"><button class="btn btn--primary btn--lg" type="button" data-pk="drive">${L ? 'Mulai balapan' : 'Main solo'}</button>${L ? '<button class="btn" type="button" data-pk="latihan">Latihan A1</button>' : ''}</div>` }),
+      settings: () => { const q = pikselPrefs(); return { title: 'Setting', html: `<button class="btn btn--ghost" type="button" data-pk="gas-manual" aria-pressed="${q.gasManual}">Gas Manual: ${q.gasManual ? 'aktif' : 'mati'}</button>
+        ${L ? `<button class="btn" type="button" data-pk="debug">Setelan F2</button>
+        <p class="tiny muted"><b>W/↑</b> gas · <b>S/↓</b> rem · <b>A/D</b> belok · <b>Spasi</b> drift · <b>Shift</b> nitro · <b>R</b> reset · <b>P</b> jeda. Di layar sentuh: belok di kiri, Rem/Drift/Nitro di kanan. Gas otomatis <span data-pk-gas-info>${q.gasManual ? 'mati (Gas Manual aktif)' : 'aktif'}</span>.</p>
+        <p class="tiny muted">Titik awal L4.1: puncak ${cfg.fisika.kecepatanPuncak} px/s, akselerasi ${cfg.fisika.akselerasi} px/s², rem ${cfg.fisika.rem} px/s². Sesi latihan: ${st.sesiA1 || 0} · balapan: ${st.balapan || 0}.</p>` : ''}` }; }
+    };
+    return lobbyHtml(lobbyOpts);
   }
   function driveHtml(): string {
     const s = sesi!, p = pikselPrefs();
@@ -316,16 +320,6 @@ function mount(c: Ctl): void {
     const m = { ...((store.piksel().papan as Record<string, BoardRow[]>) || {}), [id]: rows };
     putPrefs({ papan: m });
   }
-  function renderPapan(): void {
-    layar = 'home';
-    const o: LbOpts = {
-      title: 'Pembalap tercepat', hint: 'Waktu tercepat per sirkuit di perangkat ini.',
-      tabs: T.DAFTAR.map((d) => ({ key: d.id, label: d.nama, local: () => papanRows(d.id) })),
-      value: (r) => detik(r.timeMs ?? 0), sub: (r) => (r.mistakes ? `${r.mistakes} tabrakan` : 'tanpa tabrakan')
-    };
-    paint(`<div class="pk-home">${lbHtml(o)}<div class="row pk-hero__actions"><button class="btn btn--primary" type="button" data-pk="home">Kembali</button></div></div>`);
-    lbBind(host, o, () => host.isConnected);
-  }
   function gotoHome(): void { stopLoop(); layar = 'home'; jeda = false; guard(false); releaseLandscape(); paint(homeHtml()); }
   function toggleJeda(): void {
     if (!sesi || layar !== 'drive') return;
@@ -402,7 +396,6 @@ function mount(c: Ctl): void {
     const el = t.closest<HTMLElement>('[data-pk]'); if (!el) return;
     switch (el.dataset.pk) {
       case 'drive': startDrive(); break;
-      case 'papan': renderPapan(); break;
       case 'ulang': startDrive(sesi?.track.id); break;
       case 'latihan': startDrive('latihan'); break;
       case 'pilih': { const id = el.dataset.track || ''; if (T.DAFTAR.some((d) => d.id === id)) { putPrefs({ trackId: id }); paint(homeHtml()); } break; }
@@ -467,4 +460,5 @@ function mount(c: Ctl): void {
   }, { signal });
 
   host.innerHTML = shell(homeHtml());
+  if (lobbyOpts) lobbyBind(host, lobbyOpts, () => !c.dead);
 }

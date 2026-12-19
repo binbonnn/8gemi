@@ -26,7 +26,7 @@ const log = [], fails = [];
       const bad = r.sx > 1 || r.out.length || r.small.length || r.clipped;
       (bad ? fails : log).push(`${bad ? 'FAIL' : 'OK  '} ${w}x${h} f${f} ${label} sx=${r.sx} out=${r.out} kecil=${r.small} arenaLuar=${r.clipped}`);
     };
-    await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-rf-mode]'); await audit('beranda');
+    await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-lobby-root]'); await audit('beranda');
     for (const t of ['T1', 'T2', 'T3', 'T4']) {
       await p.click('[data-rf-mode="uji"]'); await p.waitForSelector(`[data-rf-type="${t}"]`); if (t === 'T1') await audit('pilih-jenis');
       await p.click(`[data-rf-type="${t}"]`); await p.waitForSelector('[data-rf-arena]'); await audit(t + '-tunggu');
@@ -34,12 +34,12 @@ const log = [], fails = [];
       await p.waitForTimeout(250); await audit(t + '-stimulus');
       if (t === 'T1') { await p.locator('[data-rf-arena]').click(); await p.waitForSelector('[data-rf-next]', { timeout: 5000 }).catch(() => {}); await audit('T1-hasil'); }
       await p.evaluate(() => document.querySelector('[data-exit]')?.click()); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('.cards');
-      await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-rf-mode]');
+      await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-lobby-root]');
     }
-    await p.click('[data-rf-mode="stat"]'); await p.waitForSelector('.lb__tab'); await audit('papan'); await p.click('[data-rf-home]');
+    await p.click('[data-lobby="solo"]'); await audit('lembar solo'); await p.keyboard.press('Escape'); await p.click('[data-lobby="settings"]'); await audit('lembar setting'); await p.keyboard.press('Escape');
     await p.click('[data-rf-calibrate]'); await p.waitForSelector('[data-rf-arena]'); await audit('kalibrasi');
     await p.evaluate(() => document.querySelector('[data-exit]')?.click()); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('.cards');
-    await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-rf-mode]');
+    await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-lobby-root]');
     await p.click('[data-rf-mode="duel"]'); await p.waitForSelector('[data-rf-create]'); await audit('duel-pilih');
     await p.click('[data-rf-create="taktis"]'); await p.waitForSelector('[data-rf-code-display]'); await audit('duel-lobi');
     if (errs.length) fails.push(`FAIL ${w}x${h} f${f} error ${errs[0]}`);

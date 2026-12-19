@@ -84,7 +84,9 @@ async function playRounds(p, rs, wrongAt = [], extra = async () => {}) {
   await p.click('[data-exit]'); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('.cards');
 
   await p.click('a[data-go="memo"]'); await p.waitForSelector('[data-prof-name]', { timeout: 8000 });
+  await p.waitForSelector('[data-daily-status]');
   ok('lobi: harian Sudah dimainkan · skor', /Sudah dimainkan · [\d.]+ poin/.test(await p.locator('[data-daily-status]').innerText()), await p.locator('[data-daily-status]').innerText());
+  await p.waitForSelector('[data-memo-prof]');
   ok('lobi: profil menampilkan 1 sesi', /1 sesi/.test(await p.locator('[data-memo-prof]').innerText()));
   ok('lobi: pencapaian first+daily terbuka', (await p.locator('.memo-ach__i.is-on').count()) >= 2);
   await p.click('[data-exit]'); await p.waitForSelector('.cards');

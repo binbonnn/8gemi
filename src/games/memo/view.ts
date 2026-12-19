@@ -10,7 +10,8 @@ import { enabled as cloudEnabled } from '../../core/cloud';
 import * as Core from './core';
 import { MemoRun, makeCfg, type Style } from './session';
 import { Phases } from './phases';
-import { lbBind, lbHtml, type LbOpts } from '../../core/leaderboard';
+import type { LbOpts } from '../../core/leaderboard';
+import { lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
 import { ACH, localBoard, remoteKey } from './data';
 import { checkName, fetchBoard, getProfile, registerProfile, saveSession, type MemoProfile, type MemoSave } from './cloud';
 import type { Item, Round, Session, SessionStatus } from './types';
@@ -58,8 +59,6 @@ function lobby(c: Ctl): void {
   const L = MODE_LENGKAP;
   reset(c);
   const guest = !store.isRegistered();
-  const best = store.board('memo')[0];
-  const daily = store.board('memo:daily')[0];
   const played = store.getDaily(Core.dateKey());
   const memoLb = (): LbOpts => ({
     title: 'Pengingat terbaik', hint: 'Skor tertinggi. Tab global mengikuti mode dan kesulitan yang dipilih.', globalOn: cloudEnabled(),
@@ -70,21 +69,12 @@ function lobby(c: Ctl): void {
     ],
     value: (r) => `${formatScore(r.score ?? 0)} poin`, sub: (r) => r.meta?.label ?? ''
   });
-  c.host.innerHTML = shell(`
-    <section class="panel hero">
-      <p class="kicker">Memori kosmik · 6 mode</p>
-      <h2>Ingat. Kenali. Kalahkan lupa.</h2>
-      <p>${L ? 'Enam mode, lima modifier, tantangan harian, Endless, dan Boss lima fase. Ronde dibuat dari seed sehingga bisa diulang persis.' : 'Pilih mode, kesulitan, dan jumlah ronde. Main solo untuk latihan, atau tantang teman lewat duel online.'}</p>
-      ${guest ? '<p class="note" role="note">Mode tamu: skor hanya tersimpan selama tab terbuka. Buat profil di Beranda agar masuk papan global dan pencapaian.</p>' : ''}
-      ${L ? `<div class="stats">
-        <div class="stat"><span>Rekor lokal</span><strong>${best ? formatScore(best.score ?? 0) : '—'}</strong></div>
-        <div class="stat"><span>Harian lokal</span><strong>${daily ? formatScore(daily.score ?? 0) : '—'}</strong></div>
-        <div class="stat" data-daily-status><span>Harian hari ini</span><strong class="tiny">${played ? `Sudah dimainkan · ${formatScore(played.score)} poin` : 'Belum dimainkan'}</strong></div>
-        <div class="stat"><span>Seed hari ini</span><strong class="tiny">${esc(dailySeed().slice(-10))}</strong></div>
-      </div>` : ''}
-    </section>
-    <section class="panel">
-      <h2>Pilih mode</h2>
+  const desc = L ? 'Ingat. Kenali. Kalahkan lupa. Enam mode, lima modifier, tantangan harian, Endless, dan Boss lima fase. Ronde dibuat dari seed sehingga bisa diulang persis.' : 'Ingat. Kenali. Kalahkan lupa. Pilih mode, kesulitan, dan jumlah ronde. Main solo untuk latihan, atau tantang teman lewat duel online.';
+  const o: LobbyOpts = {
+    title: 'Memo Mayhem', desc, note: guest ? 'Mode tamu: skor hanya tersimpan selama tab terbuka. Buat profil di Beranda agar masuk papan global dan pencapaian.' : undefined,
+    lb: memoLb(),
+    solo: () => ({ title: 'Main Solo', hint: 'Pilih mode, kesulitan, dan jumlah ronde.', html: `
+      ${L ? `<div class="stat" data-daily-status><span>Harian hari ini</span><strong class="tiny">${played ? `Sudah dimainkan · ${formatScore(played.score)} poin` : 'Belum dimainkan'}</strong></div>` : ''}
       <div class="memo-modes" role="group" aria-label="Mode memori">
         ${MODES.map((id) => { const i = (Core.MODE_INFO as Record<string, { name: string; desc: string }>)[id]!; const st = MODE_STYLE[id]!;
           return `<button class="memo-mode${prefs.mode === id ? ' is-on' : ''}" type="button" data-mode="${id}" aria-pressed="${prefs.mode === id}" style="--mc:${st.color}">
@@ -100,26 +90,28 @@ function lobby(c: Ctl): void {
         ${MOD_IDS.map((id) => { const on = prefs.mods.includes(id); return `<button type="button" class="seg__b${on ? ' is-on' : ''}" data-mod="${id}" aria-pressed="${on}" title="${esc(modInfo(id).desc)}"><span aria-hidden="true">${MOD_GLYPH[id] ?? '✦'}</span> ${esc(modInfo(id).name)}</button>`; }).join('')}
       </div>
       <p class="tiny muted" data-modnote>${esc(modNote())}</p>` : ''}
-      <div class="row">
+            <div class="row">
         <button class="btn btn--primary btn--lg" type="button" data-start="practice">▶ ${L ? 'Mulai latihan' : 'Main solo'}</button>
-        ${L ? `<button class="btn" type="button" data-start="daily">◈ Tantangan harian</button>
+        ${L ? `<button class="btn" type="button" data-start="daily">◈ Tantangan harian${played ? ' · sudah dimainkan' : ''}</button>
         <button class="btn btn--ghost" type="button" data-start="endless">∞ Endless</button>
         <button class="btn btn--ghost" type="button" data-start="boss">☠ Boss 5 fase</button>` : ''}
       </div>
-    </section>
-    ${duelSection()}
-    <section class="panel memo-prof" data-memo-prof aria-live="polite"><h2>Profil Memo</h2>${guest
+` }),
+    duel: () => ({ title: 'Duel 1v1', html: duelSection() }),
+    settings: () => ({ title: 'Setting', html: `    <section class="memo-prof" data-memo-prof aria-live="polite"><h2>Profil Memo</h2>${guest
       ? '<p class="tiny muted">Mode tamu: profil Memo tidak disimpan. Buat profil di Beranda untuk mendaftarkan nama dan mengumpulkan pencapaian.</p>'
       : cloudEnabled() ? '<p class="muted" role="status" data-prof-body>Memuat profil…</p>' : '<p class="tiny muted">Mode lokal: profil global tidak aktif.</p>'}</section>
-    <section class="panel"><h2>Aturan</h2>${!L ? '<ul class="rules"><li>Main solo: nyawa dan petunjuk tak terbatas, tidak masuk papan global.</li><li>Duel: dua pemain mendapat ronde yang sama, tanpa petunjuk dan tanpa nyawa. Skor tertinggi menang.</li><li>Skor ronde: dasar 100 × kesulitan × kombo, bonus kecepatan, dan bonus sempurna.</li></ul>' : ''}${L ? `<ul class="rules">
+    <section><h2>Aturan</h2>${!L ? '<ul class="rules"><li>Main solo: nyawa dan petunjuk tak terbatas, tidak masuk papan global.</li><li>Duel: dua pemain mendapat ronde yang sama, tanpa petunjuk dan tanpa nyawa. Skor tertinggi menang.</li><li>Skor ronde: dasar 100 × kesulitan × kombo, bonus kecepatan, dan bonus sempurna.</li></ul>' : ''}${L ? `<ul class="rules">
       <li>Latihan: nyawa dan petunjuk tak terbatas, modifier boleh dipilih, tidak masuk papan global.</li>
       <li>Harian, Endless, dan Boss: 3 nyawa dan 3 petunjuk. Harian 10 ronde, Boss 5 fase × 2 ronde, Endless naik tingkat tiap 4 ronde.</li>
       <li>Skor ronde: dasar 100 × kesulitan × kombo, bonus kecepatan, bonus tanpa petunjuk, dan bonus sempurna. Petunjuk memotong 20 poin.</li>
       <li>Modifier di luar latihan muncul otomatis sesuai aturan inti.</li>
     </ul>` : ''}</section>
-    ${L ? lbHtml(memoLb()) : ''}`);
-  if (L) lbBind(c.host, memoLb(), () => !c.dead);
-  if (!guest && cloudEnabled()) loadProfile(c);
+` }),
+    onOpen: (n) => { if (n === 'settings' && !guest && cloudEnabled()) loadProfile(c); }
+  };
+  c.host.innerHTML = shell(lobbyHtml(o));
+  lobbyBind(c.host, o, () => !c.dead);
   c.host.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-prof-register]')) { void openRegister(c); return; }

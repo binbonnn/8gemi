@@ -18,7 +18,9 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', 'Rina');
   await p.click('.modal [data-i="1"]'); await p.waitForFunction(() => document.querySelector('.chip')?.textContent.includes('Rina'));
   await p.click('a[data-go="kata"]'); await p.waitForSelector('[data-ka="latihan"]');
-  ok('beranda: 6 mode', (await p.locator('.ka-mode').count()) === 6);
+  await p.click('[data-lobby="solo"]'); const nS = await p.locator('.lobby-sheet .ka-mode').count(); await p.keyboard.press('Escape');
+  await p.click('[data-lobby="duel"]'); const nD = await p.locator('.lobby-sheet .ka-mode').count(); await p.keyboard.press('Escape');
+  ok('beranda: 3 solo + 2 duel', nS === 3 && nD === 2, nS + '/' + nD);
   ok('beranda: tema kata', (await p.evaluate(() => document.documentElement.dataset.theme)) === 'kata');
   ok('beranda: tanpa overflow', !(await overflow(p)));
 
@@ -59,11 +61,10 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await p.click('[data-ka="harian"]'); await p.waitForTimeout(300);
   ok('harian: tidak bisa diulang', (await p.locator('.ka-board').count()) === 0 && /sudah dimainkan/i.test(await p.locator('body').innerText()));
   // Statistik
-  await p.click('[data-ka="papan"]'); await p.waitForSelector('.lb__tab');
+  await p.waitForSelector('.lb__tab');
   ok('papan: tab ada, lencana tidak ada', (await p.locator('.lb__tab').count()) === 3 && (await p.locator('.ka-badge').count()) === 0);
   await p.waitForSelector('.lb__pod, .empty'); ok('papan: skor tampil di podium', (await p.locator('.lb__pod--1 .lb__name').count()) === 1);
-  ok('statistik: tanpa overflow', !(await overflow(p)));
-  await p.click('[data-ka="home"]');
+  ok('lobi: tanpa overflow', !(await overflow(p)));
   // Ekspedisi
   await p.click('[data-ka="ekspedisi"]'); await p.waitForSelector('.ka-board');
   ok('ekspedisi: sektor 1 dari 5 + integritas/energi', /Sektor 1 dari 5/.test(await p.locator('.ka-playhead').innerText()) && /Integritas 3\/3/.test(await p.locator('.ka-playhead').innerText()));

@@ -18,9 +18,12 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', 'Rina');
   await p.click('.modal [data-i="1"]'); await p.waitForFunction(() => document.querySelector('.chip')?.textContent.includes('Rina'));
   await p.click('a[data-go="refleks"]'); await p.waitForSelector('[data-rf-mode]');
-  ok('beranda: 5 mode', (await p.locator('[data-rf-mode]').count()) === 5);
+  await p.click('[data-lobby="solo"]'); const nSolo = await p.locator('.lobby-sheet [data-rf-mode]').count(); await p.keyboard.press('Escape');
+  await p.click('[data-lobby="duel"]'); const nDuel = await p.locator('.lobby-sheet [data-rf-mode]').count(); await p.keyboard.press('Escape');
+  ok('beranda: 3 solo + 1 duel', nSolo === 3 && nDuel === 1, nSolo + '/' + nDuel);
   ok('beranda: tema refleks', (await p.evaluate(() => document.documentElement.dataset.theme)) === 'refleks');
   ok('beranda: tanpa overflow', !(await overflow(p)));
+  await p.waitForSelector('[data-daily-status]');
   ok('harian belum dimainkan', /Belum dimainkan/.test(await p.locator('[data-daily-status]').innerText()));
 
   // false start T1
@@ -60,7 +63,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   ok('harian: skor ke refleks_daily', (await keys(p, 'refleks_daily/')).length === 1);
   const dk = (await keys(p, 'refleks_daily/'))[0]; if (dk) { const d = await doc(p, dk.slice(7)); ok('payload harian lolos aturan palsu', /^harian-\d{8}$/.test(d.mode) && d.correct === 7, JSON.stringify(d)); }
   await p.click('[data-rf-home]');
-  ok('harian: status "Sudah dimainkan"', /Sudah dimainkan/.test(await p.locator('[data-daily-status]').innerText()));
+  await p.waitForSelector('[data-daily-status]'); ok('harian: status "Sudah dimainkan"', /Sudah dimainkan/.test(await p.locator('[data-daily-status]').innerText()));
 
   // Toggle buta warna + persist
   await p.click('[data-rf-toggle="colorBlind"]');
@@ -72,20 +75,20 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await p.click('[data-rf-toggle="colorBlind"]');
 
   // Statistik
-  await p.click('[data-rf-mode="stat"]'); await p.waitForSelector('.lb__tab');
+  await p.waitForSelector('.lb__tab');
   ok('papan tampil + tanpa overflow', (await p.locator('.lb__tab').count()) === 2 && !(await overflow(p)));
-  await p.click('[data-rf-home]');
 
   // Kalibrasi
   await p.click('[data-rf-calibrate]'); await p.waitForSelector('[data-rf-cal-n]');
   const endCal = Date.now() + 20000;
-  while (Date.now() < endCal && !(await p.locator('[data-rf-calibrate]').count())) {
+  while (Date.now() < endCal && !/^Offset/.test(await p.locator('.rf-result h2').first().innerText({ timeout: 500 }).catch(() => ''))) {
     if (await p.locator('.rf-arena--go').count()) { await p.waitForTimeout(40); await p.locator('[data-rf-arena]').click({ timeout: 800 }).catch(() => {}); await p.waitForTimeout(300); } else await p.waitForTimeout(20);
   }
   ok('kalibrasi selesai', (await p.locator('.rf-result h2').innerText()).startsWith('Offset'), await p.locator('.rf-result h2').innerText());
   await p.click('[data-rf-home]');
-  const off = await p.locator('[data-rf-offset]').innerText();
-  ok('offset tampil di beranda', /^\d+ ms$/.test(off) && parseInt(off) <= 80, off);
+  await p.waitForSelector('[data-rf-calibrate]');
+  const off = ((await p.locator('[data-rf-calibrate]').innerText()).match(/offset (\d+) ms/) || [])[1] || '';
+  ok('offset tampil di setting', off !== '' && parseInt(off) <= 80, off);
 
   // Maraton (60 detik nyata)
   await p.click('[data-rf-mode="maraton"]');

@@ -277,3 +277,32 @@ body:has(.pk-drive) .orbs { display: none; }
 .lb__list .lb__sub { grid-column: 2 / -1; }
 .lb__src { margin: 0; }
 @media (orientation: landscape) and (max-height: 32rem) { .lb__pod--1 .lb__block { min-height: 2.75rem; } .lb__pod--2 .lb__block { min-height: 2rem; } .lb__pod--3 .lb__block { min-height: 1.5rem; } }
+
+/* ========== Lobi seragam (.lobby) + lembar (.lobby-sheet) ========== */
+.lobby__head { display: flex; align-items: flex-start; gap: .75rem; }
+.lobby__text { flex: 1 1 auto; min-width: 0; }
+.lobby__title { margin: 0 0 .25rem; font-size: clamp(1.375rem, 5vw, 1.75rem); color: var(--primary); }
+.lobby__desc { margin: 0; color: var(--text-dark); line-height: 1.5; }
+.lobby__tools { display: flex; gap: .5rem; flex: none; }
+.lobby__icon { display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; border-radius: 14px; border: 1px solid var(--edge); background: rgba(255,255,255,.7); color: var(--text-dark); font-size: 1.125rem; cursor: pointer; box-shadow: var(--sh-soft); transition: transform .12s, background-color .15s; }
+.lobby__icon:active { transform: scale(.95); }
+.lobby > .note { margin: .75rem 0 0; }
+.lobby__cta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-top: .25rem; }
+.lobby__cta .btn { min-height: 3.25rem; justify-content: center; }
+.lobby__cta .btn:only-child { grid-column: 1 / -1; }
+.lobby-sheet { position: fixed; inset: 0; z-index: var(--z-modal, 50); display: grid; place-items: end center; }
+.lobby-sheet__backdrop { position: absolute; inset: 0; background: rgba(29,43,68,.38); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.lobby-sheet__panel { position: relative; width: min(100%, 34rem); max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; background: rgba(255,255,255,.92); border: var(--glass-border); border-radius: 24px 24px 0 0; box-shadow: var(--glass-shadow); padding: 1rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); display: grid; gap: .75rem; animation: sheet-in .25s cubic-bezier(.22,1,.36,1); }
+.lobby-sheet__bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.lobby-sheet__bar h3 { margin: 0; font-size: 1.25rem; }
+.lobby-sheet__body { display: grid; gap: .75rem; }
+@media (min-width: 40em) { .lobby-sheet { place-items: center; } .lobby-sheet__panel { border-radius: 24px; } }
+@keyframes sheet-in { from { transform: translateY(1.5rem); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lobby-sheet__panel { animation: none; } }
+.game-shell:has(.lobby) .game-bar h1 { display: none; }
+.seg__btn { min-width: 2.75rem; min-height: 2.75rem; padding: .25em .75em; border-radius: 14px; border: 1px solid var(--edge); background: rgba(255,255,255,.6); font: 700 1rem/1 var(--font-display); color: var(--text-dark); cursor: pointer; }
+.seg__btn.is-active { background: var(--primary); color: #fff; border-color: rgba(255,255,255,.5); box-shadow: var(--sh-red); }
+.lobby-sheet .ka-setting, .lobby-sheet .su-settings__group, .lobby-sheet .rf-toggles { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.pk-debug { z-index: 70; }
+.lobby-sheet .chip, .lobby-sheet .btn, .lobby-sheet .su-toggle, .lobby-sheet .seg__btn { min-height: 2.75rem; }
+.lobby-sheet .chip { padding-inline: 1em; display: inline-flex; align-items: center; }

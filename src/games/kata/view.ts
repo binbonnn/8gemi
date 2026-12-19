@@ -9,7 +9,8 @@ import * as S from './solo';
 import { loadWords } from './words';
 import { KEY_ROWS, clock, entryHTML, gridHTML, kataPrefs, keyboardHTML, progressHTML, putKata, putStats, reviewHTML, shareGrid } from './render';
 import { kataDuel } from './duel';
-import { lbBind, lbHtml, type LbOpts } from '../../core/leaderboard';
+import type { LbOpts } from '../../core/leaderboard';
+import { lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
 import { enabled as cloudEnabled, fetchBoard } from '../../core/cloud';
 import type { KataHost } from './host';
 
@@ -64,27 +65,33 @@ function mount(c: Ctl, code?: string): void {
   const haptic = (ms: number): void => { try { if (kataPrefs().haptics && navigator.vibrate) navigator.vibrate(ms); } catch { /* abaikan */ } };
   const home = (): void => { stopTimers(); guard(false); g = null; typing = null; renderHome(); };
 
-  /* ---------------- Beranda ---------------- */
+  /* ---------------- Lobi (seragam Game 1–3) ---------------- */
   function renderHome(): void {
-    const p = kataPrefs();
+    const p = kataPrefs(), L = MODE_LENGKAP;
     const mode = (id: string, icon: string, title: string, desc: string) => `<button class="ka-mode" type="button" data-ka="${id}"><span class="ka-mode__icon" aria-hidden="true">${icon}</span><strong>${esc(title)}</strong><small>${esc(desc)}</small></button>`;
     const chip = (k: string, label: string, on: boolean) => `<div class="ka-setting"><span>${label}</span><button class="chip${on ? ' is-active' : ''}" type="button" data-ka="${k}" aria-pressed="${on}">${on ? 'Aktif' : 'Mati'}</button></div>`;
-    const done = store.getDaily('kata-' + K.wibDateKey(new Date())), L = MODE_LENGKAP;
-    paint(`<section class="panel ka-hero"><p class="kicker">Tebak Kata Angkasa</p><h2>Satu kata, satu orbit yang tepat.</h2>
-      <p class="muted">Tebakan adalah peluncuran roket. Setiap huruf memberi petunjuk arah.</p>
-      ${store.isRegistered() ? '' : '<p class="note" role="note">Mode tamu: skor hanya tersimpan selama tab terbuka. Duel online memerlukan profil.</p>'}</section>
-      <section class="panel"><h2>Pilih mode</h2><div class="ka-modes">
+    const done = store.getDaily('kata-' + K.wibDateKey(new Date()));
+    const keys = L ? ['kata:solo', 'kata:daily', 'kata:ekspedisi'] : ['kata:solo'];
+    const lb: LbOpts = {
+      title: 'Pilot terbaik', hint: 'Skor tertinggi per mode.', globalOn: cloudEnabled(),
+      tabs: keys.map((k) => ({ key: k, label: ({ 'kata:solo': 'Latihan Bebas', 'kata:daily': 'Misi Harian', 'kata:ekspedisi': 'Ekspedisi' } as Record<string, string>)[k]!, fetch: () => fetchBoard(k), local: () => store.board(k) })),
+      value: (r) => `${r.score ?? 0} poin`, sub: (r) => (r.percobaan != null && r.panjang ? `${r.percobaan} percobaan · ${r.panjang} huruf` : '')
+    };
+    const o: LobbyOpts = {
+      title: 'Tebak Kata Angkasa', desc: 'Satu kata, satu orbit yang tepat. Tebakan adalah peluncuran roket, dan setiap huruf memberi petunjuk arah.',
+      note: store.isRegistered() ? undefined : 'Mode tamu: skor hanya tersimpan selama tab terbuka. Duel online memerlukan profil.', lb,
+      solo: () => ({ title: 'Main Solo', hint: 'Pilih mode permainan.', html: `<div class="ka-modes">
         ${L ? mode('harian', '☀', 'Misi Harian', done ? `Sudah dimainkan · ${done.score} poin` : 'Satu kata untuk semua, sekali sehari') : ''}
         ${mode('latihan', '◇', L ? 'Latihan Bebas' : 'Main solo', 'Kata acak, tanpa batas')}
-        ${L ? mode('ekspedisi', '✧', 'Ekspedisi', '5 sektor, modifier, dan Modul') : ''}
-        ${mode('sandi', '⚡', 'Balapan Sandi', 'Duel 3 ronde dengan kode room')}
-        ${mode('coop', '♡', 'Co-op Bergantian', 'Satu papan, bergantian, 6 reaksi')}
-        ${mode('papan', '▤', 'Papan Peringkat', 'Skor terbaik: latihan, misi harian, ekspedisi')}
-      </div></section>
-      <section class="panel"><h2>Pengaturan</h2><div class="ka-settings">
-        <div class="ka-setting"><span>Panjang kata</span><div class="seg" role="group" aria-label="Panjang kata">${[4, 5, 6].map((n) => `<button class="seg__btn${p.panjang === n ? ' is-active' : ''}" type="button" data-ka="panjang" data-v="${n}" aria-pressed="${p.panjang === n}">${n} huruf</button>`).join('')}</div></div>
-        ${chip('hard', 'Mode Sulit', p.hard)}${chip('colorblind', 'Ikon buta warna', p.colorBlind)}${chip('keyboard', 'Keyboard tetap', p.keyboardFixed)}${chip('haptics', 'Getar', p.haptics)}
-      </div><p class="tiny muted">${L ? 'Latihan dan Ekspedisi' : 'Main solo'} bisa dimainkan tanpa profil.</p></section>`);
+        ${L ? mode('ekspedisi', '✧', 'Ekspedisi', '5 sektor, modifier, dan Modul') : ''}</div>` }),
+      duel: () => ({ title: 'Duel 1v1', hint: 'Pilih varian duel online (butuh profil).', html: `<div class="ka-modes">${mode('sandi', '⚡', 'Balapan Sandi', 'Duel 3 ronde dengan kode room')}${mode('coop', '♡', 'Co-op Bergantian', 'Satu papan, bergantian, 6 reaksi')}</div>` }),
+      settings: () => { const q = kataPrefs(); return { title: 'Setting', html: `<div class="ka-settings">
+        <div class="ka-setting"><span>Panjang kata</span><div class="seg" role="group" aria-label="Panjang kata">${[4, 5, 6].map((n) => `<button class="seg__btn${q.panjang === n ? ' is-active' : ''}" type="button" data-ka="panjang" data-v="${n}" aria-pressed="${q.panjang === n}">${n}</button>`).join('')}</div></div>
+        ${chip('hard', 'Mode Sulit', q.hard)}${chip('colorblind', 'Ikon buta warna', q.colorBlind)}${chip('keyboard', 'Keyboard tetap', q.keyboardFixed)}${chip('haptics', 'Getar', q.haptics)}</div>` }; }
+    };
+    void p;
+    paint(lobbyHtml(o));
+    lobbyBind(c.host, o, () => !c.dead);
   }
 
   /* ---------------- Permainan ---------------- */
@@ -273,17 +280,6 @@ function mount(c: Ctl, code?: string): void {
       <div class="ka-tinjauan">${reviewHTML(g.review)}</div><div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="ekspedisi">Ekspedisi lagi</button><button class="btn btn--ghost" type="button" data-ka="home">Beranda game</button></div></section>`);
   }
 
-  /* ---------------- Papan peringkat ---------------- */
-  function renderPapan(): void {
-    const key = (k: string) => ({ key: k, label: ({ 'kata:solo': 'Latihan Bebas', 'kata:daily': 'Misi Harian', 'kata:ekspedisi': 'Ekspedisi' } as Record<string, string>)[k]!, fetch: () => fetchBoard(k), local: () => store.board(k) });
-    const o: LbOpts = {
-      title: 'Pilot terbaik', hint: 'Skor tertinggi per mode.', tabs: (MODE_LENGKAP ? ['kata:solo', 'kata:daily', 'kata:ekspedisi'] : ['kata:solo']).map(key), globalOn: cloudEnabled(),
-      value: (r) => `${r.score ?? 0} poin`, sub: (r) => (r.percobaan != null && r.panjang ? `${r.percobaan} percobaan · ${r.panjang} huruf` : '')
-    };
-    paint(`${lbHtml(o)}<div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="home">Kembali</button></div>`);
-    lbBind(c.host, o, () => !c.dead);
-  }
-
   /* ---------------- Duel ---------------- */
   const kh = (): KataHost => ({
     host: c.host, ac: c.ac, words: W!, isDead: () => c.dead, paint: (h) => paint(h), shell, later,
@@ -316,7 +312,6 @@ function mount(c: Ctl, code?: string): void {
       return startSolo('harian');
     }
     if (a === 'ekspedisi') return startExpedition();
-    if (a === 'papan') return renderPapan();
     if (a === 'modul') return useModule(v as S.ModKey);
     if (a === 'next-sector') { g?.exp?.advance(); return beginSector(); }
     if (a === 'finish-exp') return finishExpedition();

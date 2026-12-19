@@ -17,53 +17,33 @@ const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n}
   await p.goto(URL); await p.waitForSelector('.cards');
   ok('hub: 8 kartu', (await n('a.card')) === 8);
 
-  // MEMO
-  await open('memo');
-  ok('memo: tombol Main solo', (await n('[data-start="practice"]')) === 1 && (await p.locator('[data-start="practice"]').innerText()).includes('Main solo'));
-  ok('memo: tanpa harian/endless/boss', (await n('[data-start="daily"], [data-start="endless"], [data-start="boss"]')) === 0);
-  ok('memo: tanpa modifier & papan kosong', (await n('.memo-mods')) === 0 && (await n('[data-board-global]')) === 0 && (await n('[data-board-local]')) === 0);
-  ok('memo: duel tetap ada', (await n('[data-duel-create]')) === 1 && (await n('[data-duel-join]')) === 1);
-  ok('memo: profil (pencapaian) tetap ada', (await n('[data-memo-prof]')) === 1);
-  ok('memo: 6 mode tetap ada', (await n('.memo-mode')) === 6);
-  ok('memo: teks tanpa kata harian/Endless/Boss', !/Tantangan harian|Endless|Boss/.test(await body()));
-  ok('memo: tanpa overflow', !(await overflow()));
-  await p.click('[data-start="practice"]'); await p.waitForTimeout(500);
-  ok('memo: Main solo memulai sesi', (await n('[data-start="practice"]')) === 0);
-
-  // REFLEKS
-  await open('refleks');
-  const rf = await p.locator('[data-rf-mode]').evaluateAll((e) => e.map((x) => x.dataset.rfMode));
-  ok('refleks: mode = uji, duel, stat', JSON.stringify(rf) === JSON.stringify(['uji', 'duel', 'stat']), JSON.stringify(rf));
-  ok('refleks: judul Main solo', (await p.locator('[data-rf-mode="uji"]').innerText()).includes('Main solo'));
-  ok('refleks: tanpa statistik harian', !/Harian|Maraton/.test(await body()));
+  // Lobi seragam semua game (mode sederhana): judul, deskripsi, ikon suara/setting, papan, Main Solo (+ Duel).
+  const lobi = async (rute, label, { duel = true, settings = true, soloIsi = [], duelIsi = [] }) => {
+    await open(rute);
+    ok(`${label}: lobi seragam (judul, deskripsi, papan)`, (await n('[data-lobby-root] .lobby__title')) === 1 && (await n('[data-lobby-root] .lobby__desc')) === 1 && (await n('.lb .lb__tab')) > 0);
+    ok(`${label}: ikon suara${settings ? ' + setting' : ''}`, (await n('[data-lobby="sound"]')) === 1 && (await n('[data-lobby="settings"]')) === (settings ? 1 : 0));
+    ok(`${label}: tombol Main Solo${duel ? ' dan Duel' : ''} saja`, (await n('[data-lobby="solo"]')) === 1 && (await n('[data-lobby="duel"]')) === (duel ? 1 : 0));
+    ok(`${label}: tanpa tombol mode di lobi (hanya dalam lembar)`, (await n('[data-lobby-root] ~ * [data-ka], .game-shell > [data-rf-mode], .su-mode, .ka-mode, .rf-mode, .memo-mode, .pk-track')) === 0 && !(await p.locator('.lobby-sheet').count()));
+    ok(`${label}: tanpa statistik/lencana`, !/Lencana|Statistik/.test(await body()));
+    ok(`${label}: tanpa overflow`, !(await overflow()));
+    await p.click('[data-lobby="solo"]'); await p.waitForTimeout(300);
+    ok(`${label}: Main Solo membuka lembar mode`, (await n('.lobby-sheet .lobby-sheet__panel')) === 1);
+    for (const sel of soloIsi) ok(`${label}: lembar solo memuat ${sel}`, (await n('.lobby-sheet ' + sel)) > 0);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    ok(`${label}: Esc menutup lembar`, (await n('.lobby-sheet')) === 0);
+    if (duel) { await p.click('[data-lobby="duel"]'); await p.waitForTimeout(300); for (const sel of duelIsi) ok(`${label}: lembar duel memuat ${sel}`, (await n('.lobby-sheet ' + sel)) > 0); await p.keyboard.press('Escape'); }
+    await p.click('[data-lobby="sound"]'); ok(`${label}: tombol suara bekerja`, (await n('[data-lobby="sound"]')) === 1);
+  };
+  await lobi('memo', 'memo', { soloIsi: ['[data-start="practice"]', '.memo-mode'], duelIsi: ['[data-duel-create]', '[data-duel-join]'] });
+  await p.click('[data-lobby="solo"]'); await p.click('[data-start="practice"]'); await p.waitForTimeout(500);
+  ok('memo: Main solo memulai sesi', (await n('[data-lobby-root]')) === 0);
+  await lobi('refleks', 'refleks', { soloIsi: ['[data-rf-mode="uji"]'], duelIsi: ['[data-rf-mode="duel"]'] });
   await p.click('[data-rf-mode="uji"]'); ok('refleks: Main solo membuka pilihan tantangan', (await n('[data-rf-type]')) === 4);
-  await open('refleks'); await p.click('[data-rf-mode="stat"]'); await p.waitForTimeout(300); ok('refleks: papan peringkat terbuka (tanpa statistik)', /Papan peringkat/.test(await body()) && (await n('.lb__tab')) > 0);
-
-  // KATA
-  await open('kata');
-  const ka = await p.locator('.ka-mode').evaluateAll((e) => e.map((x) => x.dataset.ka));
-  ok('kata: mode = latihan, sandi, coop, papan', JSON.stringify(ka) === JSON.stringify(['latihan', 'sandi', 'coop', 'papan']), JSON.stringify(ka));
-  ok('kata: judul Main solo', (await p.locator('[data-ka="latihan"]').innerText()).includes('Main solo'));
-  ok('kata: tanpa harian/ekspedisi', !/Misi Harian|Ekspedisi/.test(await body()));
-  await p.click('[data-ka="papan"]'); await p.waitForTimeout(300); ok('kata: papan peringkat terbuka, tanpa lencana', /Papan peringkat/.test(await body()) && !/Lencana/.test(await body()));
-  await open('kata'); await p.click('[data-ka="latihan"]'); await p.waitForTimeout(400); ok('kata: Main solo memulai papan', (await n('.ka-tile')) > 0);
-
-  // SUSUN
-  await open('susun');
-  const su = await p.locator('.su-mode').evaluateAll((e) => e.map((x) => x.dataset.v));
-  ok('susun: mode = bebas, race, coop, stats', JSON.stringify(su) === JSON.stringify(['bebas', 'race', 'coop', 'stats']), JSON.stringify(su));
-  ok('susun: judul Main solo', (await p.locator('[data-v="bebas"]').innerText()).includes('Main solo'));
-  ok('susun: tanpa harian/level/panjang/streak', !/Tantangan Harian|30 Level|Kata Panjang|Streak harian/.test(await body()));
-  ok('susun: tanpa ringkasan lencana', !/Lencana/.test(await body()));
-  await p.click('[data-v="stats"]'); await p.waitForTimeout(400); ok('susun: papan peringkat, tanpa lencana', (await n('.lb__tab')) > 0 && (await n('.su-badge')) === 0);
-  await open('susun'); await p.click('[data-v="bebas"]'); await p.clock.runFor(4500); ok('susun: Main solo memulai ronde', (await n('.su-tile')) >= 6);
-
-  // PIKSEL
-  await open('piksel');
-  ok('piksel: 10 sirkuit', (await n('.pk-track')) === 10);
-  ok('piksel: tombol Main solo', (await p.locator('[data-pk="drive"]').innerText()).includes('Main solo'));
-  ok('piksel: tanpa Latihan A1 / F2', (await n('[data-pk="latihan"]')) === 0 && (await n('[data-pk="debug"]')) === 0);
-  ok('piksel: tanpa overflow', !(await overflow()));
+  await lobi('kata', 'kata', { soloIsi: ['[data-ka="latihan"]'], duelIsi: ['[data-ka="sandi"]', '[data-ka="coop"]'] });
+  await p.click('[data-ka="latihan"]'); await p.waitForTimeout(400); ok('kata: Main solo memulai papan', (await n('.ka-tile')) > 0);
+  await lobi('susun', 'susun', { soloIsi: ['[data-v="bebas"]'], duelIsi: ['[data-v="race"]', '[data-v="coop"]'] });
+  await p.click('[data-v="bebas"]'); await p.clock.runFor(4500); ok('susun: Main solo memulai ronde', (await n('.su-tile')) >= 6);
+  await lobi('piksel', 'piksel', { duel: false, soloIsi: ['[data-pk="drive"]', '.pk-track'] });
   await p.click('[data-pk="drive"]'); await p.waitForSelector('[data-pk-canvas]'); await p.click('[data-pk="rotate-dismiss"]').catch(() => {});
   await p.clock.runFor(1000); await p.keyboard.press('F2'); await p.waitForTimeout(100);
   ok('piksel: F2 tidak membuka panel', await p.locator('[data-pk-debug]').isHidden());

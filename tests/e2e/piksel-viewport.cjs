@@ -23,7 +23,7 @@ const log = [], fails = [];
       const bad = r.sx > 1 || r.out.length || r.small.length;
       (bad ? fails : log).push(`${bad ? 'FAIL' : 'OK  '} ${w}x${h} f${f} ${label} sx=${r.sx} out=${r.out} kecil=${r.small}`);
     };
-    await p.click('a[data-go="piksel"]'); await p.waitForSelector('.pk-track'); await audit('home');
+    await p.click('a[data-go="piksel"]'); await p.waitForSelector('[data-lobby-root]'); await audit('home');
     await p.click('[data-pk="drive"]'); await p.waitForSelector('[data-pk-canvas]'); await p.waitForTimeout(300);
     const rot = await p.evaluate(() => getComputedStyle(document.querySelector('[data-pk-rotate]')).display !== 'none');
     const portrait = h > w && w <= 900;
