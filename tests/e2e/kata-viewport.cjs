@@ -32,7 +32,7 @@ const log = [], fails = [];
     await back();
     await p.click('[data-lobby="settings"]'); await audit('lembar setting'); await p.keyboard.press('Escape');
     await p.click('[data-lobby="help"]'); await audit('lembar bantuan'); await p.keyboard.press('Escape');
-    await p.click('details.lobby__rules summary'); await audit('rules terbuka'); await p.click('details.lobby__rules summary');
+    await p.click('details.lobby__rules summary'); await p.click('details.lobby__rules summary'); await audit('rules terbuka'); await p.click('details.lobby__rules summary');
     await p.click('[data-lobby="duel"]'); await audit('lembar duel'); await p.click('[data-lobby="create"]'); await audit('buat room'); await p.keyboard.press('Escape');
     await p.click('[data-lobby="duel"]'); await p.click('[data-lobby="join"]'); await audit('gabung room'); await p.keyboard.press('Escape');
     await p.click('[data-lb-mode="duel"]'); await audit('papan duel'); await p.click('[data-lb-mode="solo"]');

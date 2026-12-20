@@ -12,7 +12,7 @@ import { arenaShell, fmtInt, fmtMs, haptic, num, prefs, putPrefs, shell } from '
 import { runTrial } from './arena';
 import { duelHome, type DuelHost } from './duel';
 import type { LbOpts } from '../../core/leaderboard';
-import { exitGame, lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
+import { exitGame, lobbyBind, lobbyHtml, optBtn, type LobbyOpts } from '../../core/lobby';
 
 /* Reaksi: solo (Uji, Maraton, Harian), kalibrasi, statistik. Arena di arena.ts, duel online di duel.ts. */
 
@@ -62,7 +62,7 @@ function mount(c: Ctl, code?: string): void {
   const sfx = (r: TrialResult) => (r.falseStart || r.missed ? audio.wrong() : audio.correct());
 
   /* ---------- Lobi (seragam semua game) ---------- */
-  const nBtn = (act: string, n: number): string => `<button class="rf-mode" type="button" ${act}="${n}"><span class="rf-mode__glyph" aria-hidden="true">${n}</span><span class="rf-mode__body"><strong>${n} soal</strong><small>${n === 8 ? 'Cepat, dua putaran penuh.' : n === 16 ? 'Sedang, empat putaran penuh.' : 'Panjang, enam putaran penuh.'}</small></span></button>`;
+  const nBtn = (act: string, n: number): string => optBtn(`${act}="${n}"`, n === 8 ? '🟢' : n === 16 ? '🟡' : '🔴', `${n} Soal`, n === 8 ? 'Cepat, dua putaran penuh.' : n === 16 ? 'Sedang, empat putaran penuh.' : 'Panjang, enam putaran penuh.');
   function renderHome(): void {
     const lb: LbOpts = {
       title: 'Reaksi tercepat', hint: 'Rata-rata waktu refleks terkecil per jumlah soal. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
@@ -75,8 +75,8 @@ function mount(c: Ctl, code?: string): void {
       note: store.isRegistered() ? undefined : 'Mode tamu: skor tidak masuk papan. Duel memerlukan profil.', lb,
       rules: { title: 'Aturan permainan', html: `<ul><li>Soal berjalan otomatis: Sinyal, Bidik, Pilih, Kotak, lalu kembali ke Sinyal sampai semua soal selesai.</li><li>Skor = rata-rata waktu refleks seluruh soal (total waktu dibagi jumlah soal). False start dan tidak menekan mendapat penalti waktu.</li><li>Peringkat solo hanya membandingkan jumlah soal yang sama.</li><li>Duel 1v1: lawan memainkan soal yang sama; pemain yang lebih cepat memenangkan soal itu. Pemenang duel mendapat 1 poin di papan DUEL.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih 8, 16, atau 24 soal.</li><li>Setiap soal menampilkan jenisnya, misalnya REFLEKS SINYAL. Ikuti petunjuk di layar dan tekan secepat mungkin.</li><li>Jangan menekan sebelum waktunya (false start).</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
-      solo: () => ({ title: 'Main Solo', hint: 'Pilih jumlah soal.', html: `<div class="rf-modes">${[8, 16, 24].map((n) => nBtn('data-rf-n', n)).join('')}</div>` }),
-      duelCreate: () => ({ title: 'Buat Room', hint: 'Pilih jumlah soal. Lawan memainkan soal yang sama.', html: `<div class="rf-modes">${[8, 16, 24].map((n) => nBtn('data-rf-buat', n)).join('')}</div>` }),
+      solo: () => ({ title: 'Main Solo', hint: 'Pilih jumlah soal.', list: true, html: [8, 16, 24].map((n) => nBtn('data-rf-n', n)).join('') }),
+      duelCreate: () => ({ title: 'Buat Room', hint: 'Pilih jumlah soal. Lawan memainkan soal yang sama.', list: true, html: [8, 16, 24].map((n) => nBtn('data-rf-buat', n)).join('') }),
       duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode 5 karakter dari lawan.', html: `<div class="rf-join"><label for="rfCodeL">Kode room</label><input id="rfCodeL" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"><button class="btn btn--primary" type="button" data-rf-join-l>Gabung</button></div>` })
     };
     paint(c, lobbyHtml(o));

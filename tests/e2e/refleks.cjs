@@ -48,7 +48,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   ok('hasil: tanpa overflow', !(await overflow(p)));
   ok('tanpa penyimpanan data game di localStorage asli', await p.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith('fakefs:')).length === 0));
   await p.click('[data-rf-home]'); await p.waitForSelector('[data-lobby-root]');
-  ok('papan lokal 8 soal terisi (profil terdaftar)', (await p.locator('.lb__pod:not(.is-empty)').count()) >= 1);
+  ok('papan lokal 8 soal terisi (profil terdaftar)', (await p.locator('.podium-spot:not(.is-empty)').count()) >= 1);
   // Keluar saat bermain -> lobi
   await p.click('[data-lobby="solo"]'); await p.click('[data-rf-n="16"]'); await p.waitForSelector('[data-rf-arena]');
   await p.click('[data-exit]'); await p.waitForSelector('.modal', { timeout: 3000 }); await p.click('.modal [data-i="1"]'); await p.waitForSelector('[data-lobby-root]', { timeout: 4000 });

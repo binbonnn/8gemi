@@ -43,7 +43,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   // ---- lobi
   await p.click('a[data-go="memo"]'); await p.waitForSelector('[data-lobby-root]');
   ok('lobi: komponen wajib (tanpa Setting)', (await p.locator('.lobby__title').count()) === 1 && (await p.locator('.lobby__desc').count()) === 1 && (await p.locator('[data-lobby="sound"]').count()) === 1 && (await p.locator('[data-lobby="help"]').count()) === 1 && (await p.locator('details.lobby__rules').count()) === 1 && (await p.locator('[data-lobby="solo"]').count()) === 1 && (await p.locator('[data-lobby="duel"]').count()) === 1 && (await p.locator('[data-lb]').count()) === 1 && (await p.locator('[data-lobby="settings"]').count()) === 0);
-  ok('papan: 13 kategori SOLO (6 + 4 + 3) + 1 DUEL', (await p.locator('.lb__tab').count()) === 13 && (await p.locator('.lb__tabs').count()) === 3 && (await p.locator('[data-lb-mode]').count()) === 2);
+  ok('papan: 13 kategori SOLO (6 + 4 + 3) + 1 DUEL', (await p.locator('.lb__tab').count()) === 13 && (await p.locator('.leaderboard-tabs').count()) === 4 && (await p.locator('[data-lb-mode]').count()) === 2);
   ok('papan: 6 tab tantangan hanya ikon (aria-label)', (await p.locator('.lb__tab--ico[aria-label]').count()) === 6);
   ok('lobi: tanpa overflow', !(await overflow(p)));
   await p.click('[data-lobby="solo"]');
@@ -59,7 +59,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   ok('buat room: dua panel + tombol Buat Room', (await p.locator('.lobby-sheet .memo-cfg__panel').count()) === 2 && (await p.locator('.lobby-sheet [data-duel-create]').count()) === 1);
   await p.keyboard.press('Escape');
   await p.click('[data-lobby="duel"]'); await p.click('[data-lobby="join"]'); ok('gabung room: tombol kode', (await p.locator('.lobby-sheet [data-duel-join]').count()) === 1); await p.keyboard.press('Escape');
-  await p.click('details.lobby__rules summary'); ok('rules: terbuka', await p.evaluate(() => document.querySelector('details.lobby__rules').open)); await p.click('details.lobby__rules summary');
+  await p.click('details.lobby__rules summary'); await p.click('details.lobby__rules summary'); ok('rules: terbuka', await p.evaluate(() => document.querySelector('details.lobby__rules').open)); await p.click('details.lobby__rules summary');
   await p.click('[data-lobby="help"]'); ok('help: lembar terbuka', /Cara bermain/.test(await p.locator('.lobby-sheet').innerText())); await p.keyboard.press('Escape');
 
   // ---- Main Solo: sesi peringkat (3 nyawa, 3 petunjuk), keluar → LOBI

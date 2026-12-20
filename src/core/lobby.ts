@@ -8,10 +8,22 @@ import { audio } from './audio';
 import { store } from './store';
 import { esc } from './util';
 import { router } from './router';
+import { enabled as cloudEnabled } from './cloud';
 import { lbBind, lbHtml, type LbOpts } from './leaderboard';
+import '../styles/qo.generated.css';
+import '../styles/qo-extra.css';
+import '../styles/qo-arcade.css';
 
 type Name = 'solo' | 'duel' | 'settings' | 'help' | 'create' | 'join';
-export interface Sheet { title: string; html: string; hint?: string }
+export interface Sheet { title: string; html: string; hint?: string; /** isi berupa daftar count-option-button */ list?: boolean; footer?: string; /** dialog lebar (dua panel) */ wide?: boolean }
+
+/** Tombol pilihan gaya Game 3 (count-option-button). `attrs` = atribut data-* untuk penangan game. */
+export const optBtn = (attrs: string, emoji: string, title: string, sub: string, cls = ''): string =>
+  `<button type="button" class="count-option-button${cls ? ' ' + cls : ''}" ${attrs}><span class="count-option-emoji">${emoji}</span><span class="count-option-text"><strong>${esc(title)}</strong><small>${esc(sub)}</small></span></button>`;
+/** Isi panel aturan gaya Game 3: sub-judul, daftar poin, catatan. */
+export const ruleList = (sub: string, items: [string, string, ('loss' | 'hint' | 'win')?][], note = ''): string =>
+  `<p class="score-rules-sub">${sub}</p><ul class="score-rules-grid">${items.map(([pts, txt, k]) =>
+    `<li class="score-rule${k ? ' is-' + k : ''}"><span class="score-rule-points">${pts}</span><span class="score-rule-text">${txt}</span></li>`).join('')}</ul>${note ? `<p class="score-rules-note">${note}</p>` : ''}`;
 export interface LobbyOpts {
   title: string;
   desc: string;
@@ -39,39 +51,53 @@ const bound = new WeakMap<HTMLElement, Bound>();
 const soundIcon = (): string => (store.settings().sound ? '🔊' : '🔇');
 const soundLabel = (): string => (store.settings().sound ? 'Matikan suara' : 'Nyalakan suara');
 
+/** Daftar aturan polos (<ul><li>) → kotak aturan gaya Game 3. */
+const ruleHtml = (h: string): string => h.includes('score-rule') ? h : h.replace(/<ul>/g, '<ul class="score-rules-grid">').replace(/<li>/g, '<li class="score-rule"><span class="score-rule-text">').replace(/<\/li>/g, '</span></li>');
+
 export function lobbyHtml(o: LobbyOpts): string {
-  return `<section class="panel lobby" data-lobby-root>
-    <div class="lobby__head">
-      <div class="lobby__text"><h2 class="lobby__title">${esc(o.title)}</h2><p class="lobby__desc">${esc(o.desc)}</p></div>
-      <div class="lobby__tools">
-        <button type="button" class="lobby__icon" data-lobby="sound" aria-label="${soundLabel()}">${soundIcon()}</button>
-        ${o.help ? '<button type="button" class="lobby__icon" data-lobby="help" aria-label="Cara bermain">?</button>' : ''}
-        ${o.settings ? '<button type="button" class="lobby__icon" data-lobby="settings" aria-label="Setting"><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>' : ''}
+  const gear = '<button type="button" class="icon-button" data-lobby="settings" aria-label="Setting">⚙️</button>';
+  return `<div class="qo qo-page" data-lobby-root><section class="view active">
+    <button type="button" class="breadcrumb-back" data-exit>← Semua Game</button>
+    <header class="dashboard-header">
+      <div class="dashboard-heading"><h1 class="lobby__title">${esc(o.title)}</h1><p class="subtitle lobby__desc">${esc(o.desc)}</p></div>
+      <div class="dashboard-header-actions">
+        <button type="button" class="icon-button" data-lobby="sound" aria-label="${soundLabel()}">${soundIcon()}</button>
+        ${o.settings ? gear : ''}
+        ${o.help ? '<button type="button" class="icon-button" data-lobby="help" aria-label="Cara bermain">❔</button>' : ''}
       </div>
-    </div>
+      <div class="deco-moon" aria-hidden="true"></div><div class="deco-planet" aria-hidden="true"></div>
+      <svg class="deco-constellation" viewBox="0 0 160 60" aria-hidden="true">
+        <g stroke="rgba(255,255,255,0.35)" stroke-width="1" fill="none"><path d="M8 40 L35 15 L62 30 L95 8 L128 22 L150 12" /></g>
+        <g fill="#ffe9a8"><circle cx="8" cy="40" r="2" /><circle cx="35" cy="15" r="1.6" /><circle cx="62" cy="30" r="2.2" /><circle cx="95" cy="8" r="1.6" /><circle cx="128" cy="22" r="2" /><circle cx="150" cy="12" r="1.6" /></g>
+      </svg>
+    </header>
     ${o.note ? `<p class="note" role="note">${esc(o.note)}</p>` : ''}
-    ${o.rules ? `<details class="lobby__rules"><summary>${esc(o.rules.title)}</summary><div class="lobby__rules-body">${o.rules.html}</div></details>` : ''}
-  </section>
-  ${lbHtml(o.lb)}
-  <div class="lobby__cta">
-    <button type="button" class="btn btn--primary btn--lg" data-lobby="solo">${esc(o.soloLabel ?? 'Main Solo')}</button>
-    ${o.duel || o.duelCreate ? `<button type="button" class="btn btn--lg lobby__duel" data-lobby="duel">${esc(o.duelLabel ?? 'Duel 1v1')}</button>` : ''}
-  </div>`;
+    ${o.rules ? `<details class="score-rules lobby__rules" open><summary class="score-rules-title">${o.rules.title} <span class="score-rules-hint" aria-hidden="true"></span></summary>${ruleHtml(o.rules.html)}</details>` : ''}
+    ${lbHtml(o.lb)}
+    <div class="cta-row">
+      <button type="button" class="btn-playful btn-playful-primary btn-start-game" data-lobby="solo">▶️ ${esc(o.soloLabel ?? 'Main Solo')}</button>
+      ${o.duel || o.duelCreate ? `<button type="button" class="btn-playful btn-playful-secondary btn-start-game" data-lobby="duel">⚔️ ${esc(o.duelLabel ?? 'Duel 1v1')}</button>` : ''}
+    </div>
+  </section></div>`;
 }
 
 function closeSheet(host: HTMLElement, b: Bound): void {
   host.querySelector('.lobby-sheet')?.remove();
+  if (!document.querySelector('.qo-layer .modal')) document.body.classList.remove('qo-modal-open');
   b.open = null;
 }
 
 function duelChoice(): Sheet {
-  return { title: 'Duel 1v1', hint: 'Buat room baru atau gabung dengan kode dari lawan (butuh profil).',
-    html: `<div class="lobby__choice"><button type="button" class="btn btn--primary btn--lg" data-lobby="create">Buat Room</button><button type="button" class="btn btn--lg" data-lobby="join">Gabung Room</button></div>` };
+  const ready = cloudEnabled() && store.isRegistered();
+  const why = !cloudEnabled() ? 'Duel online butuh koneksi server. Server belum dikonfigurasi di build ini.' : !store.isRegistered() ? 'Buat profil di Beranda dulu untuk bermain duel online.' : '';
+  const dis = ready ? '' : ' disabled';
+  return { title: '⚔️ Duel 1v1', hint: why || undefined, list: true,
+    html: optBtn(`data-lobby="create"${dis}`, '🆕', 'Buat Room', 'Dapat kode, lalu kirim ke temanmu') + optBtn(`data-lobby="join"${dis}`, '🔑', 'Gabung Room', 'Udah punya kode dari temanmu? Masuk lewat sini') };
 }
 
 function openSheet(host: HTMLElement, b: Bound, name: Name): void {
   let s: Sheet | undefined;
-  if (name === 'help') s = b.opts.help ? { title: b.opts.help.title, html: b.opts.help.html } : undefined;
+  if (name === 'help') s = b.opts.help ? { title: '📚 ' + b.opts.help.title, html: b.opts.help.html, footer: '<button type="button" class="btn-playful btn-playful-primary" data-lobby-close>Oke, paham</button>' } : undefined;
   else if (name === 'create') s = b.opts.duelCreate?.();
   else if (name === 'join') s = b.opts.duelJoin?.();
   else if (name === 'duel' && b.opts.duelCreate) s = duelChoice();
@@ -80,12 +106,16 @@ function openSheet(host: HTMLElement, b: Bound, name: Name): void {
   host.querySelector('.lobby-sheet')?.remove();
   b.open = name;
   const el = document.createElement('div');
-  el.className = 'lobby-sheet';
-  el.innerHTML = `<div class="lobby-sheet__backdrop" data-lobby-close></div>
-    <div class="lobby-sheet__panel" role="dialog" aria-modal="true" aria-label="${esc(s.title)}">
-      <div class="lobby-sheet__bar"><h3>${esc(s.title)}</h3><button type="button" class="lobby__icon" data-lobby-close aria-label="Tutup">✕</button></div>
-      ${s.hint ? `<p class="muted tiny">${esc(s.hint)}</p>` : ''}
-      <div class="lobby-sheet__body">${s.html}</div></div>`;
+  el.className = 'qo qo-layer lobby-sheet';
+  el.innerHTML = `<div class="modal-backdrop show" data-lobby-close></div>
+    <div class="modal fade show" tabindex="-1" role="dialog" aria-modal="true" aria-label="${esc(s.title)}">
+      <div class="modal-dialog modal-dialog-centered${s.wide ? ' modal-lg' : ''}"><div class="modal-content playful-modal lobby-sheet__panel">
+        <div class="modal-header lobby-sheet__bar"><h1 class="modal-title fs-5">${s.title}</h1><button type="button" class="btn-close" data-lobby-close aria-label="Tutup"></button></div>
+        <div class="modal-body${s.list ? ' count-option-list' : ''}">${s.hint ? `<p class="duel-waiting-text" role="note">${esc(s.hint)}</p>` : ''}${s.html}</div>
+        ${s.footer ? `<div class="modal-footer">${s.footer}</div>` : ''}
+      </div></div></div>`;
+  document.body.classList.add('qo-modal-open');
+  el.querySelector('.modal')!.addEventListener('click', (ev) => { if (ev.target === ev.currentTarget) closeSheet(host, b); });
   host.appendChild(el);
   // Aksi sheet yang meninggalkan lobi secara asinkron (mis. membuat room) → tutup lembar begitu lobi hilang.
   const mo = new MutationObserver(() => {
@@ -94,7 +124,7 @@ function openSheet(host: HTMLElement, b: Bound, name: Name): void {
   });
   mo.observe(host, { childList: true, subtree: true });
   b.opts.onOpen?.(name);
-  (el.querySelector('.lobby-sheet__body button, .lobby-sheet__body input, [data-lobby-close]') as HTMLElement | null)?.focus({ preventScroll: true });
+  (el.querySelector('.modal-body button, .modal-body input, [data-lobby-close]') as HTMLElement | null)?.focus({ preventScroll: true });
 }
 
 export function lobbyBind(host: HTMLElement, o: LobbyOpts, alive: () => boolean = () => host.isConnected): void {

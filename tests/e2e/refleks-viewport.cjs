@@ -33,7 +33,7 @@ const log = [], fails = [];
     await p.locator('[data-rf-arena]').click().catch(() => {}); await p.waitForSelector('[data-rf-next]', { timeout: 5000 }).catch(() => {}); await audit('soal-hasil');
     await p.evaluate(() => document.querySelector('[data-exit]')?.click()); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('[data-lobby-root]');
     await p.click('[data-lobby="help"]'); await audit('lembar bantuan'); await p.keyboard.press('Escape');
-    await p.click('details.lobby__rules summary'); await audit('rules terbuka'); await p.click('details.lobby__rules summary');
+    await p.click('details.lobby__rules summary'); await p.click('details.lobby__rules summary'); await audit('rules terbuka'); await p.click('details.lobby__rules summary');
     await p.click('[data-lobby="duel"]'); await audit('lembar duel'); await p.click('[data-lobby="create"]'); await audit('buat room'); await p.keyboard.press('Escape');
     await p.click('[data-lobby="duel"]'); await p.click('[data-lobby="join"]'); await audit('gabung room'); await p.keyboard.press('Escape');
     await p.click('[data-lb-mode="duel"]'); await audit('papan duel'); await p.click('[data-lb-mode="solo"]');

@@ -10,7 +10,7 @@ import { loadDict } from './words';
 import { LABEL_MODE, barsHTML, boardHTML, clock, controlsHTML, entryHTML, foundHTML, hintHTML, jokerPickHTML, putStats, putSusun, susunPrefs, terlewatHTML } from './render';
 import type { SusunHost } from './host';
 import type { LbOpts } from '../../core/leaderboard';
-import { exitGame, lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
+import { exitGame, lobbyBind, lobbyHtml, optBtn, type LobbyOpts } from '../../core/lobby';
 import { enabled as cloudEnabled, fetchDuelWins } from '../../core/cloud';
 import type { BoardRow } from '../../engine/rank';
 
@@ -101,7 +101,7 @@ function mount(c: Ctl): void {
     : `<ul class="su-tinjauan">${tinjauan.slice().reverse().map((t) => `<li><span class="su-tinjauan__tag">${t.jenis === 'usul' ? 'Usul' : 'Laporan'}</span><strong>${esc(t.kata.toUpperCase())}</strong><small>${esc(t.info)}</small></li>`).join('')}</ul><p class="su-note">Daftar ini hanya ada di memori tab. Salin manual sebelum menutup tab.</p>`;
 
   /* ---------------- Beranda ---------------- */
-  const sizeBtn = (act: string, n: number, sub: string): string => `<button class="su-mode" type="button" data-su="${act}" data-v="${n}"><span class="su-mode__icon" aria-hidden="true">${n}</span><strong>${n} Huruf</strong><small>${esc(sub)}</small></button>`;
+  const sizeBtn = (act: string, n: number, sub: string): string => optBtn(`data-su="${act}" data-v="${n}"`, n === 6 ? '🟢' : n === 7 ? '🟡' : '🔴', `${n} Huruf`, sub);
   const SIZE_SUB: Record<number, string> = { 6: 'Rak lebih pendek, kata lebih mudah ditemukan.', 7: 'Ukuran seimbang, standar permainan.', 8: 'Rak terpanjang, pengali kata paling besar.' };
   function renderHome(): void {
     layar = 'home';
@@ -117,8 +117,8 @@ function mount(c: Ctl): void {
       note: store.isRegistered() ? undefined : 'Mode tamu: skor tidak masuk papan global. Duel memerlukan profil.', lb,
       rules: { title: 'Aturan permainan', html: `<ul><li>Susun kata dari huruf di rak sebelum waktu habis (90 detik).</li><li>Skor kata = jumlah nilai huruf × pengali panjang kata.</li><li>Memakai semua huruf rak memberi bonus kata kunci 50.</li><li>Huruf Emas bernilai ganda dan berpindah di detik 30 dan 60.</li><li>Duel 1v1: tiga ronde. Kata yang dicari sama dengan lawan tidak mendapat pengali ×1,5. Kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Pilih Main Solo, lalu ukuran rak 6, 7, atau 8 huruf.</li><li>Ketuk huruf di rak untuk menyusun kata, lalu tekan Kirim.</li><li>Gunakan Acak untuk mengocok rak, Hapus untuk membatalkan huruf.</li><li>Duel 1v1: Buat Room dan bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
-      solo: () => ({ title: 'Main Solo', hint: 'Pilih ukuran rak.', html: `<div class="su-modes">${[6, 7, 8].map((n) => sizeBtn('mulai', n, SIZE_SUB[n]!)).join('')}</div>` }),
-      duelCreate: () => ({ title: 'Buat Room', hint: 'Pilih ukuran rak untuk duel Race Unik. Lawan memakai rak yang sama.', html: `<div class="su-modes">${[6, 7, 8].map((n) => sizeBtn('buat', n, SIZE_SUB[n]!)).join('')}</div>` }),
+      solo: () => ({ title: 'Main Solo', hint: 'Pilih ukuran rak.', list: true, html: [6, 7, 8].map((n) => sizeBtn('mulai', n, SIZE_SUB[n]!)).join('') }),
+      duelCreate: () => ({ title: 'Buat Room', hint: 'Pilih ukuran rak untuk duel Race Unik. Lawan memakai rak yang sama.', list: true, html: [6, 7, 8].map((n) => sizeBtn('buat', n, SIZE_SUB[n]!)).join('') }),
       duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode 5 karakter dari lawan.', html: `<label class="su-formlabel" for="suKodeL">Kode room<input id="suKodeL" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"></label><div class="su-actions"><button class="btn btn--primary" type="button" data-su="gabung">Gabung</button></div>` }),
       settings: () => { const q = susunPrefs(); return { title: 'Setting', html: `<div class="su-settings__group"><button class="su-toggle" type="button" data-su="toggle" data-v="colorBlind" aria-pressed="${q.colorBlind}">Pemandu buta warna</button><button class="su-toggle" type="button" data-su="toggle" data-v="haptics" aria-pressed="${q.haptics}">Getaran</button><button class="su-toggle" type="button" data-su="toggle" data-v="tinjau" aria-pressed="${q.tinjau}">Tinjau kata</button></div><p class="muted tiny">Tinjau kata: tampilkan kata terlewat terbaik di layar hasil.</p>` }; }
     };

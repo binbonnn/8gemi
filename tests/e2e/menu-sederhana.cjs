@@ -16,11 +16,12 @@ const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n}
 
   await p.goto(URL); await p.waitForSelector('.cards');
   ok('hub: 8 kartu', (await n('a.card')) === 8);
+  await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', 'Rina'); await p.click('.modal [data-i="1"]'); await p.waitForTimeout(300);
 
   // Lobi seragam semua game (mode sederhana): judul, deskripsi, ikon suara/setting, papan, Main Solo (+ Duel).
   const lobi = async (rute, label, { duel = true, settings = true, baru = true, soloIsi = [], duelIsi = [] }) => {
     await open(rute);
-    ok(`${label}: lobi seragam (judul, deskripsi, papan)`, (await n('[data-lobby-root] .lobby__title')) === 1 && (await n('[data-lobby-root] .lobby__desc')) === 1 && (await n('.lb .lb__tab')) > 0);
+    ok(`${label}: lobi seragam (judul, deskripsi, papan)`, (await n('[data-lobby-root] .lobby__title')) === 1 && (await n('[data-lobby-root] .lobby__desc')) === 1 && (await n('[data-lb] .lb__tab')) > 0);
     ok(`${label}: ikon suara${settings ? ' + setting' : ''}`, (await n('[data-lobby="sound"]')) === 1 && (await n('[data-lobby="settings"]')) === (settings ? 1 : 0));
     if (baru) ok(`${label}: rules + tombol ? + papan SOLO/DUEL`, (await n('details.lobby__rules')) === 1 && (await n('[data-lobby="help"]')) === 1 && (await n('[data-lb-mode]')) === 2);
     ok(`${label}: tombol Main Solo${duel ? ' dan Duel' : ''} saja`, (await n('[data-lobby="solo"]')) === 1 && (await n('[data-lobby="duel"]')) === (duel ? 1 : 0));

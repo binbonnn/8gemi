@@ -9,7 +9,7 @@ import { loadWords } from './words';
 import { KEY_ROWS, clock, entryHTML, gridHTML, kataPrefs, keyboardHTML, progressHTML, putKata, putStats, reviewHTML, shareGrid } from './render';
 import { kataDuel } from './duel';
 import type { LbOpts } from '../../core/leaderboard';
-import { exitGame, lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
+import { exitGame, lobbyBind, lobbyHtml, optBtn, type LobbyOpts } from '../../core/lobby';
 import { enabled as cloudEnabled, fetchDuelWins } from '../../core/cloud';
 import type { KataHost } from './host';
 
@@ -65,7 +65,7 @@ function mount(c: Ctl, code?: string): void {
   const home = (): void => { stopTimers(); guard(false); g = null; typing = null; renderHome(); };
 
   /* ---------------- Lobi (seragam semua game) ---------------- */
-  const lenBtn = (act: string, n: number): string => `<button class="ka-mode" type="button" data-ka="${act}" data-v="${n}"><span class="ka-mode__icon" aria-hidden="true">${n}</span><strong>${n} Huruf</strong><small>${n === 4 ? 'Kata pendek, 5 percobaan.' : n === 5 ? 'Ukuran standar, 6 percobaan.' : 'Kata panjang, lebih banyak kemungkinan.'}</small></button>`;
+  const lenBtn = (act: string, n: number): string => optBtn(`data-ka="${act}" data-v="${n}"`, n === 4 ? '🟢' : n === 5 ? '🟡' : '🔴', `${n} Huruf`, n === 4 ? 'Kata pendek, 5 percobaan.' : n === 5 ? 'Ukuran standar, 6 percobaan.' : 'Kata panjang, lebih banyak kemungkinan.');
   function renderHome(): void {
     const fmtT = (ms: number): string => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)} mnt ${s % 60} dtk` : `${s} dtk`; };
     const lb: LbOpts = {
@@ -81,8 +81,8 @@ function mount(c: Ctl, code?: string): void {
       note: store.isRegistered() ? undefined : 'Mode tamu: skor tidak masuk papan. Duel memerlukan profil.', lb,
       rules: { title: 'Aturan permainan', html: `<ul><li>Pilih panjang kata: 4, 5, atau 6 huruf.</li><li>Hijau: huruf benar di tempat benar. Kuning: huruf ada tapi salah tempat. Abu-abu: tidak ada.</li><li>Tebakan harus kata yang ada di daftar. Tebakan tidak valid tidak memakai percobaan.</li><li>Peringkat solo: waktu tercepat menemukan kata, hanya dibandingkan pada jumlah huruf yang sama.</li><li>Duel 1v1: tiga ronde, kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jumlah huruf.</li><li>Ketik tebakan dengan keyboard layar atau keyboard perangkat, lalu Enter.</li><li>Pakai petunjuk warna untuk menebak kata berikutnya.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
-      solo: () => ({ title: 'Main Solo', hint: 'Pilih jumlah huruf.', html: `<div class="ka-modes">${[4, 5, 6].map((n) => lenBtn('mulai', n)).join('')}</div>` }),
-      duelCreate: () => ({ title: 'Buat Room', hint: 'Pilih jumlah huruf. Lawan bermain dengan kata yang sama.', html: `<div class="ka-modes">${[4, 5, 6].map((n) => lenBtn('buat', n)).join('')}</div>` }),
+      solo: () => ({ title: 'Main Solo', hint: 'Pilih jumlah huruf.', list: true, html: [4, 5, 6].map((n) => lenBtn('mulai', n)).join('') }),
+      duelCreate: () => ({ title: 'Buat Room', hint: 'Pilih jumlah huruf. Lawan bermain dengan kata yang sama.', list: true, html: [4, 5, 6].map((n) => lenBtn('buat', n)).join('') }),
       duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode 5 karakter dari lawan.', html: `<label class="su-formlabel" for="kaKodeL">Kode room<input id="kaKodeL" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"></label><div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="gabung">Gabung</button></div>` }),
       settings: () => ({ title: 'Setting', html: `<div class="ka-settings">${chip('colorblind', 'Mode buta warna', q.colorBlind)}${chip('keyboard', 'Keyboard tetap', q.keyboardFixed)}${chip('haptics', 'Getaran', q.haptics)}</div>` })
     };

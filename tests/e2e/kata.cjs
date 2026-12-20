@@ -24,7 +24,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   ok('lobi: Setting hanya di Kata/Susun (ada)', (await p.locator('[data-lobby="settings"]').count()) === 1);
   ok('lobi: papan SOLO/DUEL + 3 kategori', (await p.locator('[data-lb-mode]').count()) === 2 && (await p.locator('.lb__tab').count()) === 3);
   ok('lobi: tanpa overflow', !(await overflow(p)));
-  await p.click('details.lobby__rules summary'); ok('rules: terbuka', await p.evaluate(() => document.querySelector('details.lobby__rules').open));
+  await p.click('details.lobby__rules summary'); await p.click('details.lobby__rules summary'); ok('rules: terbuka', await p.evaluate(() => document.querySelector('details.lobby__rules').open));
   await p.click('details.lobby__rules summary'); ok('rules: tertutup', !(await p.evaluate(() => document.querySelector('details.lobby__rules').open)));
   await p.click('[data-lobby="help"]'); ok('help: lembar terbuka', (await p.locator('.lobby-sheet').count()) === 1 && /Cara bermain/.test(await p.locator('.lobby-sheet').innerText()));
   await p.keyboard.press('Escape');
