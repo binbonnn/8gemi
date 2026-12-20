@@ -5,7 +5,13 @@
  */
 import type { BoardRow } from '../engine/rank';
 import { esc } from './util';
+import { enabled } from './cloud';
 import { renderPodium, type PodiumFmt } from '../games/quiz/qo';
+
+/** Keterangan di bawah papan: satu teks untuk semua game. Data hanya dari Firebase. */
+export const boardNote = (n: number): string => (!enabled() ? 'Firebase belum aktif. Papan global tidak tersedia.' : n ? 'Papan global · data dari Firebase.' : 'Belum ada skor di papan global.');
+/** Peringatan mode tamu: satu teks untuk semua game. */
+export const GUEST_NOTE = 'Mode tamu: skor tidak masuk papan global. Duel memerlukan profil.';
 
 export interface LbTab {
   key: string;
@@ -16,8 +22,6 @@ export interface LbTab {
   icon?: string;
   /** Pengambil papan global untuk tab ini (opsional). */
   fetch?: () => Promise<BoardRow[]>;
-  /** Papan lokal untuk tab ini (cadangan). */
-  local?: () => BoardRow[];
 }
 export interface LbOpts {
   title: string;
@@ -69,14 +73,11 @@ export function lbBind(host: HTMLElement, o: LbOpts, alive: () => boolean = () =
     const tab = key === '__duel' ? o.duel && { ...o.duel, key: '__duel' } : o.tabs.find((t) => t.key === key);
     if (!tab) return;
     body.innerHTML = '<div class="leaderboard-loading">Loading leaderboard...</div>'; list.innerHTML = '';
-    let rows: BoardRow[] = [], from = 'lokal';
-    if (tab.fetch) {
-      try { rows = await tab.fetch(); if (rows.length) from = 'global'; } catch { rows = []; }
-    }
-    if (!rows.length && tab.local) rows = tab.local();
+    let rows: BoardRow[] = [];
+    try { rows = tab.fetch ? await tab.fetch() : []; } catch { rows = []; }
     if (my !== token || !alive() || !root.isConnected) return;
     show(rows, o, key, body, list);
-    src.textContent = from === 'global' ? 'Sumber: papan global.' : tab.fetch ? 'Papan global kosong atau tidak aktif. Menampilkan papan di perangkat ini.' : 'Sumber: papan di perangkat ini.';
+    src.textContent = boardNote(rows.length);
   };
   root.addEventListener('click', (e) => {
     const m = (e.target as HTMLElement).closest<HTMLElement>('[data-lb-mode]');

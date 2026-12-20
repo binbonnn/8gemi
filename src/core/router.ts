@@ -1,4 +1,4 @@
-import { confirmDialog } from './ui';
+import { qoConfirm } from '../games/quiz/qo';
 
 export interface Route {
   title?: string;
@@ -27,7 +27,7 @@ export const router = {
     if (guard.open) return false;
     const g = guard;
     g.open = true;
-    const ok = await confirmDialog({ title: g.title, body: g.body, confirmLabel: g.confirmLabel, danger: true });
+    const ok = await qoConfirm({ title: '👀 Mau keluar sekarang?', body: 'Progres game yang lagi jalan bakal hilang kalau kamu keluar sekarang.', yes: 'Ya, keluar' });
     g.open = false;
     if (!ok) return false;
     guard = null;

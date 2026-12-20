@@ -1,3 +1,4 @@
+import { fetchBoard } from '../../core/cloud';
 import { router, type Route } from '../../core/router';
 import { MODE_LENGKAP } from '../../core/features';
 import { store } from '../../core/store';
@@ -151,8 +152,8 @@ function mount(c: Ctl): void {
         <span class="pk-track__kanan"><span class="pk-track__bintang" role="img" aria-label="Kesulitan ${d.kesulitan} dari 4">${bintang(d.kesulitan)}</span><span class="pk-track__rekor">${rekor ? 'Rekor ' + esc(detik(rekor)) : 'Belum ada rekor'}</span></span></button>`;
     }).join('');
     const lb: LbOpts = {
-      title: 'Pembalap tercepat', hint: 'Waktu tercepat per sirkuit di perangkat ini.',
-      tabs: T.DAFTAR.map((d) => ({ key: d.id, label: d.nama, local: () => papanRows(d.id) })),
+      title: 'Pembalap tercepat', hint: 'Waktu tercepat per sirkuit.',
+      tabs: T.DAFTAR.map((d) => ({ key: d.id, label: d.nama, fetch: () => fetchBoard('piksel:' + d.id) })),
       value: (r) => detik(r.timeMs ?? 0), sub: (r) => (r.mistakes ? `${r.mistakes} tabrakan` : 'tanpa tabrakan')
     };
     const rules = { title: '📋 Aturan Balapan', html: `<ul><li>Selesaikan ${LAP_TOTAL} lap secepat mungkin dan lewati semua checkpoint berurutan.</li><li>Peringkat dihitung dari waktu tercepat per sirkuit. Makin singkat makin bagus.</li><li>Menabrak dinding memperlambat mobil dan tercatat sebagai tabrakan.</li></ul>` };

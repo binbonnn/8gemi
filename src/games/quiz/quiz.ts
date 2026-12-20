@@ -15,6 +15,7 @@ import {
   type QoCountdown, type QoModal, type PodiumFmt
 } from './qo';
 import { fetchDuelWins } from '../../core/cloud';
+import { boardNote, GUEST_NOTE } from '../../core/leaderboard';
 import { insightHtml, insightScore, insightTime, type Insight } from './insight';
 
 type Bank = ChoiceQuestion[];
@@ -104,6 +105,16 @@ const HELP: Record<GameId, string> = {
     <li>Soal hangus nggak bisa dijawab lagi dan tetap dihitung dalam jumlah soal. Nggak ada penalti tambahan selain yang sudah disebut.</li></ol>`
 };
 
+const RULES_G1 = `<details class="score-rules" open>
+  <summary class="score-rules-title">📋 Aturan Waktu <span class="score-rules-hint" aria-hidden="true"></span></summary>
+  <p class="score-rules-sub">Peringkat dihitung dari <b>total waktu</b> menyelesaikan semua soal. Makin singkat makin bagus.</p>
+  <ul class="score-rules-grid">
+    <li class="score-rule"><span class="score-rule-points">⏱️</span><span class="score-rule-text">Waktu <b>paling singkat</b> ada di peringkat teratas</span></li>
+    <li class="score-rule is-loss"><span class="score-rule-points">❌</span><span class="score-rule-text">Waktu sama? <b>Kesalahan lebih sedikit</b> menang</span></li>
+  </ul>
+  <p class="score-rules-note">Soal berupa perkalian 1–10. Pilih 10, 20, atau 30 soal; tiap jumlah punya papan sendiri.</p>
+</details>`;
+
 const RULES_G2 = `<details class="score-rules" open>
   <summary class="score-rules-title">📋 Aturan Skor <span class="score-rules-hint" aria-hidden="true"></span></summary>
   <ul class="score-rules-grid">
@@ -149,12 +160,11 @@ async function fillLeaderboard(c: Ctl, cfg: QuizConfig, key: string): Promise<vo
   if (key === 'duel') {
     let rows: BoardRow[] = [];
     try { rows = await fetchDuelWins(cfg.id); } catch { rows = []; }
-    if (!rows.length) rows = store.duelWins(cfg.id).map((w) => ({ id: w.id, name: w.name, avatar: w.avatar, score: w.wins }));
     if (c.dead || !pod.isConnected) return;
     const f: PodiumFmt = { value: (r) => `${r.score ?? 0} kemenangan`, meta: () => '' };
     pod.innerHTML = renderPodium(rows, f);
     list.innerHTML = rows.length ? rows.slice(3, 10).map((r, i) => `<li class="rank-list-row"><span class="rank-list-position">${i + 4}</span><span class="rank-list-avatar">${esc(r.avatar || '👤')}</span><span class="rank-list-name">${esc(r.name ?? 'Pemain')}</span><span class="rank-list-dots" aria-hidden="true"></span><span class="rank-list-score">${esc(f.value(r))}</span></li>`).join('') : '<li class="rank-list-empty">Belum ada yang nongol di sini.<br>Jadi yang pertama menang duel 🏁</li>';
-    if (st) st.textContent = 'Kemenangan duel 1v1 (1 menang = 1 poin).';
+    if (st) st.textContent = boardNote(rows.length);
     return;
   }
   const { rows, note } = await loadBoard(key).catch(() => ({ rows: [] as BoardRow[], note: 'Papan belum bisa dimuat.' }));
@@ -188,7 +198,8 @@ function dashboard(cfg: QuizConfig, c: Ctl, count: number): void {
         <g fill="#ffe9a8"><circle cx="8" cy="40" r="2" /><circle cx="35" cy="15" r="1.6" /><circle cx="62" cy="30" r="2.2" /><circle cx="95" cy="8" r="1.6" /><circle cx="128" cy="22" r="2" /><circle cx="150" cy="12" r="1.6" /></g>
       </svg>
     </header>
-    ${cfg.id === 'knowledge' ? RULES_G2 : cfg.id === 'advmath' ? RULES_G3 : ''}
+    ${store.isRegistered() ? '' : `<p class="note" role="note">${GUEST_NOTE}</p>`}
+    ${cfg.id === 'knowledge' ? RULES_G2 : cfg.id === 'advmath' ? RULES_G3 : RULES_G1}
     <div class="leaderboard-panel">${modes}${tabs}<div class="podium"></div><ul class="rank-list"></ul><p class="leaderboard-status" role="status"></p></div>
     <div class="cta-row">
       <button type="button" class="btn-playful btn-playful-primary btn-start-game" data-solo>▶️ Main Solo</button>

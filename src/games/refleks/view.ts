@@ -1,3 +1,5 @@
+import { fetchBoard } from '../../core/cloud';
+import { GUEST_NOTE } from '../../core/leaderboard';
 import { router, type Route } from '../../core/router';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
@@ -66,13 +68,13 @@ function mount(c: Ctl, code?: string): void {
   function renderHome(): void {
     const lb: LbOpts = {
       title: 'Reaksi tercepat', hint: 'Rata-rata waktu refleks terkecil per jumlah soal. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
-      tabs: [8, 16, 24].map((n) => ({ key: 'refleks:n:' + n, label: n + ' Soal', local: () => store.board('refleks:n:' + n) })),
-      duel: { key: '__duel', label: 'Duel', fetch: () => fetchDuelWins('refleks'), local: () => store.duelWins('refleks').map((w) => ({ id: w.id, name: w.name, avatar: w.avatar, score: w.wins })) },
-      value: (r) => fmtMs(r.timeMs ?? 0), sub: (r) => (r.correct != null ? `${r.correct} soal` : '')
+      tabs: [8, 16, 24].map((n) => ({ key: 'refleks:n:' + n, label: n + ' Soal', fetch: () => fetchBoard('refleks:n:' + n) })),
+      duel: { key: '__duel', label: 'Duel', fetch: () => fetchDuelWins('refleks') },
+      value: (r) => fmtMs(r.timeMs ?? 0), sub: () => ''
     };
     const o: LobbyOpts = {
       title: 'Reaksi', desc: 'Empat tantangan refleks bergantian: Sinyal, Bidik, Pilih, dan Kotak. Semakin kecil rata-rata waktumu, semakin tinggi peringkatmu.',
-      note: store.isRegistered() ? undefined : 'Mode tamu: skor tidak masuk papan. Duel memerlukan profil.', lb,
+      note: store.isRegistered() ? undefined : GUEST_NOTE, lb,
       rules: { title: 'Aturan permainan', html: `<ul><li>Soal berjalan otomatis: Sinyal, Bidik, Pilih, Kotak, lalu kembali ke Sinyal sampai semua soal selesai.</li><li>Skor = rata-rata waktu refleks seluruh soal (total waktu dibagi jumlah soal). False start dan tidak menekan mendapat penalti waktu.</li><li>Peringkat solo hanya membandingkan jumlah soal yang sama.</li><li>Duel 1v1: lawan memainkan soal yang sama; pemain yang lebih cepat memenangkan soal itu. Pemenang duel mendapat 1 poin di papan DUEL.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih 8, 16, atau 24 soal.</li><li>Setiap soal menampilkan jenisnya, misalnya REFLEKS SINYAL. Ikuti petunjuk di layar dan tekan secepat mungkin.</li><li>Jangan menekan sebelum waktunya (false start).</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
       solo: () => ({ title: 'Main Solo', hint: 'Pilih jumlah soal.', list: true, html: [8, 16, 24].map((n) => nBtn('data-rf-n', n)).join('') }),

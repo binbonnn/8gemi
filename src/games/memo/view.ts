@@ -1,3 +1,4 @@
+import { GUEST_NOTE } from '../../core/leaderboard';
 import { router, type Route } from '../../core/router';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
@@ -75,11 +76,11 @@ function lobby(c: Ctl): void {
     return {
       title: 'Pengingat terbaik', hint: 'Skor tertinggi per kategori. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
       tabs: [
-        ...MODES.map((m) => ({ key: 'mode:' + m, label: modeName(m), group: 'mode', icon: ico(m), fetch: merged('mode:' + m), local: () => [] as BoardRow[] })),
-        ...Object.keys(DIFF_NAME).map((d) => ({ key: 'diff:' + d, label: diffLabel(d), group: 'diff', fetch: merged('diff:' + d), local: () => [] as BoardRow[] })),
-        ...ROUNDS.map((n) => ({ key: 'rounds:' + n, label: n + ' Ronde', group: 'rounds', fetch: merged('rounds:' + n), local: () => [] as BoardRow[] }))
+        ...MODES.map((m) => ({ key: 'mode:' + m, label: modeName(m), group: 'mode', icon: ico(m), fetch: merged('mode:' + m) })),
+        ...Object.keys(DIFF_NAME).map((d) => ({ key: 'diff:' + d, label: diffLabel(d), group: 'diff', fetch: merged('diff:' + d) })),
+        ...ROUNDS.map((n) => ({ key: 'rounds:' + n, label: n + ' Ronde', group: 'rounds', fetch: merged('rounds:' + n) }))
       ],
-      duel: { key: '__duel', label: 'Duel', fetch: () => fetchMemoDuelWins(), local: () => [] as BoardRow[] },
+      duel: { key: '__duel', label: 'Duel', fetch: () => fetchMemoDuelWins() },
       value: (r) => `${formatScore(r.score ?? 0)} poin`, sub: (r) => r.meta?.label ?? ''
     };
   };
@@ -98,7 +99,7 @@ function lobby(c: Ctl): void {
       : `<button class="btn btn--primary btn--lg" type="button" data-duel-create ${cloudEnabled() && !guest ? '' : 'disabled'}>Buat Room</button>`}</div>`;
   const o: LobbyOpts = {
     title: 'Memo Mayhem', desc: 'Ingat. Kenali. Kalahkan lupa. Enam jenis tantangan memori, empat tingkat kesulitan, dan tiga pilihan jumlah ronde. Main solo atau duel online.',
-    note: guest ? 'Mode tamu: skor tidak masuk papan global. Duel memerlukan profil.' : undefined,
+    note: guest ? GUEST_NOTE : undefined,
     lb: memoLb(),
     rules: { title: 'Aturan permainan', html: `<ul><li>Skor ronde: dasar 100 × kesulitan × kombo, ditambah bonus kecepatan dan bonus sempurna.</li><li>Solo: nyawa dan petunjuk tak terbatas.</li><li>Duel 1v1: dua pemain mendapat ronde yang sama, tanpa petunjuk dan tanpa nyawa. Skor tertinggi menang.</li><li>Kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },
     help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jenis tantangan, kesulitan, dan jumlah ronde.</li><li>Perhatikan pola yang ditampilkan, lalu ulangi atau kenali sesuai tantangan.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },

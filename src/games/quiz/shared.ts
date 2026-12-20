@@ -1,5 +1,5 @@
+import { boardNote } from '../../core/leaderboard';
 import { fetchBoard, enabled as cloudEnabled } from '../../core/cloud';
-import { store } from '../../core/store';
 import { esc } from '../../core/util';
 import { toast } from '../../core/ui';
 import { formatDuration, formatScore } from '../../engine/scoring';
@@ -27,18 +27,10 @@ function detail(cfg: QuizConfig, r: BoardRow): string {
   return `${r.correct ?? 0} benar · ${r.hints ?? 0} hint · ${r.burned ?? 0} hangus`;
 }
 
-/** Papan global bila Firebase aktif; kalau gagal/mati, jatuh ke papan sesi ini dengan keterangan jelas. */
-export async function loadBoard(key: string): Promise<{ rows: BoardRow[]; source: 'global' | 'local'; note: string }> {
-  if (cloudEnabled()) {
-    const rows = await fetchBoard(key);
-    if (rows.length) return { rows, source: 'global', note: 'Papan global' };
-  }
-  const local = store.board(key);
-  return {
-    rows: local,
-    source: 'local',
-    note: cloudEnabled() ? 'Papan global belum bisa dimuat. Menampilkan skor sesi ini.' : 'Mode lokal: hanya skor sesi ini.'
-  };
+/** Papan global (Firebase). Tidak ada papan lokal. */
+export async function loadBoard(key: string): Promise<{ rows: BoardRow[]; note: string }> {
+  const rows = cloudEnabled() ? await fetchBoard(key) : [];
+  return { rows, note: boardNote(rows.length) };
 }
 
 export async function fillBoard(host: HTMLElement, cfg: QuizConfig, key: string, mine?: string): Promise<void> {

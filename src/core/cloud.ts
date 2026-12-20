@@ -197,7 +197,43 @@ export function buildPayload(key: string, r: BoardRow & { uid?: string }): { col
   return { coll: m.coll, data: base };
 }
 
+/* ---------------- Papan kategori (Reaksi, Katakunci, Susun, Piksel) ----------------
+ * Koleksi baru category_boards/{board}/entries/{id}. Butuh Firestore Rules (lihat docs/FIRESTORE-RULES-USULAN.md);
+ * sebelum aturan dipasang, tulis/baca ditolak server dan papan tetap kosong (tanpa simpanan lokal). */
+export const CAT_RE = /^(refleks:n:(8|16|24)|kata:t:[456]|susun:bebas:[678]|piksel:[a-z0-9_-]{1,24})$/;
+const catTime = (key: string): boolean => !key.startsWith('susun:');
+
+async function saveCat(key: string, r: BoardRow & { uid?: string }): Promise<SaveResult> {
+  if (!init() || !db) return { ok: false, skipped: true, reason: 'Penyimpanan global tidak aktif.' };
+  if (!r.uid) return { ok: false, skipped: true, reason: 'Butuh profil untuk menyimpan skor.' };
+  const time = catTime(key);
+  const val = time ? Math.max(0, Math.round(Number(r.timeMs) || 0)) : Math.max(0, Math.round(Number(r.score) || 0));
+  const data = {
+    name: cleanName(r.name ?? 'Pemain', 24) || 'Pemain', avatar: String(r.avatar ?? '🦊').slice(0, 16), uid: r.uid,
+    v: time ? val : -val, score: Math.round(Number(r.score) || 0), timeMs: time ? val : 0,
+    detail: Math.round(Number(r.kata ?? r.correct ?? r.mistakes) || 0), ts: Date.now()
+  };
+  try {
+    await ensureAuth();
+    const ref = doc(db, 'category_boards', key.replace(/:/g, '_'), 'entries', String(r.id ?? '').replace(/[/\\]/g, '_') || 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+    await withTimeout(setDoc(ref, data), 15000, 'Pengiriman skor melebihi 15 detik.');
+    mark(true);
+    return { ok: true };
+  } catch (e) { mark(false, e); return { ok: false, reason: describeError(e) }; }
+}
+
+async function fetchCat(key: string): Promise<BoardRow[]> {
+  if (!init() || !db) return [];
+  try {
+    await ensureAuth();
+    const snap = await withTimeout(getDocs(query(collection(db, 'category_boards', key.replace(/:/g, '_'), 'entries'), orderBy('v', 'asc'), limit(10))), 12000, 'Memuat papan melebihi 12 detik.');
+    mark(true);
+    return snap.docs.map((d) => { const x = d.data(); return { id: d.id, uid: x.uid, name: x.name, avatar: x.avatar, score: x.score ?? 0, timeMs: catTime(key) ? Number(x.timeMs) || 0 : null, kata: x.detail, mistakes: x.detail, date: x.ts ? new Date(Number(x.ts)).toISOString() : undefined } satisfies BoardRow; });
+  } catch (e) { mark(false, e); return []; }
+}
+
 export async function saveScore(key: string, record: BoardRow & { uid?: string }): Promise<SaveResult> {
+  if (CAT_RE.test(key)) return saveCat(key, record);
   const p = buildPayload(key, record);
   if (!p) return { ok: false, skipped: true, reason: 'Papan ini belum tersedia di Firestore.' };
   if (!init() || !db) return { ok: false, skipped: true, reason: 'Penyimpanan global tidak aktif.' };
@@ -229,6 +265,7 @@ const BOARD_Q: Record<string, { field: string; dir: 'asc' | 'desc'; max: number 
 };
 
 export async function fetchBoard(key: string): Promise<BoardRow[]> {
+  if (CAT_RE.test(key)) return fetchCat(key);
   const m = SOLO[key], q = BOARD_Q[key];
   if (!m || !q || !init() || !db) return [];
   try {

@@ -89,7 +89,7 @@ const ORDER = Object.fromEntries(KINDS.map((k) => [k, make(k, byDate)])) as Reco
 const RANK = Object.fromEntries(KINDS.map((k) => [k, make(k, tie)])) as Record<Comparator, (a: BoardRow, b: BoardRow) => number>;
 
 export function boardConfig(key: string): BoardConfig {
-  return BOARDS[key] ?? { sort: 'score', max: 10, label: key };
+  return BOARDS[key] ?? (key.startsWith('piksel:') ? { sort: 'time', max: 10, label: 'Piksel Prix · ' + key.slice(7) } : { sort: 'score', max: 10, label: key });
 }
 
 export function compareEntries(key: string, a: BoardRow, b: BoardRow): number {

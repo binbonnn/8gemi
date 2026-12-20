@@ -1,3 +1,5 @@
+import { fetchBoard } from '../../core/cloud';
+import { GUEST_NOTE } from '../../core/leaderboard';
 import { router, type Route } from '../../core/router';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
@@ -12,7 +14,6 @@ import type { SusunHost } from './host';
 import type { LbOpts } from '../../core/leaderboard';
 import { exitGame, lobbyBind, lobbyHtml, optBtn, type LobbyOpts } from '../../core/lobby';
 import { enabled as cloudEnabled, fetchDuelWins } from '../../core/cloud';
-import type { BoardRow } from '../../engine/rank';
 
 /* Susun Kata: Latihan Bebas, Tantangan Harian, 30 Level, Kata Panjang, Statistik. Duel (Race, Co-op) di duel.ts. */
 
@@ -105,16 +106,15 @@ function mount(c: Ctl): void {
   const SIZE_SUB: Record<number, string> = { 6: 'Rak lebih pendek, kata lebih mudah ditemukan.', 7: 'Ukuran seimbang, standar permainan.', 8: 'Rak terpanjang, pengali kata paling besar.' };
   function renderHome(): void {
     layar = 'home';
-    const rows = (key: string): BoardRow[] => store.board(key);
     const lb: LbOpts = {
       title: 'Penyusun kata terbaik', hint: 'Skor tertinggi per ukuran rak. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
-      tabs: [6, 7, 8].map((n) => ({ key: 'susun:bebas:' + n, label: n + ' Huruf', local: () => rows('susun:bebas:' + n) })),
-      duel: { key: '__duel', label: 'Duel', fetch: () => fetchDuelWins('susun'), local: () => store.duelWins('susun').map((w) => ({ id: w.id, name: w.name, avatar: w.avatar, score: w.wins })) },
+      tabs: [6, 7, 8].map((n) => ({ key: 'susun:bebas:' + n, label: n + ' Huruf', fetch: () => fetchBoard('susun:bebas:' + n) })),
+      duel: { key: '__duel', label: 'Duel', fetch: () => fetchDuelWins('susun') },
       value: (r) => `${r.score ?? 0} poin`, sub: (r) => (r.kata ? `${r.kata} kata` : '')
     };
     const o: LobbyOpts = {
       title: 'Susun Kata', desc: 'Susun kata sebelum raknya dingin. Setiap kata memakai nilai huruf dan pengali panjang; kata yang memakai semua huruf memberi bonus 50. Huruf Emas berpindah di detik 30 dan 60.',
-      note: store.isRegistered() ? undefined : 'Mode tamu: skor tidak masuk papan global. Duel memerlukan profil.', lb,
+      note: store.isRegistered() ? undefined : GUEST_NOTE, lb,
       rules: { title: 'Aturan permainan', html: `<ul><li>Susun kata dari huruf di rak sebelum waktu habis (90 detik).</li><li>Skor kata = jumlah nilai huruf × pengali panjang kata.</li><li>Memakai semua huruf rak memberi bonus kata kunci 50.</li><li>Huruf Emas bernilai ganda dan berpindah di detik 30 dan 60.</li><li>Duel 1v1: tiga ronde. Kata yang dicari sama dengan lawan tidak mendapat pengali ×1,5. Kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Pilih Main Solo, lalu ukuran rak 6, 7, atau 8 huruf.</li><li>Ketuk huruf di rak untuk menyusun kata, lalu tekan Kirim.</li><li>Gunakan Acak untuk mengocok rak, Hapus untuk membatalkan huruf.</li><li>Duel 1v1: Buat Room dan bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
       solo: () => ({ title: 'Main Solo', hint: 'Pilih ukuran rak.', list: true, html: [6, 7, 8].map((n) => sizeBtn('mulai', n, SIZE_SUB[n]!)).join('') }),

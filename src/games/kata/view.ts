@@ -1,3 +1,5 @@
+import { fetchBoard } from '../../core/cloud';
+import { GUEST_NOTE } from '../../core/leaderboard';
 import { router, type Route } from '../../core/router';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
@@ -70,15 +72,15 @@ function mount(c: Ctl, code?: string): void {
     const fmtT = (ms: number): string => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)} mnt ${s % 60} dtk` : `${s} dtk`; };
     const lb: LbOpts = {
       title: 'Penebak tercepat', hint: 'Waktu tercepat menemukan kata, per jumlah huruf. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
-      tabs: [4, 5, 6].map((n) => ({ key: 'kata:t:' + n, label: n + ' Huruf', local: () => store.board('kata:t:' + n) })),
-      duel: { key: '__duel', label: 'Duel', fetch: () => fetchDuelWins('kata'), local: () => store.duelWins('kata').map((w) => ({ id: w.id, name: w.name, avatar: w.avatar, score: w.wins })) },
-      value: (r) => fmtT(r.timeMs ?? 0), sub: (r) => (r.percobaan != null ? `${r.percobaan} percobaan` : '')
+      tabs: [4, 5, 6].map((n) => ({ key: 'kata:t:' + n, label: n + ' Huruf', fetch: () => fetchBoard('kata:t:' + n) })),
+      duel: { key: '__duel', label: 'Duel', fetch: () => fetchDuelWins('kata') },
+      value: (r) => fmtT(r.timeMs ?? 0), sub: () => ''
     };
     const q = kataPrefs();
     const chip = (k: string, label: string, on: boolean) => `<div class="ka-setting"><span>${label}</span><button class="chip${on ? ' is-active' : ''}" type="button" data-ka="${k}" aria-pressed="${on}">${on ? 'ON' : 'OFF'}</button></div>`;
     const o: LobbyOpts = {
       title: 'Katakunci', desc: 'Tebak kata rahasia dalam beberapa percobaan. Setiap huruf memberi petunjuk: tepat, salah tempat, atau tidak ada.',
-      note: store.isRegistered() ? undefined : 'Mode tamu: skor tidak masuk papan. Duel memerlukan profil.', lb,
+      note: store.isRegistered() ? undefined : GUEST_NOTE, lb,
       rules: { title: 'Aturan permainan', html: `<ul><li>Pilih panjang kata: 4, 5, atau 6 huruf.</li><li>Hijau: huruf benar di tempat benar. Kuning: huruf ada tapi salah tempat. Abu-abu: tidak ada.</li><li>Tebakan harus kata yang ada di daftar. Tebakan tidak valid tidak memakai percobaan.</li><li>Peringkat solo: waktu tercepat menemukan kata, hanya dibandingkan pada jumlah huruf yang sama.</li><li>Duel 1v1: tiga ronde, kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jumlah huruf.</li><li>Ketik tebakan dengan keyboard layar atau keyboard perangkat, lalu Enter.</li><li>Pakai petunjuk warna untuk menebak kata berikutnya.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
       solo: () => ({ title: 'Main Solo', hint: 'Pilih jumlah huruf.', list: true, html: [4, 5, 6].map((n) => lenBtn('mulai', n)).join('') }),
