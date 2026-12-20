@@ -307,3 +307,4 @@ body:has(.pk-drive) .orbs { display: none; }
 .qo .podium-name, .qo .podium-score { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .qo .cta-row { flex-wrap: wrap; }
 .qo .cta-row .btn-start-game { flex: 1 1 9rem; min-width: 0; }
+[data-lb-counts][hidden] { display: none; }

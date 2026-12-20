@@ -14,6 +14,7 @@ import {
   AVATARS, avatarPicker, qoConfetti, qoConfirm, qoCountdown, qoModal, qoToast, renderPodium, renderRankList,
   type QoCountdown, type QoModal, type PodiumFmt
 } from './qo';
+import { fetchDuelWins } from '../../core/cloud';
 import { insightHtml, insightScore, insightTime, type Insight } from './insight';
 
 type Bank = ChoiceQuestion[];
@@ -145,6 +146,17 @@ async function fillLeaderboard(c: Ctl, cfg: QuizConfig, key: string): Promise<vo
   const st = c.host.querySelector<HTMLElement>('.leaderboard-status');
   if (!pod || !list) return;
   pod.innerHTML = '<div class="leaderboard-loading">Loading leaderboard...</div>'; list.innerHTML = '';
+  if (key === 'duel') {
+    let rows: BoardRow[] = [];
+    try { rows = await fetchDuelWins(cfg.id); } catch { rows = []; }
+    if (!rows.length) rows = store.duelWins(cfg.id).map((w) => ({ id: w.id, name: w.name, avatar: w.avatar, score: w.wins }));
+    if (c.dead || !pod.isConnected) return;
+    const f: PodiumFmt = { value: (r) => `${r.score ?? 0} kemenangan`, meta: () => '' };
+    pod.innerHTML = renderPodium(rows, f);
+    list.innerHTML = rows.length ? rows.slice(3, 10).map((r, i) => `<li class="rank-list-row"><span class="rank-list-position">${i + 4}</span><span class="rank-list-avatar">${esc(r.avatar || '👤')}</span><span class="rank-list-name">${esc(r.name ?? 'Pemain')}</span><span class="rank-list-dots" aria-hidden="true"></span><span class="rank-list-score">${esc(f.value(r))}</span></li>`).join('') : '<li class="rank-list-empty">Belum ada yang nongol di sini.<br>Jadi yang pertama menang duel 🏁</li>';
+    if (st) st.textContent = 'Kemenangan duel 1v1 (1 menang = 1 poin).';
+    return;
+  }
   const { rows, note } = await loadBoard(key).catch(() => ({ rows: [] as BoardRow[], note: 'Papan belum bisa dimuat.' }));
   if (c.dead || !pod.isConnected) return;
   const f = fmtFor(cfg);
@@ -158,7 +170,8 @@ function dashboard(cfg: QuizConfig, c: Ctl, count: number): void {
   reset(c);
   router.clearGuard();
   const m = META[cfg.id];
-  const tabs = cfg.counts.length > 1 ? `<div class="leaderboard-tabs">${cfg.counts.map((n) =>
+  const modes = `<div class="leaderboard-tabs" role="tablist" aria-label="Jenis papan"><button type="button" class="leaderboard-tab is-active" data-lb-mode="solo">SOLO</button><button type="button" class="leaderboard-tab" data-lb-mode="duel">DUEL 1V1</button></div>`;
+  const tabs = cfg.counts.length > 1 ? `<div class="leaderboard-tabs" data-lb-counts>${cfg.counts.map((n) =>
     `<button type="button" class="leaderboard-tab${n === count ? ' is-active' : ''}" data-count="${n}">${n} Soal</button>`).join('')}</div>` : '';
   const sound = store.settings().sound;
   c.host.innerHTML = page(m.dashId, `
@@ -176,7 +189,7 @@ function dashboard(cfg: QuizConfig, c: Ctl, count: number): void {
       </svg>
     </header>
     ${cfg.id === 'knowledge' ? RULES_G2 : cfg.id === 'advmath' ? RULES_G3 : ''}
-    <div class="leaderboard-panel">${tabs}<div class="podium"></div><ul class="rank-list"></ul><p class="leaderboard-status" role="status"></p></div>
+    <div class="leaderboard-panel">${modes}${tabs}<div class="podium"></div><ul class="rank-list"></ul><p class="leaderboard-status" role="status"></p></div>
     <div class="cta-row">
       <button type="button" class="btn-playful btn-playful-primary btn-start-game" data-solo>▶️ Main Solo</button>
       <button type="button" class="btn-playful btn-playful-secondary btn-start-game" data-duel>⚔️ Duel 1v1</button>
@@ -190,6 +203,14 @@ function dashboard(cfg: QuizConfig, c: Ctl, count: number): void {
     if (snd) {
       const v = !store.settings().sound; store.setSetting('sound', v); audio.setEnabled(v); if (v) audio.click();
       snd.textContent = v ? '🔊' : '🔇'; snd.setAttribute('aria-label', v ? 'Matikan suara' : 'Nyalakan suara'); return;
+    }
+    const md = t.closest<HTMLElement>('[data-lb-mode]');
+    if (md) {
+      audio.click();
+      c.host.querySelectorAll('[data-lb-mode]').forEach((b) => b.classList.toggle('is-active', b === md));
+      const duelOn = md.dataset.lbMode === 'duel';
+      c.host.querySelector<HTMLElement>('[data-lb-counts]')?.toggleAttribute('hidden', duelOn);
+      void fillLeaderboard(c, cfg, duelOn ? 'duel' : boardKey(cfg, count)); return;
     }
     const tab = t.closest<HTMLElement>('.leaderboard-tab[data-count]');
     if (tab) {
@@ -736,13 +757,15 @@ async function endModal(cfg: QuizConfig, c: Ctl, count: number, cand: BoardRow, 
   const { rows } = await loadBoard(key).catch(() => ({ rows: [] as BoardRow[] }));
   if (c.dead) return;
   const ins = o.insight(rows);
+  const guest = !store.isRegistered();
+  if (guest) ins.details = ins.details.filter((d) => d.icon !== '💾');
   audio[ins.qualifies ? 'win' : 'lose']();
   if (ins.qualifies) qoConfetti();
   let saved = false;
   const m = layer(c, qoModal({
     title: o.title, static: true, closeButton: false, bodyCls: 'text-center', footerCls: 'flex-wrap justify-content-center gap-2',
     body: `${o.stats}${insightHtml(ins)}`,
-    footer: `<button type="button" class="btn-playful btn-playful-success" data-save>${o.saveLabel}</button>
+    footer: `${guest ? '' : `<button type="button" class="btn-playful btn-playful-success" data-save>${o.saveLabel}</button>`}
       <button type="button" class="btn-playful btn-playful-secondary" data-again>🔁 Main Lagi</button>
       <button type="button" class="btn-playful btn-playful-outline" data-dash>🏠 Dashboard</button>`
   }));

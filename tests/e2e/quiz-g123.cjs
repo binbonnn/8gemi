@@ -19,10 +19,11 @@ async function profile(p, name) {
     p.on('pageerror', (e) => errs.push('solo:' + e)); p.on('console', (m) => m.type() === 'error' && errs.push('solo:' + m.text()));
     const open = async (id) => { await p.goto(URL + '#/' + id); await p.reload(); await p.waitForSelector('.qo-page'); };
     const run = async (ms) => { await p.clock.runFor(ms); await p.waitForTimeout(80); };
+    await p.goto(URL); await p.waitForSelector('.cards'); await profile(p, 'Rina');
 
     /* ---- G1 */
     await open('multiply');
-    ok('G1 dashboard: judul, tab, CTA', (await p.locator('h1').innerText()).includes('Kuis Perkalian') && (await p.locator('.leaderboard-tab').count()) === 3 && (await p.locator('[data-solo]').count()) === 1 && (await p.locator('[data-duel]').count()) === 1);
+    ok('G1 dashboard: judul, tab, CTA', (await p.locator('h1').innerText()).includes('Kuis Perkalian') && (await p.locator('.leaderboard-tab').count()) === 5 && (await p.locator('[data-solo]').count()) === 1 && (await p.locator('[data-duel]').count()) === 1);
     ok('G1 dashboard: tema glass (judul merah)', await p.evaluate(() => { const c = getComputedStyle(document.querySelector('h1')).color.match(/\d+/g).map(Number); return c[0] > 180 && c[1] < 80 && c[2] < 80; }));
     await p.click('.leaderboard-tab[data-count="10"]'); ok('G1 tab 10 aktif', (await p.locator('.leaderboard-tab.is-active').innerText()).includes('10'));
     await p.click('[data-help]'); await p.waitForSelector('.help-list'); await p.click('[data-dismiss] >> nth=-1'); await p.waitForTimeout(100);
