@@ -16,7 +16,7 @@ const log = [], fails = [];
     const audit = async (label) => {
       const r = await p.evaluate(() => {
         const de = document.documentElement, vw = de.clientWidth;
-        const out = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && cs.position !== 'fixed' && !e.closest('.orbs') && (r.right > vw + 1 || r.left < -1); }).slice(0, 3).map((e) => e.className || e.tagName);
+        const out = [...document.querySelectorAll('body *')].filter((e) => { if (e.closest('.confetti-piece,.countdown-number') || /confetti-piece|countdown-number/.test(e.className)) return false; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && cs.position !== 'fixed' && !e.closest('.orbs') && (r.right > vw + 1 || r.left < -1); }).slice(0, 3).map((e) => e.className || e.tagName);
         const small = [...document.querySelectorAll('button,.btn,a.btn,input,[role=button]')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).visibility !== 'hidden' && (r.height < 43.5 || r.width < 43.5); }).slice(0, 3).map((e) => e.className || e.tagName);
         return { sx: de.scrollWidth - vw, out, small };
       });
@@ -37,8 +37,8 @@ const log = [], fails = [];
     const inner = await p.evaluate(() => { const r = document.querySelector('.pk-debug__inner').getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1 && r.left >= -1; });
     (inner ? log : fails).push(`${inner ? 'OK  ' : 'FAIL'} ${w}x${h} f${f} panel F2 di dalam layar`);
     await p.keyboard.press('Escape');
-    await p.keyboard.press('KeyP'); await p.click('[data-pk="selesai"]'); await p.waitForSelector('.pk-result'); await audit('hasil');
-    await p.click('[data-pk="home"]'); await p.click('[data-pk="latihan"]'); await p.waitForSelector('[data-pk-canvas]'); await audit('latihan');
+    await p.keyboard.press('KeyP'); await p.click('[data-pk="selesai"]'); await p.waitForSelector('.modal .end-game-stat'); await audit('hasil');
+    await p.click('.modal [data-dash]'); await p.click('[data-pk="latihan"]'); await p.waitForSelector('[data-pk-canvas]'); await audit('latihan');
     if (errs.length) fails.push(`FAIL ${w}x${h} f${f} error ${errs[0]}`);
     await ctx.close();
   }

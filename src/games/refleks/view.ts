@@ -1,4 +1,6 @@
 import { fetchBoard } from '../../core/cloud';
+import { endScreen } from '../../core/endscreen';
+import { qoCountdown } from '../quiz/qo';
 import { GUEST_NOTE } from '../../core/leaderboard';
 import { router, type Route } from '../../core/router';
 import { store } from '../../core/store';
@@ -90,7 +92,8 @@ function mount(c: Ctl, code?: string): void {
     st = { ...fresh(), mode: 'reaksi', total: n };
     guard(true, c);
     paint(c, arenaShell('<span class="rf-wait">Siap</span>', 'rf--reaksi'));
-    later(c, 300, nextReaksi);
+    const cd = qoCountdown(); c.cleanups.add(() => cd.cancel());
+    void cd.done.then((ok) => { if (ok && !c.dead) nextReaksi(); });
   }
   function nextReaksi(): void {
     if (st.index >= st.total) return finishReaksi();
@@ -106,15 +109,18 @@ function mount(c: Ctl, code?: string): void {
   function finishReaksi(): void {
     const n = st.trials.length, total = st.trials.reduce((a, t) => a + num(t.effective), 0), avg = n ? Math.round((total / n) * 10) / 10 : 0;
     guard(false, c);
-    const tersimpan = store.isRegistered();
-    if (tersimpan && n === st.total) store.addLocalScore('refleks:n:' + st.total, { timeMs: avg, score: Math.round(avg), correct: n, meta: { label: st.total + ' soal' } });
     store.recordActivity({ game: 'refleks', label: `Reaksi ${st.total} soal`, value: avg + ' ms rata-rata' });
     const rows = st.trials.map((t, i) => `<tr><td>${i + 1}</td><td>${esc(TYPE_NAMES[t.type])}</td><td>${fmtMs(t.effective)}${t.falseStart ? ' · false start' : t.missed ? ' · tidak menekan' : ''}</td></tr>`).join('');
-    paint(c, `<section class="panel rf-result"><p class="kicker">Reaksi · ${st.total} soal</p><h2>${fmtMs(avg)} rata-rata</h2>
-      <div class="stats"><div class="stat"><span>Total waktu</span><strong>${fmtMs(total)}</strong></div><div class="stat"><span>Rata-rata</span><strong>${fmtMs(avg)}</strong></div></div>
-      <div class="rf-table-wrap"><table class="rf-table"><thead><tr><th scope="col">Soal</th><th scope="col">Jenis refleks</th><th scope="col">Waktu</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="tiny muted" data-rf-save>${tersimpan ? 'Hasil masuk papan peringkat profilmu.' : 'Mode tamu: hasil tidak masuk papan.'}</p>
-      <div class="rf-actions"><button class="btn btn--primary" type="button" data-rf-again>Ulangi ${st.total} soal</button><button class="btn btn--ghost" type="button" data-rf-home>Kembali ke lobi</button></div></section>`);
+    const key = 'refleks:n:' + st.total, N = st.total;
+    const cand: BoardRow = { timeMs: avg, score: Math.round(avg), correct: n, meta: { label: N + ' soal' } };
+    paint(c, '');
+    void endScreen({
+      stats: [['⚡', 'Rata-rata', fmtMs(avg)], ['⏱️', 'Total waktu', fmtMs(total)], ['🎯', 'Jumlah soal', String(n)]],
+      extra: `<div class="rf-table-wrap"><table class="rf-table"><thead><tr><th scope="col">Soal</th><th scope="col">Jenis refleks</th><th scope="col">Waktu</th></tr></thead><tbody>${rows}</tbody></table></div>`,
+      boardKey: key, cand, unit: 'ms', alive: () => !c.dead,
+      save: n === N ? (name, avatar) => store.addScore(key, { ...cand, name, avatar }).saved : undefined,
+      again: () => startReaksi(N), home: renderHome
+    }).then((m) => { if (m) c.cleanups.add(() => m.close()); });
   }
 
   /* ---------- Layar umum ---------- */

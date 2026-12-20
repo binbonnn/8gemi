@@ -145,7 +145,7 @@ async function profile(p, name) {
     /* ---- Host batal sebelum lawan masuk */
     await A.click('[data-duel]'); await A.click('[data-duel-create]'); await A.click('.qo-layer [data-count="10"]'); await A.waitForSelector('#duelRoomCodeDisplay');
     const c4 = (await A.locator('#duelRoomCodeDisplay').innerText()).trim();
-    await A.click('[data-cancel]'); await A.waitForSelector('.modal [data-i="1"]'); await A.click('.modal [data-i="1"]'); await A.waitForTimeout(500);
+    await A.click('[data-cancel]'); await A.waitForSelector('.modal [data-yes]'); await A.click('.modal [data-yes]'); await A.waitForTimeout(500);
     ok('host batal -> room abandoned', (await room(A, 'advmath_duels', c4)).status === 'abandoned');
     await B.click('[data-duel]'); await B.click('[data-duel-join]'); await B.fill('#duelJoinCode', c4); await B.click('[data-go]');
     await B.waitForSelector('[data-err]:not([hidden])'); ok('gabung room tertutup ditolak', /tidak menerima/.test(await B.locator('[data-err]').innerText()));

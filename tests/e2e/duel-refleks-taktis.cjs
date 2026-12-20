@@ -6,7 +6,7 @@ const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n}
 const ls = (p, k) => p.evaluate((k) => JSON.parse(localStorage.getItem('fakefs:' + k) || 'null'), k);
 async function profile(p, name) {
   await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', name);
-  await p.click('.modal [data-i="1"]'); await p.waitForFunction((n) => document.querySelector('.chip')?.textContent.includes(n), name);
+  await p.click('.modal [data-yes], .modal [data-i="1"]'); await p.waitForFunction((n) => document.querySelector('.chip')?.textContent.includes(n), name);
 }
 async function act(p, delay) {
   const end = Date.now() + 25000;
@@ -56,7 +56,7 @@ async function runMatch(p, delay, state) {
   await B.fill('[data-rf-code]', c2); await B.click('[data-rf-join]'); await A.waitForSelector('text=Dedi');
   await A.click('[data-rf-ready]'); await B.click('[data-rf-ready]');
   await A.waitForSelector('.rf-arena', { timeout: 15000 }); await B.waitForSelector('.rf-arena', { timeout: 15000 });
-  await B.evaluate(() => document.querySelector('[data-exit]')?.click()); await B.waitForSelector('.modal'); await B.click('.modal [data-i="1"]'); await B.waitForSelector('.cards');
+  await B.evaluate(() => document.querySelector('[data-exit]')?.click()); await B.waitForSelector('.modal'); await B.click('.modal [data-yes], .modal [data-i="1"]'); await B.waitForSelector('.cards');
   await A.waitForSelector('.rf-result h2:has-text("Kamu menang!")', { timeout: 20000 }).catch(() => {});
   const th = await A.locator('.rf-result h2').first().innerText().catch(() => '');
   const full = await A.locator('[data-rf-content]').innerText(); ok('lawan keluar sengaja: A menang WO', /Kamu menang/.test(th) && /WO/.test(full), full.replace(/\n/g, ' / '));

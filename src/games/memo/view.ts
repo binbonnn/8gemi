@@ -2,7 +2,7 @@ import { GUEST_NOTE } from '../../core/leaderboard';
 import { router, type Route } from '../../core/router';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
-import { confetti, countdown, modal, toast } from '../../core/ui';
+import { countdown, modal, toast } from '../../core/ui';
 import { esc } from '../../core/util';
 import { handleDuelClick, type MemoDuelCtx, type MemoDuelDeps } from './duel';
 import { formatScore, shell } from './layout';
@@ -13,9 +13,11 @@ import { MemoRun, makeCfg, type Style } from './session';
 import { Phases } from './phases';
 import type { LbOpts } from '../../core/leaderboard';
 import { exitGame, lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
-import { ACH, localBoard, remoteKey } from './data';
-import { checkName, fetchBoard, fetchMemoDuelWins, getProfile, registerProfile, saveSession, type MemoProfile, type MemoSave } from './cloud';
-import type { Item, Round, Session, SessionStatus } from './types';
+import { ACH, remoteKey } from './data';
+import { endScreen } from '../../core/endscreen';
+import { qoCountdown, qoToast } from '../quiz/qo';
+import { checkName, fetchBoard, fetchMemoDuelWins, getProfile, registerProfile, saveSession, type MemoProfile } from './cloud';
+import type { Item, Round, SessionStatus } from './types';
 
 /* ===================== Data tampilan ===================== */
 const MODES = Core.MODES as string[];
@@ -105,7 +107,7 @@ function lobby(c: Ctl): void {
     help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jenis tantangan, kesulitan, dan jumlah ronde.</li><li>Perhatikan pola yang ditampilkan, lalu ulangi atau kenali sesuai tantangan.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
     solo: () => ({ title: 'Main Solo', hint: 'Pilih tantangan, kesulitan, dan jumlah ronde.', html: configPanels('start'), wide: true }),
     duelCreate: () => ({ title: 'Buat Room', hint: 'Lawan mendapat ronde yang sama.', html: configPanels('create'), wide: true }),
-    duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode room dari lawan.', html: `<div class="row"><button class="btn btn--primary btn--lg" type="button" data-duel-join ${cloudEnabled() && !guest ? '' : 'disabled'}>Masukkan kode room</button></div>${guest ? '<p class="note" role="note">Buat profil di Beranda dulu untuk bermain duel online.</p>' : ''}` })
+    duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode room dari lawan.', html: `<label class="su-formlabel" for="mmKode">Kode room<input id="mmKode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"${cloudEnabled() && !guest ? '' : ' disabled'}></label><div class="su-actions"><button class="btn btn--primary" type="button" data-duel-join ${cloudEnabled() && !guest ? '' : 'disabled'}>Gabung</button></div>${guest ? '<p class="note" role="note">Buat profil di Beranda dulu untuk bermain duel online.</p>' : ''}` })
   };
   c.host.innerHTML = shell(lobbyHtml(o));
   lobbyBind(c.host, o, () => !c.dead);
@@ -195,13 +197,6 @@ async function openRegister(c: Ctl): Promise<void> {
   });
 }
 
-
-function boardList(rows: Array<{ name?: string; avatar?: string; score?: number; meta?: { label?: string } }>): string {
-  if (!rows.length) return '<p class="empty">Belum ada skor. Selesaikan satu sesi.</p>';
-  return `<ol class="board">${rows.map((r, i) => `<li><span class="board__rank">#${i + 1}</span>
-    <span class="board__who"><span aria-hidden="true">${esc(r.avatar ?? '🦊')}</span> ${esc(r.name ?? 'Pemain')}</span>
-    <strong>${formatScore(r.score ?? 0)} poin</strong><small>${esc(r.meta?.label ?? '')}</small></li>`).join('')}</ol>`;
-}
 
 const duelDeps = (c: Ctl): MemoDuelDeps => ({
   prefs: () => prefs,
@@ -562,7 +557,11 @@ function play(c: Ctl, run: MemoRun, style: Style, duel?: MemoDuelCtx): void {
     const cd = countdown(c.host.querySelector<HTMLElement>('.game-shell')!, { from: Math.min(5, Math.max(1, Math.ceil((duel.startAt - Date.now()) / 1000))), hint: 'Duel dimulai', skippable: false });
     c.cleanups.add(() => cd.cancel());
     void cd.done.then((ok) => { if (ok && alive()) beginRound(); });
-  } else beginRound();
+  } else {
+    c.host.innerHTML = shell('', STYLE_LABEL[style] ?? '');
+    const cd = qoCountdown(); c.cleanups.add(cd.cancel);
+    void cd.done.then((ok) => { c.cleanups.delete(cd.cancel); if (ok && alive()) beginRound(); });
+  }
 }
 
 /* ===================== Render tahap (murni) ===================== */
@@ -691,69 +690,32 @@ function finishRun(c: Ctl, run: MemoRun, style: Style, status: SessionStatus): v
   reset(c);
   const p = store.profile();
   const s = run.summary(status, { name: p.name, avatar: p.avatar });
-  let rank: number | null = null; let isBest = false;
-  if (!s.practice) {
-    const r = store.addScore(localBoard(s), {
-      name: p.name, avatar: p.avatar, score: s.score, correct: s.correct, count: s.total,
-      meta: { label: `${STYLE_LABEL[style] ?? 'Sesi'} · ${DIFF_NAME[s.diff ?? ''] ?? s.diff ?? 'Campuran'} · ${s.total} ronde · ${Math.round(s.accuracy * 100)}% akurasi` }
-    });
-    rank = r.rank; isBest = r.isBest;
-  }
   if (s.type === 'daily' && !s.practice) store.markDaily(Core.dateKey(), s.score);
   store.recordActivity({ game: 'memo', label: `Memo Mayhem · ${STYLE_LABEL[style] ?? 'Sesi'}`, value: `${formatScore(s.score)} poin` });
-  if (s.done && s.total && s.correct >= Math.ceil(s.total * 0.75)) { audio.win(); confetti(['#9d8cff', '#6cf5c8', '#ffd479', '#ff79c6']); }
-  else if (s.failed) audio.lose();
-  result(c, run, style, s, rank, isBest);
-}
-
-function result(c: Ctl, run: MemoRun, style: Style, s: Session, rank: number | null, isBest: boolean): void {
   const acc = s.total ? Math.round(s.accuracy * 100) : 0;
-  const title = s.failed ? 'Stabilitas habis' : s.done ? (isBest ? '★ Rekor lokal baru' : 'Sesi selesai') : 'Sesi berhenti';
-  c.host.innerHTML = shell(`
-    <section class="panel result" aria-live="polite">
-      <p class="kicker">${esc(title)}</p>
-      <h2>${formatScore(s.score)} poin</h2>
-      <p>${esc(s.name)} · ${esc(STYLE_LABEL[style] ?? '')}${s.diff ? ` · ${esc(DIFF_NAME[s.diff] ?? s.diff)}` : ''}. ${s.correct} dari ${s.total} ronde benar.${rank ? ` Peringkat lokal #${rank}.` : ''}</p>
-      <div class="stats stats--grid">
-        <div class="stat"><span>Benar</span><strong>${s.correct}</strong></div><div class="stat"><span>Salah</span><strong>${s.total - s.correct}</strong></div>
-        <div class="stat"><span>Kombo terbaik</span><strong>${s.bestCombo}×</strong></div><div class="stat"><span>Akurasi</span><strong>${acc}%</strong></div>
-        <div class="stat"><span>Petunjuk</span><strong>${s.hints}</strong></div>
-      </div>
-      <div data-save role="status">${saveHtml(s, null)}</div>
-      <div class="row">
-        <button class="btn btn--primary btn--lg" type="button" data-again>Main lagi</button>
-        <button class="btn btn--ghost" type="button" data-lobby>Menu Memo</button>
-      </div>
-    </section>
-    <section class="panel"><h2>Peringkat lokal</h2>${boardList(store.board(localBoard(s)).slice(0, 8))}</section>`);
-  const box = c.host.querySelector<HTMLElement>('[data-save]')!;
-  const upload = (): void => {
-    if (!store.isRegistered()) return;
-    box.innerHTML = saveHtml(s, 'busy');
-    void saveSession(s, { uid: store.profile().uid!, name: store.profile().name, avatar: store.profile().avatar, won: false }).then((res) => {
-      if (box.isConnected) box.innerHTML = saveHtml(s, res);
-    });
-  };
-  upload();
-  c.host.addEventListener('click', (e) => {
-    const t = e.target as HTMLElement;
-    if (t.closest('[data-exit]')) { lobby(c); return; }
-    if (t.closest('[data-lobby]')) { lobby(c); return; }
-    if (t.closest('[data-retry]')) { upload(); return; }
-    if (t.closest('[data-again]')) {
+  const cand: BoardRow = { name: p.name, avatar: p.avatar, score: s.score, correct: s.correct, count: s.total, meta: { label: `${STYLE_LABEL[style] ?? 'Sesi'} · ${s.total} ronde · ${acc}% akurasi` } };
+  const rkey = remoteKey(s);
+  let got = '';
+  const canSave = !s.practice && store.isRegistered();
+  c.host.innerHTML = shell('', STYLE_LABEL[style] ?? '');
+  void endScreen({
+    title: s.failed ? '💥 Stabilitas habis' : s.done ? '🏁 Selesai!' : '⏹️ Sesi berhenti',
+    stats: [['🏆', 'Skor', formatScore(s.score)], ['✅', 'Benar', `${s.correct}/${s.total}`], ['🔥', 'Kombo terbaik', `${s.bestCombo}×`], ['🎯', 'Akurasi', `${acc}%`]],
+    extra: s.practice ? '<p class="tiny muted">Latihan tidak masuk papan atau profil.</p>' : '',
+    boardKey: 'memo', cand, unit: 'poin', insight: !s.practice, alive: () => !c.dead,
+    rows: async () => { const r = await fetchBoard(rkey, 10); return r.ok ? r.rows : []; },
+    save: canSave ? async () => {
+      const res = await saveSession(s, { uid: store.profile().uid!, name: store.profile().name, avatar: store.profile().avatar, won: false });
+      if (!res.ok) return { ok: false, reason: res.reason };
+      got = ACH.filter((a) => res.newAch.includes(a.id)).map((a) => `${a.icon} ${a.name}`).join(', ');
+      if (got) qoToast('success', `Pencapaian baru: ${got}`);
+      return { ok: true, duplicate: res.duplicate };
+    } : undefined,
+    again: () => {
       const cfg = makeCfg(style, { mode: s.mode ?? prefs.mode, diff: s.diff ?? prefs.diff, rounds: s.plannedRounds || prefs.rounds, mods: prefs.mods, seed: style === 'daily' ? run.cfg.seed : undefined });
       play(c, new MemoRun(cfg), style);
-    }
-  }, { signal: c.ac.signal });
-}
-
-function saveHtml(s: Session, res: MemoSave | 'busy' | null): string {
-  if (s.practice) return '<p class="tiny muted">Latihan tidak masuk papan atau profil.</p>';
-  if (!store.isRegistered()) return '<p class="tiny muted">Mode tamu: skor hanya di papan lokal tab ini.</p>';
-  if (res === 'busy' || !res) return '<p class="tiny muted">Menyimpan sesi ke profil Memo…</p>';
-  if (!res.ok) return res.skipped ? `<p class="tiny muted">${esc(res.reason)}</p>`
-    : `<p class="warn" role="alert">Sesi belum tersimpan: ${esc(res.reason)} <button class="link" type="button" data-retry>Coba lagi</button></p>`;
-  const got = ACH.filter((a) => res.newAch.includes(a.id));
-  return `<p class="tiny muted">${res.duplicate ? 'Sesi ini sudah tersimpan sebelumnya.' : `Tersimpan di profil Memo${res.entered ? ' dan masuk papan global.' : '.'}`}</p>` +
-    (got.length ? `<div class="row" aria-label="Pencapaian baru">${got.map((a) => `<span class="badge" title="${esc(a.desc)}">${a.icon} ${esc(a.name)}</span>`).join('')}</div>` : '');
+    },
+    home: () => lobby(c)
+  }).then((m) => { if (m) c.cleanups.add(() => m.close()); });
+  if (s.done && s.total && s.correct >= Math.ceil(s.total * 0.75)) audio.win(); else if (s.failed) audio.lose();
 }

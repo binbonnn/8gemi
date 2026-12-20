@@ -1,4 +1,6 @@
 import { fetchBoard } from '../../core/cloud';
+import { endScreen } from '../../core/endscreen';
+import { qoCountdown } from '../quiz/qo';
 import { GUEST_NOTE } from '../../core/leaderboard';
 import { router, type Route } from '../../core/router';
 import { store } from '../../core/store';
@@ -138,7 +140,10 @@ function mount(c: Ctl, code?: string): void {
     g = newGame(mode, panjang, kata, maks, p.hard); g.harianKey = key;
     // Sekali per hari: ditandai begitu dimulai (sumber baru menandai saat selesai → muat ulang di tengah permainan membuka percobaan kedua).
     if (mode === 'harian') store.markDaily('kata-' + key, 0);
-    guard(true); renderPlay(); wireTyping();
+    guard(true);
+    const gm = g; g.playing = false; renderPlay();
+    const cd = qoCountdown(); c.cleanups.add(cd.cancel);
+    void cd.done.then((ok) => { c.cleanups.delete(cd.cancel); if (!ok || c.dead || g !== gm) return; gm.playing = true; gm.mulai = Date.now(); renderPlay(); wireTyping(); });
   }
 
   function wireTyping(): void {
@@ -197,19 +202,27 @@ function mount(c: Ctl, code?: string): void {
     });
     putStats(r.stats);
     const label = g.mode === 'harian' ? 'Misi harian' : 'Latihan bebas';
-    if (won && g.mode === 'latihan') store.addLocalScore('kata:t:' + g.panjang, { timeMs: ms, score: r.score, percobaan: tries, panjang: g.panjang, meta: { label } });
     store.addScore(g.mode === 'harian' ? 'kata:daily' : 'kata:solo', { score: r.score, percobaan: tries, panjang: g.panjang, menang: won, meta: { label } });
     store.recordActivity({ game: 'kata', label: g.mode === 'harian' ? 'Misi Harian' : 'Latihan Bebas', value: `${won ? 'Selesai' : 'Gagal'} · ${tries} percobaan` });
     if (g.mode === 'harian' && today === g.harianKey) store.markDaily('kata-' + g.harianKey, r.score);
-    const gg = g;
-    const st = r.stats;
-    paint(`<section class="panel ka-result"><p class="kicker">${MODE_NAME[gg.mode]}</p><h2>${won ? 'Orbit tercapai!' : 'Bahan bakar habis'}</h2>
-      <p class="ka-answer">${esc(gg.kata.toUpperCase())}</p>
-      <p class="muted">${won ? `Selesai dalam ${tries} percobaan · ${Math.round(ms / 1000)} detik.` : 'Kata rahasianya di atas. Coba lagi?'}</p>
-      <div class="stats"><div class="stat"><span>Skor</span><strong>${r.score}</strong></div><div class="stat"><span>XP</span><strong>${st.xp}</strong></div><div class="stat"><span>Pangkat</span><strong class="tiny">${esc(K.rankPilot(st.xp))}</strong></div></div>
-      <div class="ka-tinjauan">${reviewHTML(gg.review)}</div>
-      <div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="share">Bagikan hasil</button><button class="btn btn--ghost" type="button" data-ka="again">Main lagi</button><button class="btn btn--ghost" type="button" data-ka="home">Beranda game</button></div></section>`);
+    const gg = g, bKey = 'kata:t:' + gg.panjang;
+    const cand = { timeMs: ms, score: r.score, percobaan: tries, panjang: gg.panjang, meta: { label } };
+    paint('');
+    void endScreen({
+      title: won ? '🏁 Selesai!' : '💥 Bahan bakar habis',
+      stats: [['🏆', 'Skor', String(r.score)], ['⏱️', 'Waktu', Math.round(ms / 1000) + ' dtk'], ['🎯', 'Percobaan', tries + '/' + gg.maks]],
+      extra: `<p class="ka-answer">${esc(gg.kata.toUpperCase())}</p><div class="ka-tinjauan">${reviewHTML(gg.review)}</div>`,
+      boardKey: bKey, cand, unit: 'ms', won, alive: () => !c.dead,
+      save: won && gg.mode === 'latihan' ? (name, avatar) => store.addScore(bKey, { ...cand, name, avatar }).saved : undefined,
+      more: [['📋 Bagikan', () => share(gg)]],
+      again: () => startSolo(gg.mode === 'harian' ? 'harian' : 'latihan'), home
+    }).then((m) => { if (m) c.cleanups.add(() => m.close()); });
     won ? audio.win() : audio.lose();
+  }
+  function share(gg: Game): void {
+    const text = shareGrid(gg.rows, 'Katakunci' + (gg.mode === 'harian' ? ' ' + gg.harianKey : ''), gg.maks);
+    void copyText(text).then(() => toast({ type: 'success', title: 'Hasil disalin', msg: 'Grid emoji siap dibagikan tanpa membocorkan kata.' }))
+      .catch(() => void modal({ title: 'Bagikan hasil', body: `<pre>${esc(text)}</pre>`, actions: [{ label: 'Tutup', value: null, variant: 'primary' }] }));
   }
 
   /* ---------------- Ekspedisi ---------------- */

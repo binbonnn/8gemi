@@ -3,7 +3,9 @@ import { store } from '../../core/store';
 import { audio } from '../../core/audio';
 import { enabled as cloudEnabled } from '../../core/cloud';
 import { abandonRoom, createRoom, finishRoom, joinRoom, patchSlot, startRoom, watchRoom, RoomError, type RoomDoc } from '../../core/room';
-import { confetti, modal, toast } from '../../core/ui';
+import { confetti, toast } from '../../core/ui';
+import { qoModal, type QoModal } from '../quiz/qo';
+import { btn, resultBody, resultCard, roomCodeBlock, spinner } from '../../core/duelui';
 import { copyText, esc } from '../../core/util';
 import { normalizeCode, opponentGone, resultFromSlot, validCode, winnerSide, type DuelResult, type Side } from '../../engine/duel';
 import { ACH } from './data';
@@ -56,33 +58,13 @@ async function create(c: MemoDuelHost, deps: MemoDuelDeps): Promise<void> {
 }
 
 async function join(c: MemoDuelHost, deps: MemoDuelDeps): Promise<void> {
-  const body = document.createElement('form');
-  body.noValidate = true;
-  body.innerHTML = `<label class="field">Kode room (4–6 karakter)
-    <input name="code" maxlength="6" autocomplete="off" autocapitalize="characters" inputmode="text" required></label>
-    <p class="field__err" data-err role="alert" hidden></p>`;
-  await modal({
-    title: 'Gabung room', body,
-    actions: [{ label: 'Batal', value: false, variant: 'ghost' }, { label: 'Gabung', value: true, variant: 'primary' }],
-    onMount: (root, close) => {
-      const btn = root.querySelector<HTMLButtonElement>('[data-i="1"]')!;
-      const input = body.querySelector<HTMLInputElement>('input')!;
-      const err = body.querySelector<HTMLElement>('[data-err]')!;
-      input.focus();
-      const go = async () => {
-        const code = normalizeCode(input.value);
-        if (!validCode(code)) { err.hidden = false; err.textContent = 'Kode room harus 4–6 huruf/angka.'; input.focus(); return; }
-        err.hidden = true; btn.disabled = true; btn.textContent = 'Menggabung…';
-        try {
-          const doc = await joinRoom('memo', code);
-          close(true);
-          if (!c.dead) new MemoDuel(c, deps, 'guest', doc).run();
-        } catch (e) { btn.disabled = false; btn.textContent = 'Gabung'; err.hidden = false; err.textContent = msg(e); }
-      };
-      btn.addEventListener('click', (e) => { e.stopImmediatePropagation(); void go(); }, true);
-      body.addEventListener('submit', (e) => { e.preventDefault(); void go(); });
-    }
-  });
+  const input = c.host.querySelector<HTMLInputElement>('#mmKode');
+  const code = normalizeCode(input?.value ?? '');
+  if (!validCode(code)) { toast({ title: 'Kode room harus 4–6 huruf/angka.', type: 'warning' }); input?.focus(); return; }
+  try {
+    const doc = await joinRoom('memo', code);
+    if (!c.dead) new MemoDuel(c, deps, 'guest', doc).run();
+  } catch (e) { toast({ title: 'Gagal bergabung', msg: msg(e), type: 'error', ms: 5000 }); }
 }
 
 class MemoDuel {
@@ -96,6 +78,8 @@ class MemoDuel {
   private stop: (() => void) | null = null;
   private poll: ReturnType<typeof setInterval> | null = null;
   private readonly count: number;
+  private mod: QoModal | null = null;
+  private msig = '';
 
   constructor(private c: MemoDuelHost, private deps: MemoDuelDeps, private side: Side, doc: RoomDoc) {
     this.last = doc;
@@ -104,7 +88,7 @@ class MemoDuel {
   private other(): Side { return this.side === 'host' ? 'guest' : 'host'; }
 
   run(): void {
-    this.c.cleanups.add(() => this.close());
+    this.c.cleanups.add(() => { this.close(); this.hideModal(); });
     router.setGuard({ title: 'Tinggalkan duel?', body: 'Duel akan dibatalkan dan lawan diberi tahu.', confirmLabel: 'Ya, keluar', onAbort: () => this.leave() });
     this.stop = watchRoom('memo', this.last.code, (d) => this.onDoc(d), (e) => toast({ title: 'Room terputus', msg: e.message, type: 'error', ms: 5000 }));
     this.poll = setInterval(() => this.checkGone(), 3000);
@@ -114,6 +98,14 @@ class MemoDuel {
     this.stop?.(); this.stop = null;
     if (this.poll) clearInterval(this.poll);
     this.poll = null;
+  }
+  private hideModal(): void { this.mod?.close(); this.mod = null; this.msig = ''; }
+  private showModal(sig: string, title: string, body: string, footer: string, on: (t: HTMLElement) => void): void {
+    if (this.mod && this.msig === sig) return;
+    this.hideModal(); this.msig = sig;
+    const m = qoModal({ title, body, footer, closeButton: false, static: true } as never);
+    m.el.addEventListener('click', (e) => on(e.target as HTMLElement));
+    this.mod = m;
   }
   private leave(): void {
     this.close();
@@ -125,7 +117,7 @@ class MemoDuel {
     this.last = d;
     if (d.status === 'abandoned') {
       toast({ title: 'Room dibatalkan', msg: 'Tuan room menutup pertandingan.', type: 'warning' });
-      this.close(); router.clearGuard(); this.deps.back(); return;
+      this.close(); this.hideModal(); router.clearGuard(); this.deps.back(); return;
     }
     if (d.status === 'countdown' && d.guest && this.side === 'host' && !this.started) {
       this.started = true;
@@ -164,6 +156,7 @@ class MemoDuel {
       },
       leave: () => this.leave()
     };
+    this.hideModal();
     this.deps.play(ctx);
   }
 
@@ -173,33 +166,32 @@ class MemoDuel {
     this.c.host.addEventListener('click', (e) => handler(e.target as HTMLElement), { signal: this.c.ac.signal });
   }
   private lobby(): void {
-    const d = this.last;
-    this.c.host.innerHTML = shell(`
-      <section class="panel hero center">
-        <p class="kicker">Duel online</p>
-        ${this.side === 'host' ? `<h2>Bagikan kode ini ke lawan</h2>
-          <p class="code" aria-label="Kode room ${esc(d.code.split('').join(' '))}">${esc(d.code)}</p>
-          <div class="row" style="justify-content:center"><button class="btn btn--ghost" type="button" data-copy>Salin kode</button></div>`
-        : `<h2>Terhubung ke room ${esc(d.code)}</h2>`}
-        <p role="status">${d.guest ? `Lawan: ${esc(this.opponentName())}. Pertandingan segera dimulai…` : 'Menunggu lawan bergabung…'}</p>
-        <p class="tiny muted">${d.questions.length} ronde · ${esc(String((d.questions[0] as Round | undefined)?.mode ?? ''))}</p>
-        <button class="btn btn--ghost" type="button" data-cancel>${this.side === 'host' ? 'Batalkan room' : 'Keluar'}</button>
-      </section>`, 'Duel');
-    this.bind((t) => {
-      if (t.closest('[data-exit]') || t.closest('[data-cancel]')) { void router.go('hub'); return; }
-      if (t.closest('[data-copy]')) void copyText(d.code).then(() => toast({ title: 'Kode disalin', type: 'success' }), () => toast({ title: 'Tidak bisa menyalin', msg: `Catat kodenya: ${d.code}`, type: 'warning' }));
-    });
+    const d = this.last, me = store.profile();
+    this.c.host.innerHTML = shell('', 'Duel');
+    const opp = d.guest ? this.opponentName() : '';
+    this.showModal(`lobby:${d.code}:${!!d.guest}`, this.side === 'host' ? '⚔️ Room Dibuat!' : `⚔️ Room ${esc(d.code)}`,
+      `${this.side === 'host' ? roomCodeBlock(d.code) : ''}<p>${d.questions.length} ronde · ${esc(String((d.questions[0] as Round | undefined)?.mode ?? ''))}</p>
+       <div class="rf-versus"><div><span>Kamu</span><strong>${esc(me.avatar)} ${esc(me.name)}</strong></div><span class="rf-vs" aria-hidden="true">VS</span><div><span>Lawan</span><strong>${opp ? esc(opp) : '—'}</strong></div></div>
+       ${spinner(d.guest ? 'Pertandingan segera dimulai...' : 'Menunggu lawan bergabung...')}`,
+      btn(this.side === 'host' ? 'Batal' : 'Keluar', 'data-cancel', 'danger'),
+      (t) => {
+        if (t.closest('[data-cancel]')) { void router.go('hub'); return; }
+        if (t.closest('[data-copy]')) void copyText(d.code).then(() => toast({ title: 'Kode disalin', type: 'success' }), () => toast({ title: 'Tidak bisa menyalin', msg: `Catat kodenya: ${d.code}`, type: 'warning' }));
+      });
+    this.bind((t) => { if (t.closest('[data-exit]')) { this.leave(); void router.go('hub'); } });
   }
   private opponentName(): string { const o = this.last[this.other()]; return o ? `${o.avatar} ${o.name}` : ''; }
 
   private waitingScreen(): void {
     if (this.finalized) return;
-    this.c.host.innerHTML = shell(`<section class="panel hero center"><p class="kicker">Hasilmu terkirim</p><h2>Menunggu lawan selesai…</h2><p role="status" data-oppline></p></section>`, 'Duel');
-    this.bind((t) => { if (t.closest('[data-exit]')) void router.go('hub'); });
+    this.c.host.innerHTML = shell('', 'Duel');
+    this.showModal('wait', '⏳ Menunggu Lawan', `<p>Hasilmu terkirim.</p><p role="status" data-oppline></p>${spinner('Menunggu lawan selesai...')}`, btn('Keluar', 'data-cancel', 'danger'),
+      (t) => { if (t.closest('[data-cancel]')) void router.go('hub'); });
+    this.bind((t) => { if (t.closest('[data-exit]')) { this.leave(); void router.go('hub'); } });
     this.waitingUpdate();
   }
   private waitingUpdate(): void {
-    const el = this.c.host.querySelector('[data-oppline]');
+    const el = this.mod?.el.querySelector('[data-oppline]');
     const o = this.last[this.other()];
     if (!el || !o) return;
     const r = resultFromSlot(o);
@@ -231,19 +223,17 @@ class MemoDuel {
   }
 
   private resultScreen(a: DuelResult, b: DuelResult, side: Side | null, dnf: boolean, iWon: boolean): void {
-    const row = (r: DuelResult, s: Side) => `<li class="${side === s ? 'is-mine' : ''}">
-      <span class="board__rank">${side === s ? '🏆' : ''}</span>
-      <span class="board__who"><span aria-hidden="true">${esc(r.avatar)}</span> ${esc(r.name)}${s === this.side ? ' (kamu)' : ''}</span>
-      <strong>${formatScore(r.score)} poin</strong>
-      <small>${r.correct} benar · ${r.mistakes} salah · kombo ${r.bestCombo}× · ronde ${Math.min(r.progress, this.count)}/${this.count}</small></li>`;
-    const title = dnf ? 'Lawan terputus. Kamu menang.' : side ? (iWon ? 'Kamu menang!' : `${(side === 'host' ? a : b).name} menang`) : 'Seri';
-    this.c.host.innerHTML = shell(`
-      <section class="panel result"><p class="kicker">Duel selesai</p><h2>${esc(title)}</h2>
-        <ol class="board">${row(a, 'host')}${row(b, 'guest')}</ol>
-        <div data-save role="status"><p class="tiny muted">Menyimpan sesi ke profil Memo…</p></div>
-        <div class="row"><button class="btn btn--primary" type="button" data-back>Kembali ke menu</button>
-        <button class="btn btn--ghost" type="button" data-exit>Beranda</button></div></section>`, 'Duel');
-    const box = this.c.host.querySelector<HTMLElement>('[data-save]')!;
+    const me = this.side === 'host' ? a : b, op = this.side === 'host' ? b : a;
+    const draw = !side;
+    const banner = dnf ? '🏆 Lawan terputus. Kamu menang!' : draw ? '🤝 Seri!' : iWon ? '🏆 Kamu Menang!' : '😅 Kamu Kalah';
+    const det = (r: DuelResult) => `${formatScore(r.score)} poin · ${r.correct} benar`;
+    this.c.host.innerHTML = shell('', 'Duel');
+    this.hideModal();
+    this.showModal('result', '⚔️ Hasil Duel',
+      resultBody(banner, iWon, resultCard(me.avatar, me.name, 'Kamu', det(me), iWon), resultCard(op.avatar, op.name, 'Lawan', det(op), !iWon && !draw)) + '<div data-save role="status"></div>',
+      `${btn('🏠 Lobi', 'data-back', 'success')}`,
+      (t) => { if (t.closest('[data-retry]')) upload(); else if (t.closest('[data-back]')) { this.hideModal(); this.deps.back(); } });
+    const box = this.mod!.el.querySelector<HTMLElement>('[data-save]')!;
     const upload = (): void => {
       if (!this.mine) { box.innerHTML = '<p class="tiny muted">Sesi tidak tersedia untuk disimpan.</p>'; return; }
       box.innerHTML = '<p class="tiny muted">Menyimpan sesi ke profil Memo…</p>';
@@ -251,11 +241,7 @@ class MemoDuel {
       void saveSession(this.mine, { uid: p.uid!, name: p.name, avatar: p.avatar, won: iWon }).then((res) => { if (box.isConnected) box.innerHTML = saveHtml(res); });
     };
     upload();
-    this.bind((t) => {
-      if (t.closest('[data-exit]')) { void router.go('hub'); return; }
-      if (t.closest('[data-retry]')) { upload(); return; }
-      if (t.closest('[data-back]')) this.deps.back();
-    });
+    this.bind((t) => { if (t.closest('[data-exit]')) { this.hideModal(); void router.go('hub'); } });
   }
 }
 

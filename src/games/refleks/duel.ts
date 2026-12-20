@@ -3,6 +3,8 @@ import { enabled as cloudEnabled } from '../../core/cloud';
 import { store } from '../../core/store';
 import { toast } from '../../core/ui';
 import { copyText, esc } from '../../core/util';
+import { qoCountdown } from '../quiz/qo';
+import { DuelModals, btn, resultBody, resultCard, roomCodeBlock, spinner } from '../../core/duelui';
 import { MsgRoom, normalizeCode, CODE_RE, type NetDoc, type Seat } from '../../engine/net';
 import { arenaShell, fmtMs, haptic, prefs, putPrefs } from './layout';
 import { CARD_IDS, CARD_INFO, Match, encodeSeed, type CardId, type Mode, type Plan, type RoundPayload, type MatchUi } from './match';
@@ -52,10 +54,12 @@ class DuelCtl {
   private left = false;
   private tickIv: ReturnType<typeof setInterval> | null = null;
   private winNote = '';
+  private dm: DuelModals;
 
   constructor(private h: DuelHost) {
+    this.dm = new DuelModals(h.host);
     h.addCleanup(() => this.destroy(true));
-    if (!bound.has(h.ac)) { bound.add(h.ac); h.host.addEventListener('click', (e) => this.onClick(e), { signal: h.ac.signal }); }
+    if (!bound.has(h.ac)) { bound.add(h.ac); h.host.addEventListener('click', (e) => activeCtl.get(h.ac)?.onClick(e), { signal: h.ac.signal }); }
     document.addEventListener('visibilitychange', this.onVis, { signal: h.ac.signal });
     activeCtl.set(h.ac, this);
   }
@@ -68,6 +72,7 @@ class DuelCtl {
     const r = this.room; this.room = null;
     if (r) { if (leave && !this.left) { this.left = true; void r.leave().finally(() => r.close()); } else r.close(); }
     this.h.guard(false);
+    this.dm.hide();
   }
   private onVis = (): void => {
     if (!document.hidden || !this.match) return;
@@ -76,6 +81,7 @@ class DuelCtl {
   private netError = (e: unknown): void => { toast({ type: 'error', title: 'Duel online', msg: (e as Error)?.message || 'Gagal terhubung ke room.' }); };
 
   picker(): void {
+    this.dm.hide();
     this.destroy(false); this.left = false; this.rematching = false;
     try { history.replaceState(history.state, '', '#/refleks'); } catch { /* abaikan */ }
     this.h.paint(`<section class="panel rf-result"><p class="kicker">Duel online</p><h2>Pilih format</h2>
@@ -162,8 +168,9 @@ class DuelCtl {
     return `<div class="rf-usedrow">${row(m.seat, 'Kamu')}${row(m.opp, 'Lawan')}</div>`;
   }
   private ui(): MatchUi {
-    const h = this.h;
     const self = this;
+    const h = { ...this.h, paint: (html: string): void => { self.dm.hide(); this.h.paint(html); }, foot: this.h.foot, host: this.h.host } as DuelHost;
+    const raw = this.h;
     return {
       lobby() {
         const m = self.match, doc = self.room?.snapshot();
@@ -172,19 +179,27 @@ class DuelCtl {
         const me = store.profile();
         const bestT1 = prefs().bestT1;
         const text = m.ready.host && m.ready.guest ? 'Kedua pemain siap' : opp ? (m.ready[m.seat] ? 'Menunggu lawan siap' : 'Lawan sudah bergabung') : 'Menunggu lawan bergabung';
-        h.paint(`<section class="panel rf-result rf-lobby"><p class="kicker">Room ${esc(m.code)} · ${esc(MODE_INFO[m.mode].name)}</p><h2 role="status">${esc(text)}</h2>
-          <div class="rf-code" data-rf-code-display aria-label="Kode room ${esc(m.code.split('').join(' '))}">${esc(m.code)}</div>
-          <button class="btn btn--ghost" type="button" data-rf-copy>Salin kode</button>
-          <div class="rf-versus">
-            <div><span>${m.seat === 'host' ? 'Kamu (host)' : 'Kamu (tamu)'}</span><strong>${esc(me.avatar)} ${esc(me.name)}</strong><small>${bestT1 ? fmtMs(bestT1) + ' rata-rata T1' : 'Belum ada rekor'}</small></div>
+        raw.paint('');
+        const both = m.ready.host && m.ready.guest;
+        self.dm.show({
+          sig: `lobby:${m.code}:${!!opp}:${m.ready.host}:${m.ready.guest}`,
+          title: m.seat === 'host' ? '⚔️ Room Dibuat!' : `⚔️ Room ${esc(m.code)}`,
+          body: `${m.seat === 'host' ? roomCodeBlock(m.code) : ''}
+            <div class="rf-versus"><div><span>Kamu</span><strong>${esc(me.avatar)} ${esc(me.name)}</strong><small>${bestT1 ? fmtMs(bestT1) + ' rata-rata T1' : 'Belum ada rekor'}</small></div>
             <span class="rf-vs" aria-hidden="true">VS</span>
             <div><span>Lawan</span><strong>${esc(opp ? (opp.avatar ?? '') + ' ' + opp.name : '—')}</strong><small>${opp ? 'Bergabung' : 'Belum bergabung'}</small></div></div>
-          <div class="rf-actions"><button class="btn btn--primary btn--lg" type="button" data-rf-ready ${opp && !m.ready[m.seat] ? '' : 'disabled'}>${m.ready[m.seat] ? 'Siap ✓' : 'Siap'}</button>
-          <button class="btn btn--ghost" type="button" data-rf-leave>Keluar room</button></div></section>`);
+            ${spinner(text + (both ? '. Segera dimulai...' : '...'))}`,
+          footer: `${btn(m.ready[m.seat] ? 'Siap ✓' : 'Siap', `data-rf-ready${opp && !m.ready[m.seat] ? '' : ' disabled'}`, 'success')}${btn(m.seat === 'host' ? 'Batal' : 'Keluar', 'data-rf-leave', 'danger')}`
+        });
       },
       practice(done) {
-        h.paint(`<section class="panel rf-result"><p class="kicker">Latihan sebelum duel pertama</p><h2>Satu percobaan, tidak dihitung</h2></section>${arenaShell('<span class="rf-wait">TUNGGU</span>')}`);
-        h.runTrial({ type: 'T1', round: 1, seed: 'latihan', offset: prefs().calibration }, () => done());
+        h.paint('');
+        const cd = qoCountdown(); raw.addCleanup(() => cd.cancel());
+        void cd.done.then((ok) => {
+          if (!ok || self.left) return;
+          h.paint(`<section class="panel rf-result"><p class="kicker">Latihan sebelum duel pertama</p><h2>Satu percobaan, tidak dihitung</h2></section>${arenaShell('<span class="rf-wait">TUNGGU</span>')}`);
+          h.runTrial({ type: 'T1', round: 1, seed: 'latihan', offset: prefs().calibration }, () => done());
+        });
       },
       cardPicker(used, round, pick) {
         self.pick = pick;
@@ -225,15 +240,18 @@ class DuelCtl {
         const me = store.profile();
         if (won) {
           audio.win();
-          void store.addDuelWin('refleks', me.name, me.avatar).then((s) => { self.winNote = s.ok ? 'Kemenangan tercatat di papan duel.' : s.skipped ? '' : `Kemenangan tersimpan lokal. Papan global gagal: ${s.reason}`; const n = h.host.querySelector('[data-rf-winnote]'); if (n) n.textContent = self.winNote; });
+          void store.addDuelWin('refleks', me.name, me.avatar).then((s) => { self.winNote = s.ok ? 'Kemenangan tercatat di papan duel.' : s.skipped ? '' : `Kemenangan tersimpan lokal. Papan global gagal: ${s.reason}`; const n = document.querySelector('[data-rf-winnote]'); if (n) n.textContent = self.winNote; });
         } else if (winner !== 'draw') audio.lose();
         const mine = m.seat === 'host' ? m.scores.host : m.scores.guest, theirs = m.seat === 'host' ? m.scores.guest : m.scores.host;
         store.recordActivity({ game: 'refleks', label: 'Duel ' + MODE_INFO[m.mode].name, value: `${mine} – ${theirs}` });
-        h.paint(`<section class="panel rf-result"><p class="kicker">Hasil pertandingan</p>
-          <h2>${winner === 'draw' ? 'Seri' : won ? 'Kamu menang!' : 'Lawan menang'}</h2>
-          <p>Kamu ${mine} – ${theirs} ${esc(self.oppName())}${info.wo ? ' · menang WO: lawan terputus atau keluar' : ''}</p>
-          <p class="tiny muted" data-rf-winnote role="status"></p>
-          <div class="rf-actions"><button class="btn btn--primary" type="button" data-rf-rematch ${info.wo ? 'disabled' : ''}>Rematch</button><button class="btn btn--ghost" type="button" data-rf-leave>Keluar</button></div></section>`);
+        raw.paint('');
+        const iw = winner === m.seat;
+        const banner = info.wo ? '🏆 Lawan terputus, kamu menang' : winner === 'draw' ? '🤝 Seri' : iw ? '🏆 GG, kamu menang' : `😅 ${self.oppName()} Menang`;
+        self.dm.show({
+          sig: `final:${m.code}`, title: '⚔️ Hasil Duel',
+          body: resultBody(banner, iw, resultCard(me.avatar, me.name, 'Kamu', `${mine} ronde`, iw), resultCard('👤', self.oppName(), 'Lawan', `${theirs} ronde`, !iw && winner !== 'draw')) + '<p class="duel-waiting-text" data-rf-winnote role="status"></p>',
+          footer: `${btn('🔁 Main Lagi', `data-rf-rematch${info.wo ? ' disabled' : ''}`, 'secondary')}${btn('🏠 Lobi', 'data-rf-leave')}`
+        });
       },
       foot: (msg) => h.foot(msg),
       notify: (kind, title, msg) => toast({ type: kind === 'info' ? 'info' : kind === 'error' ? 'error' : 'warning', title, msg }),
@@ -258,7 +276,7 @@ class DuelCtl {
     if (t.hasAttribute('data-rf-ready')) { this.match?.sendReady(); return; }
     if (t.hasAttribute('data-rf-card')) { const f = this.pick; if (f) { this.pick = null; f((t.dataset.rfCard || null) as CardId | null); } return; }
     if (t.hasAttribute('data-rf-rematch')) { void this.rematch(); return; }
-    if (t.hasAttribute('data-rf-leave')) { this.destroy(true); this.picker(); return; }
+    if (t.hasAttribute('data-rf-leave')) { this.destroy(true); const hb = document.createElement('button'); hb.setAttribute('data-rf-home', ''); hb.hidden = true; this.h.host.appendChild(hb); hb.click(); hb.remove(); return; }
   }
 }
 const activeCtl = new WeakMap<AbortController, DuelCtl>();

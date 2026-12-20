@@ -99,7 +99,11 @@ function openSheet(host: HTMLElement, b: Bound, name: Name): void {
   let s: Sheet | undefined;
   if (name === 'help') s = b.opts.help ? { title: '📚 ' + b.opts.help.title, html: b.opts.help.html, footer: '<button type="button" class="btn-playful btn-playful-primary" data-lobby-close>Oke, paham</button>' } : undefined;
   else if (name === 'create') s = b.opts.duelCreate?.();
-  else if (name === 'join') s = b.opts.duelJoin?.();
+  else if (name === 'join') {
+    s = b.opts.duelJoin?.();
+    /* Bentuk formulir sama dengan Gabung Room Game 1–3 */
+    if (s) s = { ...s, html: s.html.replace(/<label class="su-formlabel" for="(\w+)">Kode room<input /, '<label class="save-record-label" for="$1">Kode Room</label><input class="form-control playful-input duel-code-input" ').replace('<div class="rf-join"><label for="rfCodeL">Kode room</label><input ', '<div><label class="save-record-label" for="rfCodeL">Kode Room</label><input class="form-control playful-input duel-code-input" ').replace('</label><div class="', '<div class="').replace(/class="btn btn--primary"/g, 'class="btn-playful btn-playful-success"') };
+  }
   else if (name === 'duel' && b.opts.duelCreate) s = duelChoice();
   else s = b.opts[name]?.();
   if (!s) return;

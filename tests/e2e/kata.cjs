@@ -16,7 +16,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await p.goto(URL); await p.waitForSelector('.cards');
   ok('hub: kartu Kata siap', (await p.locator('a.card[data-go="kata"]').count()) === 1 && (await p.locator('a.card[data-go="kata"].is-soon').count()) === 0);
   await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', 'Rina');
-  await p.click('.modal [data-i="1"]'); await p.waitForFunction(() => document.querySelector('.chip')?.textContent.includes('Rina'));
+  await p.click('.modal [data-yes], .modal [data-i="1"]'); await p.waitForFunction(() => document.querySelector('.chip')?.textContent.includes('Rina'));
   await p.click('a[data-go="kata"]'); await p.waitForSelector('[data-lobby-root]');
   ok('lobi: judul Katakunci', /Katakunci/.test(await p.locator('.lobby__title').innerText()));
   ok('lobi: tema kata', (await p.evaluate(() => document.documentElement.dataset.theme)) === 'kata');
@@ -40,15 +40,15 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await p.keyboard.press('Escape');
 
   // Solo 4 huruf
-  await p.click('[data-ka="mulai"][data-v="4"]'); await p.waitForSelector('.ka-board');
+  await p.click('[data-ka="mulai"][data-v="4"]'); await p.waitForSelector('.ka-board'); await p.waitForTimeout(3800);
   ok('solo 4: baris x kolom', (await p.locator('.ka-row').first().locator('.ka-tile').count()) === 4, String(await p.locator('.ka-row').count()));
   await p.click('[data-exit]'); await p.waitForSelector('.modal', { timeout: 3000 });
-  ok('keluar saat bermain: dialog konfirmasi', /Hentikan|Keluar/.test(await p.locator('.modal').innerText()));
-  await p.click('.modal [data-i="1"]'); await p.waitForSelector('[data-lobby-root]', { timeout: 4000 });
+  ok('keluar saat bermain: dialog konfirmasi', /Hentikan|keluar/i.test(await p.locator('.modal').innerText()));
+  await p.click('.modal [data-yes], .modal [data-i="1"]'); await p.waitForSelector('[data-lobby-root]', { timeout: 4000 });
   ok('keluar saat bermain: kembali ke LOBI (bukan Hub)', (await p.locator('.cards').count()) === 0 && (await p.locator('[data-lobby-root]').count()) === 1 && /kata/.test(await p.evaluate(() => location.hash)));
 
   // Solo 5 huruf: kata tidak valid lalu 6 salah
-  await p.click('[data-ka="mulai"][data-v="5"]'); await p.waitForSelector('.ka-board');
+  await p.click('[data-ka="mulai"][data-v="5"]'); await p.waitForSelector('.ka-board'); await p.waitForTimeout(3800);
   ok('solo 5: 6 baris x 5 kolom', (await p.locator('.ka-row').count()) === 6 && (await p.locator('.ka-row').first().locator('.ka-tile').count()) === 5);
   await p.keyboard.type('zzzzz'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
   ok('kata tidak valid: tidak memakai percobaan', (await p.locator('.ka-tile.is-H, .ka-tile.is-K, .ka-tile.is-A').count()) === 0);
@@ -61,14 +61,14 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   for (let i = 0; i < 3; i++) await p.keyboard.press('Backspace');
   const salah = ['abadi', 'abaka', 'abang', 'abdul', 'abjad', 'abses'].filter((w) => W.valid['5'].includes(w));
   for (const w of salah) { await p.keyboard.type(w); await p.keyboard.press('Enter'); await p.waitForTimeout(150); }
-  await p.waitForSelector('.ka-result', { timeout: 6000 });
-  ok('solo: layar hasil', /Orbit tercapai|Bahan bakar habis/.test(await p.locator('.ka-result').innerText()));
+  await p.waitForSelector('.modal .end-game-stat', { timeout: 6000 });
+  ok('solo: layar hasil', /Selesai|Bahan bakar habis/.test(await p.locator('.modal').innerText()));
   await p.waitForTimeout(700);
   const rk = await keys(p, 'kata_records/');
   ok('solo: 1 dokumen kata_records', rk.length === 1, String(rk.length));
   if (rk.length) { const d = await doc(p, rk[0].slice(7)); ok('solo: field & mode sah', d.mode === 'Latihan bebas' && d.panjang === 5 && d.score >= 0 && d.score <= 200 && typeof d.menang === 'boolean', JSON.stringify(d)); }
   ok('tanpa penyimpanan data game di localStorage asli aplikasi', await p.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith('fakefs:')).length === 0), await p.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith('fakefs:')).join(',')));
-  await p.click('[data-exit]'); await p.waitForSelector('[data-lobby-root]');
+  await p.click('.modal [data-dash]'); await p.waitForSelector('[data-lobby-root]');
   ok('hasil → tombol kembali ke lobi', (await p.locator('.cards').count()) === 0);
   await p.click('[data-lb-mode="duel"]'); await p.waitForTimeout(300);
   ok('papan DUEL: tab kategori tersembunyi', await p.evaluate(() => document.querySelector('[data-lb-tabset]').hidden));

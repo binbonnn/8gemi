@@ -34,6 +34,10 @@ export interface EndOpts {
   /** Tombol tambahan (mis. Bagikan): [label, handler]. */
   more?: [string, () => void][];
   alive?: () => boolean;
+  /** false = kalah/gagal: tanpa insight peringkat dan tanpa tombol simpan. */
+  won?: boolean;
+  /** false = papan tidak ada (mode tanpa leaderboard): tanpa insight peringkat. */
+  insight?: boolean;
 }
 
 function insightMs(key: string, cand: BoardRow, rows: BoardRow[]): Insight {
@@ -80,17 +84,19 @@ export async function endScreen(o: EndOpts): Promise<QoModal | null> {
   try { rows = o.rows ? await o.rows() : enabled() ? await fetchBoard(o.boardKey) : []; } catch { rows = []; }
   if (o.alive && !o.alive()) return null;
   const guest = !store.isRegistered();
+  const lost = o.won === false;
   const ins = o.unit === 'ms' ? insightMs(o.boardKey, o.cand, rows) : insightScore(o.boardKey, o.cand, rows);
   if (guest || !o.save) ins.details = ins.details.filter((d) => d.icon !== '💾');
-  audio[ins.qualifies ? 'win' : 'lose']();
-  if (ins.qualifies) qoConfetti();
-  const canSave = !guest && !!o.save;
+  const good = !lost && (o.insight === false || ins.qualifies);
+  audio[good ? 'win' : 'lose']();
+  if (good) qoConfetti();
+  const canSave = !guest && !!o.save && !lost;
   const label = o.saveLabel ?? '💾 Simpan Skor';
   const stats = o.stats.map(([ic, lb, v], i) => `<div class="end-game-stat${i === 0 ? ' end-game-stat-main' : ''}">${ic} ${esc(lb)}: <span>${esc(v)}</span></div>`).join('');
   let saved = false;
   const m = qoModal({
     title: o.title ?? '🏁 Selesai!', static: true, closeButton: false, bodyCls: 'text-center', footerCls: 'flex-wrap justify-content-center gap-2',
-    body: `${stats}${insightHtml(ins)}${o.extra ?? ''}`,
+    body: `${stats}${lost || o.insight === false ? '' : insightHtml(ins)}${o.extra ?? ''}`,
     footer: `${canSave ? `<button type="button" class="btn-playful btn-playful-success" data-save>${label}</button>` : ''}
       ${(o.more ?? []).map(([l], i) => `<button type="button" class="btn-playful btn-playful-outline" data-more="${i}">${esc(l)}</button>`).join('')}
       <button type="button" class="btn-playful btn-playful-secondary" data-again>🔁 Main Lagi</button>

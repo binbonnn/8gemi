@@ -7,7 +7,7 @@ const ls = (p, k) => p.evaluate((k) => JSON.parse(localStorage.getItem('fakefs:'
 const keys = (p, pre) => p.evaluate((pre) => Object.keys(localStorage).filter((k) => k.startsWith('fakefs:' + pre)), pre);
 async function profile(p, name) {
   await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', name);
-  await p.click('.modal [data-i="1"]'); await p.waitForFunction((n) => document.querySelector('.chip')?.textContent.includes(n), name);
+  await p.click('.modal [data-yes], .modal [data-i="1"]'); await p.waitForFunction((n) => document.querySelector('.chip')?.textContent.includes(n), name);
 }
 const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
 const word = async (p, code, type, pick) => { // baca kata dari dokumen room palsu (hanya untuk tes)
@@ -23,13 +23,13 @@ const WRONG = ['abadi', 'abaka', 'abang', 'abdul', 'abjad', 'abses'];
   await profile(A, 'Anto'); await profile(B, 'Budi');
   const open = async (mode) => { for (const p of [A, B]) { await p.click('[data-ka="home"]').catch(() => {}); if (!(await p.locator(`[data-ka="${mode}"]`).count())) { await p.click('a[data-go="kata"]'); } await p.waitForSelector(`[data-ka="${mode}"]`); await p.click(`[data-ka="${mode}"]`); await p.waitForSelector('[data-ka="buat-room"]'); } };
   const lobby = async () => {
-    await A.click('[data-lobby="duel"]'); await A.click('[data-lobby="create"]'); await A.click('[data-ka="buat"][data-v="5"]'); await A.waitForSelector('.ka-code');
-    const code = (await A.locator('.ka-code').innerText()).trim(); ok('kode room 5 karakter', /^[A-Z0-9]{5}$/.test(code), code);
+    await A.click('[data-lobby="duel"]'); await A.click('[data-lobby="create"]'); await A.click('[data-ka="buat"][data-v="5"]'); await A.waitForSelector('#duelRoomCodeDisplay');
+    const code = (await A.locator('#duelRoomCodeDisplay').innerText()).trim(); ok('kode room 5 karakter', /^[A-Z0-9]{5}$/.test(code), code);
     await B.click('[data-lobby="duel"]'); await B.click('[data-lobby="join"]');
     await B.fill('#kaKodeL', 'x'); await B.click('[data-ka="gabung"]');
     ok('kode tidak valid ditolak', (await B.locator('[data-ka="gabung"]').count()) === 1);
     await B.fill('#kaKodeL', code.toLowerCase()); await B.click('[data-ka="gabung"]');
-    await A.waitForFunction(() => /bergabung|siap/i.test(document.querySelector('.ka-lobby h2')?.textContent || '') && !/Menunggu pasangan bergabung/.test(document.querySelector('.ka-lobby h2').textContent), null, { timeout: 8000 });
+    await A.waitForSelector('[data-ka="siap"]:not([disabled])', { timeout: 8000 });
     await A.click('[data-ka="siap"]'); await B.waitForSelector('[data-ka="siap"]:not([disabled])'); await B.click('[data-ka="siap"]');
     return code;
   };
@@ -53,13 +53,13 @@ const WRONG = ['abadi', 'abaka', 'abang', 'abdul', 'abjad', 'abses'];
     await B.waitForFunction(() => document.querySelectorAll('.ka-opponent .ka-tile.is-H').length >= 5, null, { timeout: 6000 });
     ok(`ronde ${r}: B melihat status A (tanpa huruf)`, (await B.locator('.ka-opponent .ka-tile__letter').allInnerTexts()).every((t) => t === ''));
     for (const w of WRONG.filter((x) => x !== ans)) { await typeWord(B, w); await B.waitForTimeout(80); }
-    await A.waitForFunction(() => /Ronde \d|Hasil akhir/.test(document.querySelector('.ka-result .kicker')?.textContent || ''), null, { timeout: 10000 });
-    await B.waitForFunction(() => /Ronde \d|Hasil akhir/.test(document.querySelector('.ka-result .kicker')?.textContent || ''), null, { timeout: 10000 });
+    await A.waitForFunction(() => /Ronde \d|Hasil Duel/.test(document.querySelector('.modal .modal-title')?.textContent || ''), null, { timeout: 10000 });
+    await B.waitForFunction(() => /Ronde \d|Hasil Duel/.test(document.querySelector('.modal .modal-title')?.textContent || ''), null, { timeout: 10000 });
     if (r < 3) { ok(`ronde ${r}: kata belum dibuka`, !/[A-Z]{5}/.test(await A.locator('.ka-answer').innerText().catch(() => ''))); await A.click('[data-ka="lanjut-ronde"]'); }
-    else finalA = await A.locator('.ka-result h2').innerText();
+    else finalA = await A.locator('.modal .duel-winner-banner').innerText();
   }
-  const tb = await B.locator('.ka-result h2').innerText();
-  ok('hasil akhir konsisten: A menang, B kalah', /Kamu menang/.test(finalA) && /Kamu kalah/.test(tb), `${finalA} | ${tb}`);
+  const tb = await B.locator('.modal .duel-winner-banner').innerText();
+  ok('hasil akhir konsisten: A menang, B kalah', /Kamu menang/i.test(finalA) && /Kamu kalah/i.test(tb), `${finalA} | ${tb}`);
   ok('kata terakhir dibuka di kedua sisi', /^[A-Z]{5}$/.test((await A.locator('.ka-answer').innerText()).trim()) && (await A.locator('.ka-answer').innerText()) === (await B.locator('.ka-answer').innerText()));
   await A.waitForTimeout(800);
   const wins = await keys(A, 'kata_duel_wins/');
@@ -68,7 +68,7 @@ const WRONG = ['abadi', 'abaka', 'abang', 'abdul', 'abjad', 'abses'];
   ok('hasil Sandi tanpa overflow', !(await overflow(A)) && !(await overflow(B)));
   // rematch
   await A.click('[data-ka="rematch"]');
-  await A.waitForSelector('.ka-lobby .ka-code'); await B.waitForFunction((c) => { const e = document.querySelector('.ka-code'); return e && e.textContent.trim() !== c; }, code, { timeout: 10000 });
+  await A.waitForSelector('#duelRoomCodeDisplay'); await B.waitForFunction((c) => { const t = document.querySelector('.modal .modal-title')?.textContent || ''; return /Room [A-Z0-9]{5}/.test(t) && !t.includes(c); }, code, { timeout: 10000 });
   ok('rematch: B pindah ke room baru', true);
 
   ok('tanpa galat konsol', errs.length === 0, errs.join(' | ').slice(0, 400));

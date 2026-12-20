@@ -24,7 +24,7 @@ const AUD = () => {
       await p.addInitScript((f) => { document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = f + 'px'; }); }, f);
       await p.goto(URL); await p.waitForSelector('.cards');
     }
-    for (const [p, n] of [[A, 'Anto'], [B, 'Budi']]) { await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', n); await p.click('.modal [data-i="1"]'); await p.waitForFunction((n) => document.querySelector('.chip')?.textContent.includes(n), n); }
+    for (const [p, n] of [[A, 'Anto'], [B, 'Budi']]) { await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', n); await p.click('.modal [data-yes], .modal [data-i="1"]'); await p.waitForFunction((n) => document.querySelector('.chip')?.textContent.includes(n), n); }
     const audit = async (p, label) => { await p.waitForTimeout(500); const r = await p.evaluate(AUD); const bad = r.sx > 1 || r.out.length || r.small.length; (bad ? fails : log).push(`${bad ? 'FAIL' : 'OK  '} ${w}x${h} f${f} ${label} sx=${r.sx} out=${r.out} kecil=${r.small}`); };
     const go = async (mode) => { for (const p of [A, B]) { await p.click('a[data-go="susun"]'); await p.waitForSelector('[data-v="' + mode + '"]'); await p.click('[data-v="' + mode + '"]'); await p.waitForSelector('[data-su="net-buat"]'); } };
     const lobby = async (aud) => {

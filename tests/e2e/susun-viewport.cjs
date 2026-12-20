@@ -13,12 +13,12 @@ const log = [], fails = [];
     p.on('pageerror', (e) => errs.push(String(e)));
     await p.addInitScript((f) => { document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = f + 'px'; }); }, f);
     await p.goto(URL); await p.waitForSelector('.cards');
-    await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', 'Rina'); await p.click('.modal [data-i="1"]');
+    await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', 'Rina'); await p.click('.modal [data-yes], .modal [data-i="1"]');
     await p.waitForFunction(() => document.querySelector('.chip')?.textContent.includes('Rina'));
     const audit = async (label) => {
       const r = await p.evaluate(() => {
         const de = document.documentElement, vw = de.clientWidth;
-        const out = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && cs.position !== 'fixed' && !e.closest('.orbs') && (r.right > vw + 1 || r.left < -1); }).slice(0, 3).map((e) => e.className || e.tagName);
+        const out = [...document.querySelectorAll('body *')].filter((e) => { if (e.closest('.confetti-piece,.countdown-number') || /confetti-piece|countdown-number/.test(e.className)) return false; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && cs.position !== 'fixed' && !e.closest('.orbs') && (r.right > vw + 1 || r.left < -1); }).slice(0, 3).map((e) => e.className || e.tagName);
         const small = [...document.querySelectorAll('button,.btn,a.btn,input,[role=button]')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).visibility !== 'hidden' && (r.height < 43.5 || r.width < 43.5); }).slice(0, 3).map((e) => e.className || e.tagName);
         return { sx: de.scrollWidth - vw, out, small };
       });
@@ -30,8 +30,8 @@ const log = [], fails = [];
     const tiles = await p.locator('.su-tile').count();
     for (let i = 0; i < 3; i++) await p.click(`.su-tile >> nth=${i}`);
     await p.keyboard.press('Enter'); await p.waitForTimeout(600); await audit('main-tolak');
-    await p.clock.fastForward(95000); await p.waitForSelector('.su-result', { timeout: 8000 }); await audit('hasil');
-    await p.click('[data-su="home"]'); await p.waitForSelector('[data-lobby-root]'); await audit('lobi lagi');
+    await p.clock.fastForward(95000); await p.waitForSelector('.modal .end-game-stat', { timeout: 8000 }); await audit('hasil');
+    await p.click('.modal [data-dash]'); await p.waitForSelector('[data-lobby-root]'); await audit('lobi lagi');
     await p.click('[data-lobby="solo"]'); await audit('lembar solo'); await p.keyboard.press('Escape'); await p.click('[data-lobby="settings"]'); await audit('lembar setting'); await p.keyboard.press('Escape');
     if (!tiles) fails.push('FAIL tanpa ubin');
     if (errs.length) fails.push(`FAIL ${w}x${h} f${f} error ${errs[0]}`);

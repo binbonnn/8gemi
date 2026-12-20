@@ -1,5 +1,6 @@
 import { enabled as cloudEnabled } from '../../core/cloud';
 import { store } from '../../core/store';
+import { DuelModals, btn, resultBody, resultCard, roomCodeBlock, spinner } from '../../core/duelui';
 import { toast } from '../../core/ui';
 import { copyText, esc } from '../../core/util';
 import { MsgRoom, CODE_RE, type NetDoc, type Seat } from '../../engine/net';
@@ -37,15 +38,18 @@ class DuelCtl {
   private m: KataMatch | null = null;
   private left = false; private rematching = false; private pendingSeat: Seat | null = null;
   private iv: ReturnType<typeof setInterval> | null = null;
+  private dm: DuelModals;
   private sig = ''; private quiet = false; private unType: (() => void) | null = null;
 
   constructor(private h: KataHost, private mode: KMode, private panjang = 5) {
+    this.dm = new DuelModals(h.host);
     h.addCleanup(() => this.destroy(true));
     if (!bound.has(h.ac)) { bound.add(h.ac); h.host.addEventListener('click', (e) => active.get(h.ac)?.onClick(e), { signal: h.ac.signal }); }
     active.set(h.ac, this);
   }
 
   destroy(leave: boolean): void {
+    this.dm.hide();
     if (this.iv) clearInterval(this.iv); this.iv = null;
     this.unType?.(); this.unType = null;
     this.m?.dispose(); this.m = null;
@@ -122,6 +126,7 @@ class DuelCtl {
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-ka]'); const m = this.m;
     if (!t || (t as HTMLButtonElement).disabled) return;
     const a = t.dataset.ka, v = t.dataset.v ?? '';
+    if (a === 'home') { this.destroy(true); return; }
     if (a === 'diam') { const on = !kataPrefs().diam; putKata({ diam: on }); t.classList.toggle('is-active', on); t.setAttribute('aria-pressed', String(on)); t.textContent = on ? 'Aktif' : 'Mati'; return; }
     if (a === 'buat-room') { void this.create(); return; }
     if (a === 'gabung-room') { const raw = (this.h.host.querySelector<HTMLInputElement>('#kaKode')?.value ?? '').toUpperCase().trim(); if (!CODE_RE.test(raw)) { toast({ type: 'warning', title: 'Kode salah', msg: 'Kode room harus 5 karakter huruf/angka.' }); return; } void this.join(raw); return; }
@@ -202,23 +207,53 @@ class DuelCtl {
       return;
     }
     this.sig = sig;
-    if (m.layar === 'lobby') return this.h.paint(this.lobbyHTML(m));
-    if (m.layar === 'gone') return this.h.paint(`<section class="panel ka-result"><p class="kicker">${NAME[m.mode]}</p><h2>Pasangan keluar</h2><p>Pasangan keluar dari room. Duel dihentikan.</p><div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="home">Keluar</button></div></section>`);
-    if (m.layar === 'result') return this.h.paint(m.mode === 'sandi' ? this.sandiResultHTML(m) : this.coopResultHTML(m));
+    if (m.layar === 'lobby' || m.layar === 'gone' || m.layar === 'result') { this.h.paint(''); return this.modal(m); }
+    this.dm.hide();
     if (m.layar === 'wait') return this.h.paint(`${this.playHTML(m)}<p class="note ka-wait" role="status">Menunggu ${esc(this.who(m.opp))} menyelesaikan ronde…</p>`);
     this.h.paint(this.playHTML(m) + (this.quiet ? '<p class="note ka-wait" role="status">Pasangan tidak merespons lebih dari 20 detik. Kamu bisa menunggu atau keluar.</p>' : ''));
     this.typed();
   }
-  private lobbyHTML(m: KataMatch): string {
-    const me = store.profile(), both = m.ready.host && m.ready.guest;
-    const text = both ? 'Kedua pemain siap' : m.hasGuest ? (m.ready[m.seat] ? 'Menunggu pasangan siap' : 'Pasangan sudah bergabung') : 'Menunggu pasangan bergabung';
-    return `<section class="panel ka-lobby"><p class="kicker">Room ${esc(m.code)} · ${NAME[m.mode]}</p><h2 role="status">${esc(text)}</h2>
-      <div class="ka-code" aria-label="Kode room ${esc(m.code.split('').join(' '))}">${esc(m.code)}</div>
-      <button class="btn btn--ghost" type="button" data-ka="salin">Salin kode</button>
-      <div class="ka-seats"><div><span>${m.seat === 'host' ? 'Kamu (tuan rumah)' : 'Kamu (tamu)'}</span><strong>${esc(me.avatar)} ${esc(me.name)}</strong></div>
-      <div><span>Pasangan</span><strong>${m.hasGuest || m.seat === 'guest' ? esc(this.who(m.opp)) : '—'}</strong></div></div>
-      ${m.mode === 'coop' ? `<p class="tiny muted">${m.diam ? 'Sandi Diam aktif: tanpa Usul.' : 'Pasangan bisa mengusulkan kata saat giliranmu.'}</p>` : ''}
-      <div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="siap"${m.hasGuest && !m.ready[m.seat] ? '' : ' disabled'}>${m.ready[m.seat] ? 'Siap ✓' : 'Siap bermain'}</button><button class="btn btn--ghost" type="button" data-ka="home">Keluar room</button></div></section>`;
+  private modal(m: KataMatch): void {
+    const me = store.profile();
+    if (m.layar === 'gone') {
+      this.dm.show({ sig: 'gone', title: '🚪 Lawan Keluar', body: `<p>Pasangan keluar dari room. Duel dihentikan.</p>`, footer: btn('🏠 Lobi', 'data-ka="home"', 'success') });
+      return;
+    }
+    if (m.layar === 'lobby') {
+      const both = m.ready.host && m.ready.guest;
+      const text = both ? 'Kedua pemain siap' : m.hasGuest ? (m.ready[m.seat] ? 'Menunggu pasangan siap' : 'Pasangan sudah bergabung') : 'Menunggu pasangan bergabung';
+      const opp = m.hasGuest || m.seat === 'guest';
+      this.dm.show({
+        sig: `lobby:${m.code}:${opp}:${m.ready.host}:${m.ready.guest}:${m.diam}`,
+        title: m.seat === 'host' ? '⚔️ Room Dibuat!' : `⚔️ Room ${esc(m.code)}`,
+        body: `${m.seat === 'host' ? roomCodeBlock(m.code) : ''}
+          <p>${esc(NAME[m.mode])}</p>
+          <div class="rf-versus"><div><span>Kamu</span><strong>${esc(me.avatar)} ${esc(me.name)}</strong></div><span class="rf-vs" aria-hidden="true">VS</span><div><span>Pasangan</span><strong>${opp ? esc(this.who(m.opp)) : '—'}</strong></div></div>
+          ${m.mode === 'coop' ? `<p class="tiny muted">${m.diam ? 'Sandi Diam aktif: tanpa Usul.' : 'Pasangan bisa mengusulkan kata saat giliranmu.'}</p>` : ''}
+          ${spinner(text + (both ? '. Segera dimulai...' : '...'))}`,
+        footer: `${btn(m.ready[m.seat] ? 'Siap ✓' : 'Siap', `data-ka="siap"${m.hasGuest && !m.ready[m.seat] ? '' : ' disabled'}`, 'success')}${btn(m.seat === 'host' ? 'Batal' : 'Keluar', 'data-ka="home"', 'danger')}`
+      });
+      return;
+    }
+    if (m.mode === 'sandi') {
+      const r = m.sandiRes!, iw = r.skor[m.seat] > r.skor[m.opp], draw = r.skor.host === r.skor.guest;
+      const banner = r.final ? (draw ? '🤝 Seri!' : iw ? '🏆 Kamu Menang!' : '😅 Kamu Kalah') : `Ronde ${r.ronde} selesai`;
+      this.dm.show({
+        sig: `sandi:${r.ronde}:${r.final}:${r.skor.host}:${r.skor.guest}`,
+        title: r.final ? '⚔️ Hasil Duel' : `⚔️ Ronde ${r.ronde}`,
+        body: resultBody(banner, iw && !draw, resultCard(me.avatar, me.name, 'Kamu', `${r.skor[m.seat]} poin`, iw && !draw), resultCard('👤', this.who(m.opp), 'Pasangan', `${r.skor[m.opp]} poin`, !iw && !draw))
+          + (r.final && r.kata ? `<p class="ka-answer">${esc(r.kata.toUpperCase())}</p>` : '<p class="muted">Kata rahasia dibuka setelah ronde terakhir.</p>'),
+        footer: r.final ? `${btn('🔁 Main Lagi', 'data-ka="rematch"', 'success')}${btn('🏠 Lobi', 'data-ka="home"')}`
+          : `${m.seat === 'host' ? btn(`Lanjut ronde ${r.ronde + 1}`, 'data-ka="lanjut-ronde"', 'success') : btn('Menunggu tuan rumah…', 'disabled', 'secondary')}${btn('🏠 Lobi', 'data-ka="home"')}`
+      });
+      return;
+    }
+    const r = m.coopRes!;
+    this.dm.show({
+      sig: `coop:${r.total}:${r.bintang}`, title: '🤝 Hasil Co-op',
+      body: `<div class="duel-winner-banner is-win" aria-label="${r.bintang} dari 3 bintang">${'★'.repeat(r.bintang)}${'☆'.repeat(3 - r.bintang)}</div><p>Total ${r.total} percobaan untuk 3 kata.${r.gagal ? ' Ada kata yang tidak selesai.' : ''}</p>`,
+      footer: `${btn('🔁 Main Lagi', 'data-ka="rematch"', 'success')}${btn('🏠 Lobi', 'data-ka="home"')}`
+    });
   }
   private miniBoard(m: KataMatch, rows: K.Mark[][], label: string): string {
     return gridHTML({ rows: rows.map((s) => ({ kata: '', status: s })), maks: m.maks, panjang: m.panjang, input: '', small: true, hideLetters: true, label });
@@ -236,18 +271,5 @@ class DuelCtl {
       if (m.isMyTurn && m.usul.length) side += `<div class="ka-suggest__list">${m.usul.map((u) => `<div class="ka-suggest__item"><strong>${esc(u.kata.toUpperCase())}</strong><button class="btn btn--ghost" type="button" data-ka="terima" data-v="${esc(u.id)}">Terima</button><button class="btn btn--ghost" type="button" data-ka="abaikan" data-v="${esc(u.id)}">Abaikan</button></div>`).join('')}</div>`;
     }
     return head + board + (mine ? entryHTML(m.input, m.panjang) + keyboardHTML(m.rows, null, false) : '') + side;
-  }
-  private sandiResultHTML(m: KataMatch): string {
-    const r = m.sandiRes!, win = r.skor[m.seat] > r.skor[m.opp], draw = r.skor.host === r.skor.guest;
-    return `<section class="panel ka-result"><p class="kicker">${r.final ? 'Hasil akhir' : 'Ronde ' + r.ronde}</p><h2>${r.final ? (draw ? 'Seri' : win ? 'Kamu menang!' : 'Kamu kalah') : 'Ronde selesai'}</h2>
-      ${r.final && r.kata ? `<p class="ka-answer">${esc(r.kata.toUpperCase())}</p>` : '<p class="muted">Kata rahasia dibuka setelah ronde terakhir.</p>'}
-      <div class="stats"><div class="stat"><span>${esc(this.who('host'))}</span><strong>${r.skor.host}</strong><small>${Math.round(r.hasil.host.skor)} ronde ini</small></div><div class="stat"><span>${esc(this.who('guest'))}</span><strong>${r.skor.guest}</strong><small>${Math.round(r.hasil.guest.skor)} ronde ini</small></div></div>
-      <div class="ka-actions">${r.final ? '<button class="btn btn--primary" type="button" data-ka="rematch">Rematch</button>' : m.seat === 'host' ? `<button class="btn btn--primary" type="button" data-ka="lanjut-ronde">Lanjut ronde ${r.ronde + 1}</button>` : '<button class="btn btn--ghost" type="button" disabled>Menunggu tuan rumah…</button>'}<button class="btn btn--ghost" type="button" data-ka="home">Keluar</button></div></section>`;
-  }
-  private coopResultHTML(m: KataMatch): string {
-    const r = m.coopRes!;
-    return `<section class="panel ka-result"><p class="kicker">Co-op Bergantian</p><h2 aria-label="${r.bintang} dari 3 bintang">${'★'.repeat(r.bintang)}${'☆'.repeat(3 - r.bintang)}</h2>
-      <p class="muted">Total ${r.total} percobaan untuk 3 kata.${r.gagal ? ' Ada kata yang tidak selesai.' : ''}</p>
-      <div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="rematch">Main lagi</button><button class="btn btn--ghost" type="button" data-ka="home">Keluar</button></div></section>`;
   }
 }

@@ -1,10 +1,12 @@
 import { enabled as cloudEnabled } from '../../core/cloud';
 import { store } from '../../core/store';
+import { DuelModals, btn, resultBody, resultCard, roomCodeBlock, spinner } from '../../core/duelui';
+
 import { toast } from '../../core/ui';
 import { copyText, esc } from '../../core/util';
 import { MsgRoom, CODE_RE, type NetDoc, type Seat } from '../../engine/net';
 import * as S from './solo';
-import { barsHTML, boardHTML, clock, controlsHTML, entryHTML, foundHTML, jokerPickHTML, putStats, susunPrefs, terlewatHTML } from './render';
+import { barsHTML, boardHTML, clock, controlsHTML, entryHTML, foundHTML, jokerPickHTML, putStats, susunPrefs } from './render';
 import { EMOJI, SusunMatch, RONDE_N, type CoopRes, type Label, type SMode } from './match';
 import type { SusunHost } from './host';
 
@@ -40,11 +42,13 @@ class DuelCtl {
   private msg = ''; private msgTipe = ''; private aksi: { kata: string; alasan: string } | null = null; private flash = false; private shake = false; private bump = 0;
 
   constructor(private h: SusunHost, private mode: SMode, private ukuran = 7) {
+    this.dm = new DuelModals(h.host);
     h.addCleanup(() => this.destroy(true));
     if (!bound.has(h.ac)) { bound.add(h.ac); h.host.addEventListener('click', (e) => active.get(h.ac)?.onClick(e), { signal: h.ac.signal }); }
     active.set(h.ac, this);
   }
   destroy(leave: boolean): void {
+    this.dm.hide();
     if (this.iv) clearInterval(this.iv); this.iv = null;
     this.unInput?.(); this.unInput = null;
     this.m?.dispose(); this.m = null;
@@ -52,6 +56,7 @@ class DuelCtl {
     if (r) { if (leave && !this.left) { this.left = true; void r.leave().finally(() => r.close()); } else r.close(); }
     this.h.guard(false);
   }
+  private dm: DuelModals;
   private netError = (e: unknown): void => { toast({ type: 'error', title: 'Duel online', msg: (e as Error)?.message || 'Gagal terhubung ke room.' }); };
 
   picker(): void {
@@ -131,6 +136,7 @@ class DuelCtl {
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-su]'); const m = this.m;
     if (!t || (t as HTMLButtonElement).disabled) return;
     const a = t.dataset.su ?? '', v = t.dataset.v ?? '';
+    if (a === 'home') { this.destroy(true); return; }
     if (a === 'net-buat') { void this.create(); return; }
     if (a === 'net-gabung') { const raw = (this.h.host.querySelector<HTMLInputElement>('#suKode')?.value ?? '').toUpperCase().trim(); if (!CODE_RE.test(raw)) { toast({ type: 'warning', title: 'Kode salah', msg: 'Kode room harus 5 karakter huruf/angka.' }); return; } void this.join(raw); return; }
     if (!m) return;
@@ -215,25 +221,52 @@ class DuelCtl {
     const sig = JSON.stringify([m.layar, m.ronde, r?.kata.length, m.partner.length, r?.emas, m.lawan, m.ready, m.hasGuest, m.joker, m.jeda, m.reaksi.length, m.beber?.ronde, m.coopRes?.skorTotal, m.peerGone, this.quiet, this.bump, r?.skor, r?.streak]);
     if (sig === this.sig) { this.h.host.querySelectorAll('[data-su-time]').forEach((el) => { el.textContent = clock(m.sisaMs); el.classList.toggle('is-warning', m.sisaMs <= 10000); }); return; }
     this.sig = sig;
+    if (m.layar === 'lobby' || m.layar === 'gone' || m.layar === 'final' || m.layar === 'hasil') { this.h.paint(''); this.modal(m); return; }
+    this.dm.hide();
     switch (m.layar) {
-      case 'lobby': this.h.paint(this.lobbyHTML(m)); break;
-      case 'gone': this.h.paint(`<section class="su-result"><p class="kicker">${NAME[m.mode]}</p><h2>Duel dihentikan</h2><p>${esc(m.pesan || 'Pasangan keluar dari room.')}</p><div class="su-actions"><button class="btn btn--primary" type="button" data-su="home">Kembali</button></div></section>`); break;
       case 'beber': this.h.paint(this.beberHTML(m)); break;
-      case 'final': this.h.paint(this.finalHTML(m)); break;
-      case 'hasil': this.h.paint(this.hasilHTML(m)); break;
       case 'wait': this.h.paint(`<div class="su-wait" role="status"><span class="su-wait__spin" aria-hidden="true">◷</span><p>${m.mode === 'race' && m.selesai[m.seat] ? `Ronde ${m.ronde} selesai. Menunggu ${esc(this.who(m.opp))}…` : m.mode === 'coop' ? 'Ronde selesai. Menunggu hasil tuan rumah…' : 'Ronde berikutnya segera dimulai…'}</p></div>`); break;
       default: this.h.paint(this.playHTML(m) + (this.quiet ? '<p class="su-note" role="status">Pasangan tidak merespons lebih dari 20 detik. Kamu bisa menunggu atau keluar.</p>' : '')); this.shake = false;
     }
   }
-  private lobbyHTML(m: SusunMatch): string {
-    const me = store.profile(), both = m.ready.host && m.ready.guest;
-    const text = both ? 'Kedua pemain siap' : m.hasGuest ? (m.ready[m.seat] ? 'Menunggu pasangan siap' : 'Pasangan sudah bergabung') : 'Menunggu pasangan bergabung';
-    return `<section class="su-lobby"><p class="kicker">Room ${esc(m.code)} · ${NAME[m.mode]}</p><h2 role="status">${esc(text)}</h2>
-      <div class="su-code" aria-label="Kode room ${esc(m.code.split('').join(' '))}">${esc(m.code)}</div>
-      <button class="btn btn--ghost" type="button" data-su="net-salin">Salin kode</button>
-      <div class="su-seats"><div class="stat"><span>${m.seat === 'host' ? 'Kamu (tuan rumah)' : 'Kamu (tamu)'}</span><strong>${esc(me.avatar)} ${esc(me.name)}</strong></div><div class="stat"><span>Pasangan</span><strong>${m.hasGuest || m.seat === 'guest' ? esc(this.who(m.opp)) : '—'}</strong></div></div>
-      ${m.mode === 'race' ? (m.isHost ? `<button class="su-toggle" type="button" data-su="net-joker" aria-pressed="${m.joker}">Joker di rak (satu ubin pengganti)</button>` : `<p class="su-note">Joker: ${m.joker ? 'aktif' : 'mati'} (diatur tuan rumah)</p>`) : '<p class="su-note">Tanpa Joker dan Petunjuk.</p>'}
-      <div class="su-actions"><button class="btn btn--primary" type="button" data-su="net-siap"${m.hasGuest && !m.ready[m.seat] ? '' : ' disabled'}>${m.ready[m.seat] ? 'Siap ✓' : 'Siap bermain'}</button><button class="btn btn--ghost" type="button" data-su="home">Keluar</button></div></section>`;
+  private modal(m: SusunMatch): void {
+    const me = store.profile(), lobi = btn('🏠 Lobi', 'data-su="home"');
+    if (m.layar === 'gone') {
+      this.dm.show({ sig: 'gone', title: '🚪 Lawan Keluar', body: `<p>${esc(m.pesan || 'Pasangan keluar dari room.')} Duel dihentikan.</p>`, footer: btn('🏠 Lobi', 'data-su="home"', 'success') });
+      return;
+    }
+    if (m.layar === 'lobby') {
+      const both = m.ready.host && m.ready.guest, opp = m.hasGuest || m.seat === 'guest';
+      const text = both ? 'Kedua pemain siap' : m.hasGuest ? (m.ready[m.seat] ? 'Menunggu pasangan siap' : 'Pasangan sudah bergabung') : 'Menunggu pasangan bergabung';
+      this.dm.show({
+        sig: `lobby:${m.code}:${opp}:${m.ready.host}:${m.ready.guest}:${m.joker}`,
+        title: m.seat === 'host' ? '⚔️ Room Dibuat!' : `⚔️ Room ${esc(m.code)}`,
+        body: `${m.seat === 'host' ? roomCodeBlock(m.code) : ''}
+          <p>${esc(NAME[m.mode])}</p>
+          <div class="rf-versus"><div><span>Kamu</span><strong>${esc(me.avatar)} ${esc(me.name)}</strong></div><span class="rf-vs" aria-hidden="true">VS</span><div><span>Pasangan</span><strong>${opp ? esc(this.who(m.opp)) : '—'}</strong></div></div>
+          ${m.mode === 'race' ? (m.isHost ? `<button class="su-toggle" type="button" data-su="net-joker" aria-pressed="${m.joker}">Joker di rak (satu ubin pengganti)</button>` : `<p class="tiny muted">Joker: ${m.joker ? 'aktif' : 'mati'} (diatur tuan rumah)</p>`) : '<p class="tiny muted">Tanpa Joker dan Petunjuk.</p>'}
+          ${spinner(text + (both ? '. Segera dimulai...' : '...'))}`,
+        footer: `${btn(m.ready[m.seat] ? 'Siap ✓' : 'Siap', `data-su="net-siap"${m.hasGuest && !m.ready[m.seat] ? '' : ' disabled'}`, 'success')}${btn(m.seat === 'host' ? 'Batal' : 'Keluar', 'data-su="home"', 'danger')}`
+      });
+      return;
+    }
+    const again = btn('🔁 Main Lagi', `data-su="net-rematch"${m.peerGone ? ' disabled' : ''}`, 'success');
+    if (m.layar === 'final') {
+      const aku = m.skor[m.seat], lawan = m.skor[m.opp], iw = aku > lawan, draw = aku === lawan;
+      this.dm.show({
+        sig: `final:${aku}:${lawan}:${m.peerGone}`, title: '⚔️ Hasil Duel',
+        body: resultBody(draw ? '🤝 Seri!' : iw ? '🏆 Kamu Menang!' : '😅 Kamu Kalah', iw, resultCard(me.avatar, me.name, 'Kamu', `${aku} poin`, iw), resultCard('👤', this.who(m.opp), 'Lawan', `${lawan} poin`, !iw && !draw)),
+        footer: `${again}${lobi}`
+      });
+      return;
+    }
+    const r = m.coopRes!, b = r.bintang;
+    this.dm.show({
+      sig: `hasil:${r.skorTotal}:${b}:${m.peerGone}`, title: '🤝 Hasil Co-op',
+      body: `<div class="duel-winner-banner is-win" aria-label="${b} dari 3 bintang">${'★'.repeat(b)}${'☆'.repeat(3 - b)}</div>
+        <p>Skor gabungan <strong>${r.skorTotal}</strong> · ${r.kata} kata · kontribusimu ${r.skor[m.seat]}</p><p class="tiny muted">Kata terpanjang: ${esc(r.terpanjang.toUpperCase())}</p>`,
+      footer: `${again}${lobi}`
+    });
   }
   private playHTML(m: SusunMatch): string {
     const r = m.round!, coop = m.mode === 'coop';
@@ -268,20 +301,5 @@ class DuelCtl {
       <h3>Kata kamu</h3>${this.grup(saya) || '<p class="su-empty">Tidak ada kata yang dikirim.</p>'}
       <h3>Kata lawan</h3>${this.grup(lawan) || '<p class="su-empty">Lawan tidak mengirim kata.</p>'}
       <div class="su-actions">${m.isHost ? `<button class="btn btn--primary" type="button" data-su="net-lanjut">${b.final ? 'Lihat hasil akhir' : 'Lanjut ke ronde ' + (b.ronde + 1)}</button>` : '<span class="su-note">Menunggu tuan rumah melanjutkan…</span>'}</div></section>`;
-  }
-  private finalHTML(m: SusunMatch): string {
-    const aku = m.skor[m.seat], lawan = m.skor[m.opp], menang = aku > lawan;
-    return `<section class="su-result"><p class="kicker">Race selesai</p><h2>${menang ? 'Kamu menang!' : aku === lawan ? 'Hasil imbang.' : 'Lawan menang.'}</h2>
-      <div class="stats"><div class="stat"><span>${esc(this.who(m.seat))}</span><strong>${aku}</strong></div><div class="stat"><span>${esc(this.who(m.opp))}</span><strong>${lawan}</strong></div><div class="stat"><span>Kata valid kamu</span><strong>${m.kataTotal[m.seat]}</strong></div><div class="stat"><span>Total menang</span><strong>${susunPrefs().stats.raceWins}</strong></div></div>
-      <div class="su-actions"><button class="btn btn--primary" type="button" data-su="net-rematch"${m.peerGone ? ' disabled' : ''}>Rematch · rak baru</button><button class="btn btn--ghost" type="button" data-su="usul">Usul kata</button><button class="btn btn--ghost" type="button" data-su="home">Kembali ke beranda</button></div></section>`;
-  }
-  private hasilHTML(m: SusunMatch): string {
-    const r = m.coopRes!, b = r.bintang;
-    return `<section class="su-result"><p class="kicker">Co-op selesai</p><h2>${b === 3 ? 'Rak taklukan bersama!' : b ? 'Hasil bersama yang solid.' : 'Masih ada kata tersembunyi.'}</h2>
-      <div class="su-stars" role="img" aria-label="${b} dari 3 bintang">${'★'.repeat(b)}${'☆'.repeat(3 - b)}</div>
-      <p class="su-note">Kunci: ${esc(r.kunci.toUpperCase())} · Bintang dari ${r.skorTotal} / ${2 * r.maks} poin.</p>
-      <div class="stats"><div class="stat"><span>Skor gabungan</span><strong>${r.skorTotal}</strong></div><div class="stat"><span>Kata bersama</span><strong>${r.kata}</strong></div><div class="stat"><span>Kata terpanjang</span><strong>${esc(r.terpanjang.toUpperCase())}</strong></div><div class="stat"><span>Kontribusi kamu</span><strong>${r.skor[m.seat]}</strong></div></div>
-      <h3>Kata terlewat terbaik</h3>${terlewatHTML(r.terlewat)}
-      <div class="su-actions"><button class="btn btn--primary" type="button" data-su="net-rematch"${m.peerGone ? ' disabled' : ''}>Main lagi · rak baru</button><button class="btn btn--ghost" type="button" data-su="usul">Usul kata</button><button class="btn btn--ghost" type="button" data-su="home">Kembali ke beranda</button></div></section>`;
   }
 }

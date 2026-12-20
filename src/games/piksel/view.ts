@@ -3,6 +3,8 @@ import { router, type Route } from '../../core/router';
 import { MODE_LENGKAP } from '../../core/features';
 import { store } from '../../core/store';
 import { toast } from '../../core/ui';
+import { endScreen } from '../../core/endscreen';
+import { qoCountdown, type QoModal } from '../quiz/qo';
 import { esc } from '../../core/util';
 import { PALET, RENDER, TUNING_BAWAAN, deepCopy, deepMerge, makeCfg, FISIKA, type Cfg, type Tuning } from './config';
 import * as C from './core';
@@ -90,6 +92,8 @@ function releaseLandscape(): void {
 function mount(c: Ctl): void {
   const signal = c.ac.signal;
   const host = c.host;
+  let cdCancel: (() => void) | null = null, endModal: QoModal | null = null;
+  const ctl0 = c;
   type Layar = 'home' | 'drive' | 'result';
   let layar: Layar = 'home';
   let sesi: Sesi | null = null;
@@ -188,22 +192,9 @@ function mount(c: Ctl): void {
         <span class="pk-rotate__icon" aria-hidden="true">▭↻</span><strong id="pkRotT">Gunakan landscape</strong><p id="pkRotD">Putar perangkat secara melintang agar sirkuit dan tombol kemudi tampil maksimal.</p>
         <div class="pk-rotate__actions"><button class="btn btn--primary" type="button" data-pk="orient">Aktifkan landscape</button><button class="btn" type="button" data-pk="rotate-dismiss">Tetap lanjutkan</button></div></div></div></div>`;
   }
-  function hasilHtml(): string {
-    const h = hasil!, s = sesi!, lat = s.latihan;
-    return `<div class="pk-result"><p class="pk-tag">${lat ? 'Arena latihan' : esc(s.track.nama)}</p>
-      <h2 class="pk-title">${lat ? 'Uji kemudi selesai.' : h.selesai ? 'Balapan selesai!' : 'Balapan dihentikan.'}</h2>
-      <div class="pk-result__grid"><div><span>Sirkuit</span><b>${esc(s.track.nama)}</b></div><div><span>Jarak ditempuh</span><b>${Math.round(h.jarak)} px</b></div>
-        <div><span>Waktu</span><b>${detik(h.waktu * 1000)}</b></div>${lat ? '' : `<div><span>Lap</span><b>${Math.min(LAP_TOTAL, Math.max(1, h.lap))}/${LAP_TOTAL}</b></div>`}
-        <div><span>Kecepatan tertinggi</span><b>${Math.round(h.tercepat)} px/s</b></div><div><span>Tabrakan dinding</span><b>${h.tabrakan}</b></div>
-        ${lat ? '' : `<div><span>Rekor sirkuit</span><b>${pikselPrefs().rekor[s.track.id] ? detik(pikselPrefs().rekor[s.track.id]) : '—'}</b></div>`}</div>
-      ${h.baru ? '<p class="pk-info pk-new" role="status">Rekor baru untuk sirkuit ini!</p>' : ''}
-      ${h.rekorDitolak ? '<p class="pk-warning" role="status">Rekor tidak dicatat: konstanta F2 berbeda dari bawaan. Tekan Kembalikan bawaan di F2 agar rekor sah.</p>' : ''}
-      <div class="row"><button class="btn btn--primary" type="button" data-pk="ulang">${lat ? 'Coba lagi' : 'Ulangi sirkuit'}</button>${MODE_LENGKAP ? '<button class="btn" type="button" data-pk="debug">Setelan F2</button>' : ''}<button class="btn" type="button" data-pk="home">Pilih sirkuit</button></div></div>`;
-  }
-
   /* ---------- loop ---------- */
   function clearInputs(): void { sesi?.clearInput(); for (const k of AKSI) touchIds[k] = null; $$('.pk-btn.is-down').forEach((b) => b.classList.remove('is-down')); }
-  function stopLoop(): void { if (raf) cancelAnimationFrame(raf); raf = 0; clearInputs(); }
+  function stopLoop(): void { cdCancel?.(); cdCancel = null; endModal?.close(); endModal = null; if (raf) cancelAnimationFrame(raf); raf = 0; clearInputs(); }
   function startLoop(): void { if (raf || !sesi) return; prevT = 0; raf = requestAnimationFrame(frame); }
   c.cleanups.add(() => { if (raf) cancelAnimationFrame(raf); raf = 0; releaseLandscape(); });
 
@@ -288,8 +279,14 @@ function mount(c: Ctl): void {
     T.resetCache();
     sesi = new Sesi({ trackId, cfg, mobilId: p.mobil, tuning: p.tuning, gasManual: p.gasManual, halus: !p.reducedMotion });
     layar = 'drive'; jeda = false; hasil = null; fps = 60; fpsFrame = 0; fpsSejak = 0; fpsRendah = 0;
-    paint(driveHtml()); fitCanvas(); guard(true); requestLandscape(); startLoop();
-    const cv = $<HTMLCanvasElement>('[data-pk-canvas]'); try { cv?.focus({ preventScroll: true }); } catch { cv?.focus(); }
+    paint(driveHtml()); fitCanvas(); guard(true); requestLandscape();
+    const ses = sesi, cd = qoCountdown(); cdCancel?.(); cdCancel = cd.cancel;
+    void cd.done.then((ok) => {
+      if (cdCancel === cd.cancel) cdCancel = null;
+      if (!ok || ctl0.dead || sesi !== ses || layar !== 'drive') return;
+      startLoop();
+      const cv = $<HTMLCanvasElement>('[data-pk-canvas]'); try { cv?.focus({ preventScroll: true }); } catch { cv?.focus(); }
+    });
   }
   function selesai(tuntas: boolean): void {
     if (!sesi || layar !== 'drive') return;
@@ -302,7 +299,6 @@ function mount(c: Ctl): void {
       else {
         const ms = Math.round(waktu * 1000), rekor = { ...p.rekor };
         if (!rekor[s.track.id] || ms < rekor[s.track.id]) { rekor[s.track.id] = ms; baru = true; putPrefs({ rekor }); }
-        catatPapan(s.track.id, ms, s.waktu.tabrakan);
       }
     }
     hasil = { jarak: s.waktu.jarak, waktu, tercepat: s.waktu.tercepat, tabrakan: s.waktu.tabrakan, lap: s.balapan.lap, selesai: tuntas, baru, rekorDitolak: ditolak };
@@ -311,17 +307,22 @@ function mount(c: Ctl): void {
     else { st.balapan = (st.balapan || 0) + 1; st.jarakBalapan = (st.jarakBalapan || 0) + Math.round(s.waktu.jarak); }
     putPrefs({ stats: st });
     store.recordActivity({ game: 'piksel', label: lat ? 'Latihan A1' : 'Balapan ' + s.track.nama, value: waktu.toFixed(2) + ' s' + (tuntas ? '' : ' · tidak selesai') });
-    layar = 'result'; jeda = false; guard(false); releaseLandscape(); paint(hasilHtml());
+    layar = 'result'; jeda = false; guard(false); releaseLandscape(); paint('');
+    tampilAkhir(s, tuntas && !lat && !ditolak);
     if (baru) toast({ type: 'success', title: 'Rekor baru', msg: s.track.nama + ' · ' + waktu.toFixed(2) + ' s' });
   }
-  /* Papan peringkat Piksel: waktu tercepat per sirkuit, tersimpan di memori tab (kebijakan sama dengan rekor). */
-  function papanRows(id: string): BoardRow[] { const m = store.piksel().papan as Record<string, BoardRow[]> | undefined; return (m && Array.isArray(m[id]) ? m[id]! : []).slice(); }
-  function catatPapan(id: string, ms: number, tabrakan: number): void {
-    const pr = store.profile();
-    const rows = [...papanRows(id), { id: 'pk_' + Date.now().toString(36), name: pr.name, avatar: pr.avatar, date: new Date().toISOString(), timeMs: ms, mistakes: tabrakan } as BoardRow]
-      .sort((a, b) => (a.timeMs ?? Infinity) - (b.timeMs ?? Infinity) || (a.mistakes ?? 0) - (b.mistakes ?? 0)).slice(0, 10);
-    const m = { ...((store.piksel().papan as Record<string, BoardRow[]>) || {}), [id]: rows };
-    putPrefs({ papan: m });
+  function tampilAkhir(s: Sesi, sah: boolean): void {
+    const h = hasil!, lat = s.latihan, ms = Math.round(h.waktu * 1000), key = 'piksel:' + s.track.id;
+    const cand: BoardRow = { name: store.profile().name, avatar: store.profile().avatar, timeMs: ms, mistakes: h.tabrakan, score: 0 };
+    const rec = pikselPrefs().rekor[s.track.id];
+    void endScreen({
+      title: lat ? '🏁 Uji kemudi selesai!' : h.selesai ? '🏁 Selesai!' : '⏹️ Balapan dihentikan',
+      stats: [['⏱️', 'Waktu', detik(ms)], ['🏁', 'Lap', lat ? '—' : `${Math.min(LAP_TOTAL, Math.max(1, h.lap))}/${LAP_TOTAL}`], ['💥', 'Tabrakan', String(h.tabrakan)], ['🚀', 'Kecepatan maks', `${Math.round(h.tercepat)} px/s`]],
+      extra: `<p class="muted">${esc(s.track.nama)}${rec && !lat ? ` · Rekor pribadi ${detik(rec)}` : ''}</p>${h.baru ? '<p class="pk-info pk-new" role="status">Rekor baru untuk sirkuit ini!</p>' : ''}${h.rekorDitolak ? '<p class="pk-warning" role="status">Tidak masuk papan: konstanta F2 berbeda dari bawaan.</p>' : ''}`,
+      boardKey: key, cand, unit: 'ms', insight: sah, won: lat ? undefined : h.selesai, alive: () => !c.dead,
+      save: sah ? (name, avatar) => store.addScore(key, { ...cand, name, avatar }).saved : undefined,
+      again: () => startDrive(s.track.id), home: gotoHome
+    }).then((m) => { endModal = m; if (m) c.cleanups.add(() => m.close()); });
   }
   function gotoHome(): void { stopLoop(); layar = 'home'; jeda = false; guard(false); releaseLandscape(); paint(homeHtml()); }
   function toggleJeda(): void {

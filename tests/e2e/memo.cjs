@@ -36,7 +36,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
 
   // ---- profil terdaftar (fake)
   await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', 'Bintang');
-  await p.click('.modal [data-i="1"]'); await p.waitForFunction(() => document.querySelector('.chip')?.textContent.includes('Bintang'));
+  await p.click('.modal [data-yes], .modal [data-i="1"]'); await p.waitForFunction(() => document.querySelector('.chip')?.textContent.includes('Bintang'));
   const uid = await p.evaluate(() => sessionStorage.getItem('fakeauth:uid'));
   ok('uid fake tersedia', !!uid, uid);
 
@@ -66,10 +66,10 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await p.click('[data-lobby="solo"]'); await p.click('[data-start="standard"]'); await p.waitForSelector('.memo-stage');
   ok('solo: 3 nyawa tampil (sesi peringkat)', (await p.locator('[data-lives]').innerText()) === '3');
   await p.click('[data-exit]'); await p.waitForSelector('.modal');
-  ok('keluar saat bermain → konfirmasi', /Keluar dari sesi Memo/.test(await p.locator('.modal').innerText()));
-  await p.click('.modal [data-i="0"]'); await p.waitForTimeout(150);
+  ok('keluar saat bermain → konfirmasi', /keluar sekarang/i.test(await p.locator('.modal').innerText()));
+  await p.click('.modal .btn-playful-outline[data-dismiss]'); await p.waitForTimeout(150);
   ok('Lanjut bermain tetap di sesi', (await p.locator('.memo-stage').count()) === 1);
-  await p.click('[data-exit]'); await p.waitForSelector('.modal'); await p.click('.modal [data-i="1"]'); await p.waitForSelector('[data-lobby-root]', { timeout: 4000 });
+  await p.click('[data-exit]'); await p.waitForSelector('.modal'); await p.click('.modal [data-yes], .modal [data-i="1"]'); await p.waitForSelector('[data-lobby-root]', { timeout: 4000 });
   ok('Ya, keluar → LOBI Memo (bukan Hub)', (await p.locator('.cards').count()) === 0 && /memo/.test(await p.evaluate(() => location.hash)));
   await p.click('[data-lb-mode="duel"]'); await p.waitForTimeout(300);
   ok('papan DUEL: tiga baris tab tersembunyi', await p.evaluate(() => document.querySelector('[data-lb-tabset]').hidden));

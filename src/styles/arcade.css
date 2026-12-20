@@ -308,3 +308,8 @@ body:has(.pk-drive) .orbs { display: none; }
 .qo .cta-row { flex-wrap: wrap; }
 .qo .cta-row .btn-start-game { flex: 1 1 9rem; min-width: 0; }
 [data-lb-counts][hidden] { display: none; }
+
+/* Modal duel/akhir: kode room & input kode tidak melebihi layar (320px, font 24px); target sentuh 44px */
+.qo .duel-room-code{ font-size: clamp(1.5rem, 8vw, 2.5rem); letter-spacing: clamp(0.125rem, 1.5vw, 0.625rem); overflow-wrap: anywhere; max-width: 100%; }
+.qo .duel-code-input{ min-height: 2.75rem; max-width: 100%; }
+.qo .modal-dialog{ max-width: min(32rem, calc((100vw - 1rem) / min(var(--z, 1), 1.75))); }

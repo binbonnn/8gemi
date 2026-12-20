@@ -1,4 +1,6 @@
 import { fetchBoard } from '../../core/cloud';
+import { endScreen } from '../../core/endscreen';
+import { qoCountdown } from '../quiz/qo';
 import { GUEST_NOTE } from '../../core/leaderboard';
 import { router, type Route } from '../../core/router';
 import { store } from '../../core/store';
@@ -154,7 +156,7 @@ function mount(c: Ctl): void {
       const st = pr.stats, ada = st.harian[dateKey], penanda = store.getDaily('susun-' + dateKey);
       if (ada || penanda) { toast({ type: 'info', title: 'Misi harian sudah dimainkan', msg: 'Kamu bisa melihat hasilnya; rak baru tersedia besok (WIB).' });
         hasil = ada ? { mode: 'harian', skor: ada.skor, bintang: ada.bintang, maks: ada.maks ?? 0, kata: ada.kata, total: ada.total, persen: ada.persen, terpanjang: ada.terpanjang, terlewat: ada.terlewat ?? [], level: 0, dateKey } : null;
-        if (hasil) renderResult(); return; }
+        if (hasil) renderResult(false); return; }
       ukuran = 7; seed = C.dailySeed(dateKey, 7);
     } else if (mode === 'level') {
       level = Math.max(1, Math.min(30, level));
@@ -174,7 +176,9 @@ function mount(c: Ctl): void {
     if (mode === 'harian') store.markDaily('susun-' + dateKey, 0);
     const r = new Round({ dict: D, rack, durasiMs: durasi, seed, minPanjang, wajib, jokerIdx, bisaPetunjuk: mode !== 'harian', hanyaPanjang: mode === 'panjang' });
     p = { mode, r, ukuran, level, cfgWajib: wajib, dateKey, durasiMs: durasi, mulai: Date.now(), sisaMs: durasi, msg: 'Susun kata dari rak di bawah, lalu tekan Kirim.', msgTipe: '', aksi: null, flash: false, shake: false, selesai: false, recorded: false };
-    layar = 'play'; guard(true); renderPlay(); wireInput(); startTimer();
+    layar = 'play'; guard(true); renderPlay();
+    const pl = p, cd = qoCountdown(); c.cleanups.add(cd.cancel);
+    void cd.done.then((ok) => { c.cleanups.delete(cd.cancel); if (!ok || c.dead || p !== pl) return; pl.mulai = Date.now(); wireInput(); startTimer(); });
   }
   function startTimer(): void {
     const play = p!, deadline = play.mulai + play.durasiMs;
@@ -272,22 +276,31 @@ function mount(c: Ctl): void {
     putStats(ap.stats);
     const label = p.mode === 'harian' ? `${LABEL_MODE.harian} · ${p.dateKey}` : p.mode === 'level' ? `${LABEL_MODE.level} · Level ${p.level}` : LABEL_MODE[p.mode]!;
     store.addScore('susun:' + p.mode, { score: r.skor, kata: dih.length, bintang, meta: { label } });
-    if (p.mode === 'bebas') store.addLocalScore('susun:bebas:' + p.ukuran, { score: r.skor, kata: dih.length, bintang, meta: { label } });
     store.recordActivity({ game: 'susun', label, value: `${r.skor} poin · ${dih.length} kata · ${bintang} bintang` });
     if (p.mode === 'harian') store.markDaily('susun-' + p.dateKey, r.skor);
     hasil = { mode: p.mode, skor: r.skor, bintang, maks, kata: dih.length, total: r.cfg.rack.kataValid.length, persen, terpanjang: top?.kata ?? '—', terlewat, level: p.level, dateKey: p.dateKey };
-    layar = 'result'; renderResult(); audio.win();
+    layar = 'result'; renderResult(true, p.ukuran); audio.win();
   }
-  function renderResult(): void {
+  function renderResult(fresh = false, ukuran = 0): void {
     layar = 'result';
     const h = hasil!, b = h.bintang;
     const lanjut = h.mode === 'level' && h.level < 30 && b > 0;
-    paint(`<section class="su-result"><p class="kicker">Ronde selesai</p><h2>${b === 3 ? 'Rak taklukan!' : b ? 'Hasil yang solid.' : 'Masih ada kata tersembunyi.'}</h2>
-      <div class="su-stars" role="img" aria-label="${b} dari 3 bintang">${'★'.repeat(b)}${'☆'.repeat(3 - b)}</div>
-      <p class="su-note">${esc(LABEL_MODE[h.mode]!)}${h.mode === 'level' ? ' · Level ' + h.level : ''}${h.total ? ` · Kamu menemukan ${h.kata} dari ${h.total} kata (${h.persen}%)` : ''}</p>
-      <div class="stats"><div class="stat"><span>Skor</span><strong>${h.skor}</strong></div><div class="stat"><span>Kata ditemukan</span><strong>${h.kata}</strong></div><div class="stat"><span>Kata terpanjang</span><strong>${esc(h.terpanjang.toUpperCase())}</strong></div><div class="stat"><span>Skor maksimum rak</span><strong>${h.maks || '—'}</strong></div></div>
-      ${susunPrefs().tinjau ? `<h3>Kata terlewat terbaik</h3>${terlewatHTML(h.terlewat)}` : ''}
-      <div class="su-actions">${lanjut ? `<button class="btn btn--primary" type="button" data-su="level" data-v="${h.level + 1}">Level berikutnya</button>` : ''}${h.mode !== 'harian' ? '<button class="btn btn--primary" type="button" data-su="again">Ronde baru</button>' : ''}<button class="btn btn--ghost" type="button" data-su="share">Bagikan hasil</button><button class="btn btn--ghost" type="button" data-su="usul">Usul kata</button><button class="btn btn--ghost" type="button" data-su="home">Beranda game</button></div></section>`);
+    const bebas = h.mode === 'bebas' && ukuran > 0;
+    const bKey = 'susun:bebas:' + ukuran;
+    const cand = { score: h.skor, kata: h.kata, bintang: b, meta: { label: LABEL_MODE[h.mode]! } };
+    paint('');
+    const more: [string, () => void][] = [];
+    if (lanjut) more.push(['⏭️ Level berikutnya', () => startRound('level', h.level + 1)]);
+    more.push(['📋 Bagikan', () => { const text = shareText(); void copyText(text).then(() => toast({ type: 'success', title: 'Hasil disalin', msg: text })); }]);
+    more.push(['💡 Usul Kata', () => void bukaUsul(LABEL_MODE[h.mode] ?? '')]);
+    void endScreen({
+      stats: [['🏆', 'Skor', String(h.skor)], ['🔤', 'Kata', h.total ? `${h.kata}/${h.total}` : String(h.kata)], ['⭐', 'Bintang', '★'.repeat(b) + '☆'.repeat(3 - b)]],
+      extra: `<p class="muted">Kata terpanjang: <strong>${esc(h.terpanjang.toUpperCase())}</strong>${h.maks ? ` · Skor maks rak: ${h.maks}` : ''}</p>${susunPrefs().tinjau ? `<h3>Kata terlewat terbaik</h3>${terlewatHTML(h.terlewat)}` : ''}`,
+      boardKey: bebas ? bKey : 'susun:' + h.mode, cand, unit: 'poin', insight: bebas, alive: () => !c.dead,
+      save: bebas && fresh ? (name, avatar) => store.addScore(bKey, { ...cand, name, avatar }).saved : undefined,
+      more,
+      again: () => { if (h.mode !== 'harian') startRound(h.mode, h.level || 1); else home(); }, home
+    }).then((m) => { if (m) c.cleanups.add(() => m.close()); });
   }
   const shareText = (): string => { const h = hasil!; return `Susun Kata · ${LABEL_MODE[h.mode]} — ${h.skor} poin, ${h.kata} kata, ${h.bintang}/3 bintang${h.total ? `, ${h.persen}% kata ditemukan` : ''}. Kata terpanjang: ${h.terpanjang}`; };
 
