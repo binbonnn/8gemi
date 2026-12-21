@@ -62,26 +62,26 @@ function lobby(c: Ctl): void {
   const guest = !store.isRegistered();
   const memoLb = (): LbOpts => {
     const cache = new Map<string, BoardRow[]>();
-    const merged = (tabKey: string): (() => Promise<BoardRow[]>) => async () => {
-      const hit = cache.get(tabKey); if (hit) return hit;
-      const [kind, val] = tabKey.split(':') as [string, string];
-      const modes = kind === 'mode' ? [val] : MODES, diffs = kind === 'diff' ? [val] : Object.keys(DIFF_NAME), rounds = kind === 'rounds' ? [Number(val)] : ROUNDS;
-      const keys: string[] = [];
-      for (const m of modes) for (const d of diffs) for (const r of rounds) keys.push(remoteKey({ type: 'standard', mode: m, diff: d, plannedRounds: r, dateKey: null }));
-      const all = await Promise.all(keys.map((k) => fetchBoard(k, 10).then((r) => (r.ok ? r.rows : [])).catch(() => [] as BoardRow[])));
-      const best = new Map<string, BoardRow>();
-      for (const r of all.flat()) { const id = String(r.uid || r.name); const old = best.get(id); if (!old || (r.score ?? 0) > (old.score ?? 0)) best.set(id, r); }
-      const out = [...best.values()].sort((x, y) => (y.score ?? 0) - (x.score ?? 0)).slice(0, 10);
-      cache.set(tabKey, out); return out;
+    /* Papan = satu kombinasi persis: jenis tantangan + kesulitan + jumlah ronde (masing-masing dipilih satu). */
+    const exact = async (sel: Record<string, string>): Promise<BoardRow[]> => {
+      const mode = (sel.mode ?? '').replace('mode:', ''), diff = (sel.diff ?? '').replace('diff:', ''), rounds = Number((sel.rounds ?? '').replace('rounds:', ''));
+      const key = remoteKey({ type: 'standard', mode, diff, plannedRounds: rounds, dateKey: null });
+      const hit = cache.get(key); if (hit) return hit;
+      const r = await fetchBoard(key, 10).catch(() => null);
+      if (!r || !r.ok) return [];
+      const out = [...r.rows].sort((x, y) => (y.score ?? 0) - (x.score ?? 0)).slice(0, 10);
+      cache.set(key, out); return out;
     };
     const ico = (m: string): string => `<span style="color:${MODE_STYLE[m]!.color}">${MODE_STYLE[m]!.glyph}</span>`;
     return {
-      title: 'Pengingat terbaik', hint: 'Skor tertinggi per kategori. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
+      title: 'Pengingat terbaik', hint: 'Pilih jenis tantangan, kesulitan, dan jumlah ronde: papan menampilkan kombinasi itu. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
       tabs: [
-        ...MODES.map((m) => ({ key: 'mode:' + m, label: modeName(m), group: 'mode', icon: ico(m), fetch: merged('mode:' + m) })),
-        ...Object.keys(DIFF_NAME).map((d) => ({ key: 'diff:' + d, label: diffLabel(d), group: 'diff', fetch: merged('diff:' + d) })),
-        ...ROUNDS.map((n) => ({ key: 'rounds:' + n, label: n + ' Ronde', group: 'rounds', fetch: merged('rounds:' + n) }))
+        ...MODES.map((m) => ({ key: 'mode:' + m, label: modeName(m), group: 'mode', icon: ico(m) })),
+        ...Object.keys(DIFF_NAME).map((d) => ({ key: 'diff:' + d, label: diffLabel(d), group: 'diff' })),
+        ...ROUNDS.map((n) => ({ key: 'rounds:' + n, label: n + ' Ronde', group: 'rounds' }))
       ],
+      combo: exact,
+      groupLabels: { mode: 'Jenis tantangan', diff: 'Kesulitan', rounds: 'Jumlah ronde' },
       duel: { key: '__duel', label: 'Duel', fetch: () => fetchMemoDuelWins() },
       value: (r) => `${formatScore(r.score ?? 0)} poin`, sub: (r) => r.meta?.label ?? ''
     };

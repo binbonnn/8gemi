@@ -40,13 +40,17 @@ export interface LbOpts {
   /** Tombol detail per baris (opsional): html tombol; klik memanggil onDetail(baris). */
   detail?: (r: BoardRow) => string;
   onDetail?: (r: BoardRow) => void;
+  /** Mode kombinasi: tiap baris tab (group) dipilih satu-satu; papan = gabungan pilihan semua baris. group → key tab terpilih. */
+  combo?: (sel: Record<string, string>) => Promise<BoardRow[]>;
+  /** Label aksesibilitas per baris tab (group → label). */
+  groupLabels?: Record<string, string>;
 }
 
 const tabBtn = (t: LbTab, on: boolean): string => `<button class="leaderboard-tab lb__tab${t.icon ? ' lb__tab--ico' : ''}${on ? ' is-active is-on' : ''}" type="button" role="tab" aria-selected="${on}" data-lb-tab="${esc(t.key)}"${t.icon ? ` aria-label="${esc(t.label)}" title="${esc(t.label)}"` : ''}>${t.icon ? `<span aria-hidden="true">${t.icon}</span>` : esc(t.label)}</button>`;
 function tabRows(o: LbOpts): string {
   const groups: LbTab[][] = [];
   for (const t of o.tabs) { const g = groups.find((x) => x[0]!.group === t.group); if (g) g.push(t); else groups.push([t]); }
-  return `<div data-lb-tabset>${groups.map((g) => `<div class="leaderboard-tabs" role="tablist" aria-label="Pilih papan">${g.map((t) => tabBtn(t, t === o.tabs[0])).join('')}</div>`).join('')}</div>`;
+  return `<div data-lb-tabset>${groups.map((g) => `<div class="leaderboard-tabs" role="tablist" aria-label="${esc(o.groupLabels?.[g[0]!.group ?? ''] ?? 'Pilih papan')}">${g.map((t) => tabBtn(t, o.combo ? t === g[0] : t === o.tabs[0])).join('')}</div>`).join('')}</div>`;
 }
 
 export const lbHtml = (o: LbOpts): string => `<div class="leaderboard-panel" data-lb>
@@ -71,9 +75,12 @@ export function lbBind(host: HTMLElement, o: LbOpts, alive: () => boolean = () =
   const list = root.querySelector<HTMLElement>('[data-lb-list]')!;
   const src = root.querySelector<HTMLElement>('[data-lb-src]')!;
   let token = 0, cur: BoardRow[] = [];
+  const sel: Record<string, string> = {};
+  if (o.combo) for (const t of o.tabs) if (t.group && !(t.group in sel)) sel[t.group] = t.key;
+  const comboTab = (): LbTab => ({ key: 'combo:' + Object.values(sel).join('|'), label: '', fetch: () => o.combo!({ ...sel }) });
   const load = async (key: string): Promise<void> => {
     const my = ++token;
-    const tab = key === '__duel' ? o.duel && { ...o.duel, key: '__duel' } : o.tabs.find((t) => t.key === key);
+    const tab = key === '__duel' ? o.duel && { ...o.duel, key: '__duel' } : o.combo ? comboTab() : o.tabs.find((t) => t.key === key);
     if (!tab) return;
     const first = !body.firstElementChild;
     if (first) body.innerHTML = '<div class="leaderboard-loading">Loading leaderboard...</div>';
@@ -104,14 +111,16 @@ export function lbBind(host: HTMLElement, o: LbOpts, alive: () => boolean = () =
       root.querySelectorAll<HTMLElement>('[data-lb-mode]').forEach((x) => { const on = x === m; x.classList.toggle('is-on', on); x.classList.toggle('is-active', on); x.setAttribute('aria-selected', String(on)); });
       root.querySelector<HTMLElement>('[data-lb-tabset]')?.toggleAttribute('hidden', duel);
       if (duel) void load('__duel');
-      else void load(root.querySelector<HTMLElement>('.lb__tab.is-active')?.dataset.lbTab ?? o.tabs[0]!.key);
+      else void load(o.combo ? 'combo' : root.querySelector<HTMLElement>('.lb__tab.is-active')?.dataset.lbTab ?? o.tabs[0]!.key);
       return;
     }
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-lb-tab]');
     if (!b || !root.contains(b)) return;
     e.stopPropagation();
-    root.querySelectorAll<HTMLElement>('[data-lb-tab]').forEach((x) => { const on = x === b; x.classList.toggle('is-on', on); x.classList.toggle('is-active', on); x.setAttribute('aria-selected', String(on)); });
+    const scope: ParentNode = o.combo ? (b.closest('.leaderboard-tabs') ?? root) : root;
+    if (o.combo) { const g = o.tabs.find((t) => t.key === b.dataset.lbTab)?.group; if (g) sel[g] = b.dataset.lbTab!; }
+    scope.querySelectorAll<HTMLElement>('[data-lb-tab]').forEach((x) => { const on = x === b; x.classList.toggle('is-on', on); x.classList.toggle('is-active', on); x.setAttribute('aria-selected', String(on)); });
     void load(b.dataset.lbTab!);
   });
-  void load(o.tabs[0]!.key);
+  void load(o.combo ? 'combo' : o.tabs[0]!.key);
 }
