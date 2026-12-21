@@ -100,7 +100,7 @@ function lobby(c: Ctl): void {
       ? '<button class="btn btn--primary btn--lg" type="button" data-start="standard">Main Solo</button>'
       : `<button class="btn btn--primary btn--lg" type="button" data-duel-create ${cloudEnabled() && !guest ? '' : 'disabled'}>Buat Room</button>`}</div>`;
   const o: LobbyOpts = {
-    title: 'Memo Mayhem', desc: 'Ingat. Kenali. Kalahkan lupa. Enam jenis tantangan memori, empat tingkat kesulitan, dan tiga pilihan jumlah ronde. Main solo atau duel online.',
+    gameId: 'memo', title: 'Memo Mayhem', desc: 'Ingat. Kenali. Kalahkan lupa. Enam jenis tantangan memori, empat tingkat kesulitan, dan tiga pilihan jumlah ronde. Main solo atau duel online.',
     note: guest ? GUEST_NOTE : undefined,
     lb: memoLb(),
     rules: { title: 'Aturan permainan', html: `<ul><li>Skor ronde: dasar 100 × kesulitan × kombo, ditambah bonus kecepatan dan bonus sempurna.</li><li>Solo: nyawa dan petunjuk tak terbatas.</li><li>Duel 1v1: dua pemain mendapat ronde yang sama, tanpa petunjuk dan tanpa nyawa. Skor tertinggi menang.</li><li>Kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },

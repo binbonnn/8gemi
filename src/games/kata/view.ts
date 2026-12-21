@@ -81,7 +81,7 @@ function mount(c: Ctl, code?: string): void {
     const q = kataPrefs();
     const chip = (k: string, label: string, on: boolean) => `<div class="ka-setting"><span>${label}</span><button class="chip${on ? ' is-active' : ''}" type="button" data-ka="${k}" aria-pressed="${on}">${on ? 'ON' : 'OFF'}</button></div>`;
     const o: LobbyOpts = {
-      title: 'Katakunci', desc: 'Tebak kata rahasia dalam beberapa percobaan. Setiap huruf memberi petunjuk: tepat, salah tempat, atau tidak ada.',
+      gameId: 'kata', title: 'Katakunci', desc: 'Tebak kata rahasia dalam beberapa percobaan. Setiap huruf memberi petunjuk: tepat, salah tempat, atau tidak ada.',
       note: store.isRegistered() ? undefined : GUEST_NOTE, lb,
       rules: { title: 'Aturan permainan', html: `<ul><li>Pilih panjang kata: 4, 5, atau 6 huruf.</li><li>Hijau: huruf benar di tempat benar. Kuning: huruf ada tapi salah tempat. Abu-abu: tidak ada.</li><li>Tebakan harus kata yang ada di daftar. Tebakan tidak valid tidak memakai percobaan.</li><li>Peringkat solo: waktu tercepat menemukan kata, hanya dibandingkan pada jumlah huruf yang sama.</li><li>Duel 1v1: tiga ronde, kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jumlah huruf.</li><li>Ketik tebakan dengan keyboard layar atau keyboard perangkat, lalu Enter.</li><li>Pakai petunjuk warna untuk menebak kata berikutnya.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },

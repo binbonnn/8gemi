@@ -3,7 +3,6 @@ export type GameId = 'multiply' | 'knowledge' | 'advmath';
 export interface QuizConfig {
   id: GameId;
   kind: 'timed' | 'rapid';
-  glyph: string;
   title: string;
   kicker: string;
   tagline: string;
@@ -15,7 +14,7 @@ export interface QuizConfig {
 
 export const CONFIG: Record<GameId, QuizConfig> = {
   multiply: {
-    id: 'multiply', kind: 'timed', glyph: '×', title: 'Perkalian 1–10', kicker: 'Kuis edukasi · dasar',
+    id: 'multiply', kind: 'timed', title: 'Perkalian 1–10', kicker: 'Kuis edukasi · dasar',
     tagline: 'Hitung secepat mungkin. Tidak ada penalti waktu—yang dikejar murni kecepatan dan ketelitian.',
     description: 'Pilih 10, 20, atau 30 soal. Jawab lewat keypad. Hint membuka tabel perkalian 1–10 tanpa penalti. Papan peringkat diurutkan dari waktu tercepat, lalu kesalahan paling sedikit.',
     counts: [10, 20, 30], defaultCount: 20,
@@ -27,7 +26,7 @@ export const CONFIG: Record<GameId, QuizConfig> = {
     ]
   },
   knowledge: {
-    id: 'knowledge', kind: 'rapid', glyph: '?', title: 'Pengetahuan Dasar', kicker: 'Kuis edukasi · cepat',
+    id: 'knowledge', kind: 'rapid', title: 'Pengetahuan Dasar', kicker: 'Kuis edukasi · cepat',
     tagline: 'Enam puluh detik. Empat pilihan. Setiap jawaban salah bisa jadi pembahasan.',
     description: 'Jawab sebanyak mungkin dalam 60 detik. Skor ditulis dalam desimal: benar di klik pertama 1,0; klik kedua 0,7; klik ketiga 0,3. Klik opsi salah untuk membaca penjelasannya.',
     counts: [1], defaultCount: 1,
@@ -39,7 +38,7 @@ export const CONFIG: Record<GameId, QuizConfig> = {
     ]
   },
   advmath: {
-    id: 'advmath', kind: 'timed', glyph: '✦', title: 'Perkalian Lanjutan', kicker: 'Kuis edukasi · lanjutan',
+    id: 'advmath', kind: 'timed', title: 'Perkalian Lanjutan', kicker: 'Kuis edukasi · lanjutan',
     tagline: 'Angka lebih besar dan hint punya masa berlaku. Rencanakan kapan harus membuka petunjuk.',
     description: 'Dua ribu soal matematika lanjutan dalam empat pilihan. Pilih 10, 20, atau 30 soal. Penalti salah kumulatif dan tiap hint hanya bisa diakses selama jendela waktunya.',
     counts: [10, 20, 30], defaultCount: 20,

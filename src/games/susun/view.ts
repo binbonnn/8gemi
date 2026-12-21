@@ -115,7 +115,7 @@ function mount(c: Ctl): void {
       value: (r) => `${r.score ?? 0} poin`, sub: (r) => (r.kata ? `${r.kata} kata` : '')
     };
     const o: LobbyOpts = {
-      title: 'Susun Kata', desc: 'Susun kata sebelum raknya dingin. Setiap kata memakai nilai huruf dan pengali panjang; kata yang memakai semua huruf memberi bonus 50. Huruf Emas berpindah di detik 30 dan 60.',
+      gameId: 'susun', title: 'Susun Kata', desc: 'Susun kata sebelum raknya dingin. Setiap kata memakai nilai huruf dan pengali panjang; kata yang memakai semua huruf memberi bonus 50. Huruf Emas berpindah di detik 30 dan 60.',
       note: store.isRegistered() ? undefined : GUEST_NOTE, lb,
       rules: { title: 'Aturan permainan', html: `<ul><li>Susun kata dari huruf di rak sebelum waktu habis (90 detik).</li><li>Skor kata = jumlah nilai huruf × pengali panjang kata.</li><li>Memakai semua huruf rak memberi bonus kata kunci 50.</li><li>Huruf Emas bernilai ganda dan berpindah di detik 30 dan 60.</li><li>Duel 1v1: tiga ronde. Kata yang dicari sama dengan lawan tidak mendapat pengali ×1,5. Kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Pilih Main Solo, lalu ukuran rak 6, 7, atau 8 huruf.</li><li>Ketuk huruf di rak untuk menyusun kata, lalu tekan Kirim.</li><li>Gunakan Acak untuk mengocok rak, Hapus untuk membatalkan huruf.</li><li>Duel 1v1: Buat Room dan bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },

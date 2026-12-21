@@ -1,3 +1,4 @@
+import { gameLogo } from '../../core/gamelogo';
 import { router, type Route } from '../../core/router';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
@@ -78,9 +79,9 @@ export function quizRoute(id: GameId): Route {
 
 /* ============================ Teks per game ============================ */
 const META: Record<GameId, { h1: string; sub: string; end: string; viewId: string; dashId: string }> = {
-  multiply: { h1: '🎯 Kuis Perkalian', sub: 'Adu cepat hitung, kejar skor terbaik.', end: '', viewId: 'gameView', dashId: 'dashboardView' },
-  knowledge: { h1: '🧠 Pengetahuan Dasar', sub: 'Kumpulin poin sebanyak mungkin dalam 60 detik.', end: '', viewId: 'knowledgeGameView', dashId: 'knowledgeDashboardView' },
-  advmath: { h1: '✖️ Perkalian 1-10 Lanjutan', sub: 'Selesaikan soal secepat & seteliti mungkin. Waktu tersingkat menang!', end: '', viewId: 'advmathGameView', dashId: 'advmathDashboardView' }
+  multiply: { h1: 'Kuis Perkalian', sub: 'Adu cepat hitung, kejar skor terbaik.', end: '', viewId: 'gameView', dashId: 'dashboardView' },
+  knowledge: { h1: 'Pengetahuan Dasar', sub: 'Kumpulin poin sebanyak mungkin dalam 60 detik.', end: '', viewId: 'knowledgeGameView', dashId: 'knowledgeDashboardView' },
+  advmath: { h1: 'Perkalian 1-10 Lanjutan', sub: 'Selesaikan soal secepat & seteliti mungkin. Waktu tersingkat menang!', end: '', viewId: 'advmathGameView', dashId: 'advmathDashboardView' }
 };
 
 const HELP: Record<GameId, string> = {
@@ -206,7 +207,7 @@ function dashboard(cfg: QuizConfig, c: Ctl, count: number): void {
   c.host.innerHTML = page(m.dashId, `
     <button type="button" class="breadcrumb-back" data-exit>← Semua Game</button>
     <header class="dashboard-header">
-      <div class="dashboard-heading"><h1>${m.h1}</h1><p class="subtitle">${esc(m.sub)}</p></div>
+      <div class="dashboard-heading"><span class="glogo-hero">${gameLogo(cfg.id)}</span><h1>${m.h1}</h1><p class="subtitle">${esc(m.sub)}</p></div>
       <div class="dashboard-header-actions">
         <button type="button" class="icon-button" data-qo-sound aria-label="${sound ? 'Matikan suara' : 'Nyalakan suara'}">${sound ? '🔊' : '🔇'}</button>
         <button type="button" class="icon-button" data-help aria-label="Cara bermain">❔</button>

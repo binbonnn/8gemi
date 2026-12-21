@@ -4,6 +4,7 @@
  * dibuka dalam lembar (sheet) yang tetap berada di dalam `host`, sehingga penangan klik game
  * yang sudah ada (event delegation pada host) tetap bekerja tanpa diubah.
  */
+import { gameLogo } from './gamelogo';
 import { audio } from './audio';
 import { store } from './store';
 import { esc } from './util';
@@ -26,6 +27,8 @@ export const ruleList = (sub: string, items: [string, string, ('loss' | 'hint' |
     `<li class="score-rule${k ? ' is-' + k : ''}"><span class="score-rule-points">${pts}</span><span class="score-rule-text">${txt}</span></li>`).join('')}</ul>${note ? `<p class="score-rules-note">${note}</p>` : ''}`;
 export interface LobbyOpts {
   title: string;
+  /** Id game untuk logo di samping judul. */
+  gameId?: string;
   desc: string;
   note?: string;
   lb: LbOpts;
@@ -59,7 +62,7 @@ export function lobbyHtml(o: LobbyOpts): string {
   return `<div class="qo qo-page" data-lobby-root><section class="view active">
     <button type="button" class="breadcrumb-back" data-exit>← Semua Game</button>
     <header class="dashboard-header">
-      <div class="dashboard-heading"><h1 class="lobby__title">${esc(o.title)}</h1><p class="subtitle lobby__desc">${esc(o.desc)}</p></div>
+      <div class="dashboard-heading">${o.gameId ? `<span class="glogo-hero">${gameLogo(o.gameId)}</span>` : ''}<h1 class="lobby__title">${esc(o.title)}</h1><p class="subtitle lobby__desc">${esc(o.desc)}</p></div>
       <div class="dashboard-header-actions">
         <button type="button" class="icon-button" data-lobby="sound" aria-label="${soundLabel()}">${soundIcon()}</button>
         ${o.settings ? gear : ''}

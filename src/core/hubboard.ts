@@ -6,16 +6,12 @@ import type { BoardRow } from '../engine/rank';
 import { fetchDuelWins, WIN_COLL } from './cloud';
 import { fetchMemoDuelWins } from '../games/memo/cloud';
 import { esc } from './util';
+import { gameLogo } from './gamelogo';
 import { lbBind, lbHtml } from './leaderboard';
 import { qoModal } from '../games/quiz/qo';
 
 export const DUEL_GAMES: Record<string, string> = {
   multiply: 'Perkalian 1–10', knowledge: 'Pengetahuan Dasar', advmath: 'Perkalian Lanjutan', memo: 'Memo Mayhem', refleks: 'Reaksi', kata: 'Katakunci', susun: 'Susun Kata'
-};
-
-/** Logo tiap game (sama dengan kartu di lobi utama). */
-export const GAME_GLYPH: Record<string, string> = {
-  multiply: '×', knowledge: '?', advmath: '✦', memo: '🧠', refleks: '⚡', kata: '🚀', susun: '🔤', piksel: '🏎️'
 };
 
 export interface Champ extends BoardRow { per: Record<string, number> }
@@ -55,7 +51,7 @@ export function detailHtml(c: Champ): string {
   if (!rows.length) return '';
   const top = rows[0]![1];
   /* Hanya logo game (nama lengkap ada di aria-label/title untuk pembaca layar dan tooltip). */
-  return `<ul class="champ-logos">${rows.map(([g, n]) => { const nm = DUEL_GAMES[g] ?? g; return `<li class="champ-logo${n === top ? ' is-top' : ''}" title="${esc(nm)}" aria-label="${esc(nm)}: ${n} kali menang"><span class="champ-logo__medal" aria-hidden="true">${GAME_GLYPH[g] ?? '🎮'}</span><span class="champ-logo__n" aria-hidden="true">${n}<small>×</small></span></li>`; }).join('')}</ul>`;
+  return `<ul class="champ-logos">${rows.map(([g, n]) => { const nm = DUEL_GAMES[g] ?? g; return `<li class="champ-logo${n === top ? ' is-top' : ''}" title="${esc(nm)}" aria-label="${esc(nm)}: ${n} kali menang"><span class="champ-logo__medal" aria-hidden="true">${gameLogo(g)}</span><span class="champ-logo__n" aria-hidden="true">${n}<small>×</small></span></li>`; }).join('')}</ul>`;
 }
 
 export function openDetail(c: Champ): void {

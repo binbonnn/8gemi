@@ -4,18 +4,19 @@ import { audio } from './core/audio';
 import { getStatus, enabled, onStatus, saveProfile, ensureAuth } from './core/cloud';
 import { esc, nameValid, errText } from './core/util';
 import { modal, toast } from './core/ui';
-import { championsPanel, GAME_GLYPH } from './core/hubboard';
+import { championsPanel } from './core/hubboard';
+import { gameLogo } from './core/gamelogo';
 
-interface Card { id: string; glyph: string; title: string; blurb: string; ready: boolean }
+interface Card { id: string; title: string; blurb: string; ready: boolean }
 const CARDS: Card[] = [
-  { id: 'multiply', glyph: GAME_GLYPH.multiply, title: 'Perkalian 1–10', blurb: 'Adu cepat keypad. 10, 20, atau 30 soal.', ready: true },
-  { id: 'knowledge', glyph: GAME_GLYPH.knowledge, title: 'Pengetahuan Dasar', blurb: 'Ronde 60 detik, empat pilihan, ada pembahasan.', ready: true },
-  { id: 'advmath', glyph: GAME_GLYPH.advmath, title: 'Perkalian Lanjutan', blurb: 'Soal berat, hint berbatas waktu, penalti kumulatif.', ready: true },
-  { id: 'memo', glyph: GAME_GLYPH.memo, title: 'Memo Mayhem', blurb: 'Enam mode memori, solo dan duel online.', ready: true },
-  { id: 'refleks', glyph: GAME_GLYPH.refleks, title: 'Reaksi', blurb: 'Empat tantangan refleks bergantian, solo dan duel online.', ready: true },
-  { id: 'kata', glyph: GAME_GLYPH.kata, title: 'Katakunci', blurb: 'Tebak kata rahasia, solo dan duel online.', ready: true },
-  { id: 'susun', glyph: GAME_GLYPH.susun, title: 'Susun Kata', blurb: 'Susun huruf jadi kata, solo dan duel online.', ready: true },
-  { id: 'piksel', glyph: GAME_GLYPH.piksel, title: 'Piksel Prix', blurb: '10 sirkuit balap piksel, keyboard dan sentuh.', ready: true }
+  { id: 'multiply', title: 'Perkalian 1–10', blurb: 'Adu cepat keypad. 10, 20, atau 30 soal.', ready: true },
+  { id: 'knowledge', title: 'Pengetahuan Dasar', blurb: 'Ronde 60 detik, empat pilihan, ada pembahasan.', ready: true },
+  { id: 'advmath', title: 'Perkalian Lanjutan', blurb: 'Soal berat, hint berbatas waktu, penalti kumulatif.', ready: true },
+  { id: 'memo', title: 'Memo Mayhem', blurb: 'Enam mode memori, solo dan duel online.', ready: true },
+  { id: 'refleks', title: 'Reaksi', blurb: 'Empat tantangan refleks bergantian, solo dan duel online.', ready: true },
+  { id: 'kata', title: 'Katakunci', blurb: 'Tebak kata rahasia, solo dan duel online.', ready: true },
+  { id: 'susun', title: 'Susun Kata', blurb: 'Susun huruf jadi kata, solo dan duel online.', ready: true },
+  { id: 'piksel', title: 'Piksel Prix', blurb: '10 sirkuit balap piksel, keyboard dan sentuh.', ready: true }
 ];
 const AVATARS = ['🦊', '🐼', '🐯', '🐸', '🦉', '🐙', '🦄', '🐧', '🐱', '🐶', '🦁', '🐢'];
 const GAME_NAME: Record<string, string> = { multiply: 'Perkalian 1–10', knowledge: 'Pengetahuan Dasar', advmath: 'Perkalian Lanjutan', memo: 'Memo Mayhem', refleks: 'Reaksi', kata: 'Katakunci', susun: 'Susun Kata', piksel: 'Piksel Prix' };
@@ -94,8 +95,8 @@ export const hubRoute: Route = (() => {
           ${champ.html}
           <section class="cards" aria-label="Daftar permainan">
             ${CARDS.map((c) => c.ready
-              ? `<a class="card card--${c.id}" href="#/${c.id}" data-go="${c.id}"><span class="card__glyph" aria-hidden="true">${c.glyph}</span><h2>${esc(c.title)}</h2><p>${esc(c.blurb)}</p></a>`
-              : `<div class="card is-soon" aria-disabled="true"><span class="card__glyph" aria-hidden="true">${c.glyph}</span><h2>${esc(c.title)}</h2><p>${esc(c.blurb)}</p></div>`).join('')}
+              ? `<a class="card card--${c.id}" href="#/${c.id}" data-go="${c.id}"><span class="card__glyph" aria-hidden="true">${gameLogo(c.id)}</span><h2>${esc(c.title)}</h2><p>${esc(c.blurb)}</p></a>`
+              : `<div class="card is-soon" aria-disabled="true"><span class="card__glyph" aria-hidden="true">${gameLogo(c.id)}</span><h2>${esc(c.title)}</h2><p>${esc(c.blurb)}</p></div>`).join('')}
           </section>
           <section class="panel"><h2>Aktivitas terakhir</h2>
             ${act.length ? `<ul class="acts">${act.slice(0, 6).map((a) => `<li><span>${esc(GAME_NAME[a.game] ?? a.game)}</span><span>${esc(a.label)}</span><strong>${esc(a.value)}</strong></li>`).join('')}</ul>` : '<p class="empty">Belum ada sesi. Pilih permainan di atas.</p>'}

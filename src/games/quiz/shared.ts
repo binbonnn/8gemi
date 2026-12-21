@@ -1,3 +1,4 @@
+import { gameLogo } from '../../core/gamelogo';
 import { boardNote } from '../../core/leaderboard';
 import { fetchBoard, enabled as cloudEnabled } from '../../core/cloud';
 import { esc } from '../../core/util';
@@ -51,7 +52,7 @@ export function shell(cfg: QuizConfig, inner: string, extra = ''): string {
   return `<div class="game-shell" data-game="${cfg.id}">
     <header class="game-bar">
       <button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke beranda">← Beranda</button>
-      <h1><span aria-hidden="true">${cfg.glyph}</span> ${esc(cfg.title)}</h1>
+      <h1><span class="glogo-bar" aria-hidden="true">${gameLogo(cfg.id)}</span> ${esc(cfg.title)}</h1>
       ${extra}
     </header>${inner}</div>`;
 }
