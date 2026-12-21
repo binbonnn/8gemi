@@ -313,3 +313,14 @@ body:has(.pk-drive) .orbs { display: none; }
 .qo .duel-room-code{ font-size: clamp(1.5rem, 8vw, 2.5rem); letter-spacing: clamp(0.125rem, 1.5vw, 0.625rem); overflow-wrap: anywhere; max-width: 100%; }
 .qo .duel-code-input{ min-height: 2.75rem; max-width: 100%; }
 .qo .modal-dialog{ max-width: min(32rem, calc((100vw - 1rem) / min(var(--z, 1), 1.75))); }
+
+/* Papan Juara Duel di lobi utama: gaya papan (.qo) hanya untuk papan; latar hub tidak berubah; satu papan tanpa baris tab */
+html body:has(.hub)::before { background: var(--bg-main); }
+.hub-champs .qo { background: transparent; min-height: 0; padding: 0; }
+.hub-champs [data-lb-tabset] { display: none; }
+.hub-champ-detail { width: 2.75rem; height: 2.75rem; min-width: 2.75rem; min-height: 2.75rem; align-self: center; padding: 0; margin: .25rem auto 0; border-radius: 50%; border: 1px solid rgba(29,43,68,.2); background: #fff; font-size: 1.25rem; line-height: 1; cursor: pointer; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; }
+.hub-champ-detail:active { transform: scale(.94); }
+.hub-champs .podium-spot .hub-champ-detail { display: flex; }
+.hub-champs .rank-list-row .hub-champ-detail { margin: 0 0 0 .5rem; }
+.hub-champs .rank-list-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-champs .podium-score, .hub-champs .podium-name { overflow-wrap: anywhere; }

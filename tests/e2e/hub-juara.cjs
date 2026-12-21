@@ -17,12 +17,12 @@ const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n}
   await set('memo_profiles/u2', { uid: 'u2', name: 'Budi', icon: '🐼', st: { duelWins: 2 } });
   await p.reload(); await p.waitForSelector('.hub-champs .podium-spot:not(.is-empty)', { timeout: 10000 });
   const order = await p.evaluate(() => [...document.querySelectorAll('.hub-champs .podium-spot:not(.is-empty)')].map((e) => e.querySelector('.podium-name').textContent + ':' + e.querySelector('.podium-score').textContent));
-  ok('urutan: Budi 6 (susun 4 + memo 2) lalu Ani 5', order.join('|') === 'Budi:6 kemenangan|Ani:5 kemenangan' || order.join('|').includes('Budi:6 kemenangan') && order.join('|').includes('Ani:5 kemenangan'), order.join('|'));
+  ok('urutan: Budi 6 (susun 4 + memo 2) lalu Ani 5', order.join('|') === 'Budi:6 menang|Ani:5 menang' || order.join('|').includes('Budi:6 menang') && order.join('|').includes('Ani:5 menang'), order.join('|'));
   ok('0 kemenangan tidak tampil', !(await p.locator('.hub-champs').innerText()).includes('Nol'));
   const pos = await p.evaluate(() => { const g = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1; return { note: g('.note'), champ: g('.hub-champs'), cards: g('.cards') }; });
   ok('letak: bawah catatan tamu, atas daftar game', pos.note < pos.champ && pos.champ < pos.cards, JSON.stringify(pos));
   const btn = p.locator('.hub-champs [data-lb-detail]').first();
-  ok('tombol detail ada & >=44px', (await btn.boundingBox()).height >= 44);
+  ok('tombol detail ada & >=44px', (await btn.boundingBox()).height >= 44 && (await btn.boundingBox()).width >= 44);
   await p.locator('.hub-champs .podium-first [data-lb-detail]').click();
   await p.waitForSelector('.modal');
   const t = await p.locator('.modal').innerText();

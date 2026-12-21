@@ -62,10 +62,10 @@ export function championsPanel(): { html: string; bind(host: HTMLElement, alive:
   const opts = {
     title: 'Juara Duel',
     tabs: [{ key: 'champ', label: 'Juara Duel', fetch: fetchChampions }],
-    value: (r: BoardRow) => `${r.score ?? 0} kemenangan`,
+    value: (r: BoardRow) => `${r.score ?? 0} menang`,
     sub: (r: BoardRow) => { const n = Object.keys((r as Champ).per ?? {}).length; return n > 1 ? `${n} game` : ''; },
-    detail: () => '<button class="btn-playful btn-playful-outline btn-sm" type="button" aria-label="Lihat detail kemenangan" style="min-height:2.75rem;min-width:2.75rem">🏅 Detail</button>',
+    detail: () => '<button class="hub-champ-detail" type="button" aria-label="Lihat detail kemenangan per game" title="Detail kemenangan">🏅</button>',
     onDetail: (r: BoardRow) => openDetail(r as Champ)
   };
-  return { html: `<section class="panel hub-champs" aria-label="Juara Duel"><h2>🏆 Juara Duel</h2>${lbHtml(opts)}</section>`, bind: (host, alive) => lbBind(host, opts, alive) };
+  return { html: `<section class="panel hub-champs" aria-label="Juara Duel"><h2>🏆 Juara Duel</h2><div class="qo">${lbHtml(opts)}</div></section>`, bind: (host, alive) => lbBind(host, opts, alive) };
 }
