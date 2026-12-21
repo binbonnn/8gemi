@@ -162,7 +162,7 @@ export function avatarPicker(host: HTMLElement, selected: string | null, onSelec
 }
 
 /* ---------------------------- Podium + daftar peringkat ---------------------------- */
-export interface PodiumFmt { value(r: BoardRow): string; meta(r: BoardRow): string }
+export interface PodiumFmt { value(r: BoardRow): string; meta(r: BoardRow): string; /** Html tambahan (mis. tombol detail) di bawah nama/baris. */ extra?(r: BoardRow, i: number): string }
 const MEDAL: Record<number, string> = { 1: '👑', 2: '🥈', 3: '🥉' };
 const glyph = (a?: string) => esc(a || '👤');
 
@@ -181,7 +181,7 @@ export function renderPodium(rows: BoardRow[], f: PodiumFmt, mine?: string): str
     return `<div class="podium-spot ${cls}${you ? ' is-you' : ''}" role="group" aria-label="Peringkat ${place}: ${esc(r.name ?? 'Pemain')}, ${esc(f.value(r))}">${medal}
       <div class="podium-avatar-wrap"><div class="podium-avatar">${glyph(r.avatar)}</div></div>
       <div class="podium-name" title="${esc(r.name ?? '')}">${esc(r.name ?? 'Pemain')}</div>
-      <div class="podium-score">${esc(f.value(r))}</div><div class="podium-mistakes">${esc(f.meta(r))}</div>
+      <div class="podium-score">${esc(f.value(r))}</div><div class="podium-mistakes">${esc(f.meta(r))}</div>${f.extra?.(r, idx) ?? ''}
       ${you ? '<div class="you-chip">⭐ Kamu</div>' : ''}${base}</div>`;
   }).join('');
 }
@@ -194,7 +194,7 @@ export function renderRankList(rows: BoardRow[], key: string, f: PodiumFmt, mine
       <span class="rank-list-avatar">${glyph(r.avatar)}</span>
       <span class="rank-list-name">${esc(r.name ?? 'Pemain')}${you ? ' <span class="you-chip">⭐ Kamu</span>' : ''}</span>
       <span class="rank-list-dots" aria-hidden="true"></span>
-      <span class="rank-list-score">${esc(f.value(r))}<small>${esc(f.meta(r))}</small></span></li>`;
+      <span class="rank-list-score">${esc(f.value(r))}<small>${esc(f.meta(r))}</small></span>${f.extra?.(r, i + 3) ?? ''}</li>`;
   }).join('');
 }
 

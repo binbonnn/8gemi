@@ -4,6 +4,7 @@ import { audio } from './core/audio';
 import { getStatus, enabled, onStatus, saveProfile, ensureAuth } from './core/cloud';
 import { esc, nameValid, errText } from './core/util';
 import { modal, toast } from './core/ui';
+import { championsPanel } from './core/hubboard';
 
 interface Card { id: string; glyph: string; title: string; blurb: string; ready: boolean }
 const CARDS: Card[] = [
@@ -76,6 +77,7 @@ export const hubRoute: Route = (() => {
     render(host) {
       ac?.abort(); ac = new AbortController();
       const draw = () => {
+        const champ = championsPanel();
         const p = store.profile();
         const st = getStatus();
         const act = store.activity();
@@ -89,6 +91,7 @@ export const hubRoute: Route = (() => {
             </div>
           </header>
           ${store.isRegistered() ? '' : `<p class="note" role="note">Mode tamu: skor tidak tersimpan permanen. <button class="link" type="button" data-profile>Buat profil</button> untuk masuk papan global.</p>`}
+          ${champ.html}
           <section class="cards" aria-label="Daftar permainan">
             ${CARDS.map((c) => c.ready
               ? `<a class="card card--${c.id}" href="#/${c.id}" data-go="${c.id}"><span class="card__glyph" aria-hidden="true">${c.glyph}</span><h2>${esc(c.title)}</h2><p>${esc(c.blurb)}</p></a>`
@@ -99,6 +102,7 @@ export const hubRoute: Route = (() => {
           </section>
           <footer class="foot"><span class="dot dot--${st.phase}" aria-hidden="true"></span> ${esc(st.detail)}</footer>
         </div>`;
+        champ.bind(host, () => !!ac && !ac.signal.aborted);
       };
       draw();
       offs.push(store.subscribe(draw), onStatus(draw));

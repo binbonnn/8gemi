@@ -37,6 +37,9 @@ export interface LbOpts {
   sub?: (r: BoardRow, tabKey: string) => string;
   /** Apakah sumber global aktif (tampilan label sumber). */
   globalOn?: boolean;
+  /** Tombol detail per baris (opsional): html tombol; klik memanggil onDetail(baris). */
+  detail?: (r: BoardRow) => string;
+  onDetail?: (r: BoardRow) => void;
 }
 
 const tabBtn = (t: LbTab, on: boolean): string => `<button class="leaderboard-tab lb__tab${t.icon ? ' lb__tab--ico' : ''}${on ? ' is-active is-on' : ''}" type="button" role="tab" aria-selected="${on}" data-lb-tab="${esc(t.key)}"${t.icon ? ` aria-label="${esc(t.label)}" title="${esc(t.label)}"` : ''}>${t.icon ? `<span aria-hidden="true">${t.icon}</span>` : esc(t.label)}</button>`;
@@ -53,10 +56,10 @@ export const lbHtml = (o: LbOpts): string => `<div class="leaderboard-panel" dat
 </div>`;
 
 function show(rows: BoardRow[], o: LbOpts, key: string, pod: HTMLElement, list: HTMLElement): void {
-  const f: PodiumFmt = { value: (r) => (key === '__duel' ? `${r.score ?? 0} kemenangan` : o.value(r, key)), meta: (r) => (o.sub && key !== '__duel' ? o.sub(r, key) : '') };
+  const f: PodiumFmt = { value: (r) => (key === '__duel' ? `${r.score ?? 0} kemenangan` : o.value(r, key)), meta: (r) => (o.sub && key !== '__duel' ? o.sub(r, key) : ''), extra: o.detail ? (r) => o.detail!(r).replace('<button', '<button data-lb-detail="' + rows.indexOf(r) + '"') : undefined };
   pod.innerHTML = renderPodium(rows, f);
   list.innerHTML = rows.length
-    ? rows.slice(3, 10).map((r, i) => `<li class="rank-list-row"><span class="rank-list-position">${i + 4}</span><span class="rank-list-avatar">${esc(r.avatar || '👤')}</span><span class="rank-list-name">${esc(r.name ?? 'Pemain')}</span><span class="rank-list-dots" aria-hidden="true"></span><span class="rank-list-score">${esc(f.value(r))}<small>${esc(f.meta(r))}</small></span></li>`).join('')
+    ? rows.slice(3, 10).map((r, i) => `<li class="rank-list-row"><span class="rank-list-position">${i + 4}</span><span class="rank-list-avatar">${esc(r.avatar || '👤')}</span><span class="rank-list-name">${esc(r.name ?? 'Pemain')}</span><span class="rank-list-dots" aria-hidden="true"></span><span class="rank-list-score">${esc(f.value(r))}<small>${esc(f.meta(r))}</small></span>${f.extra?.(r, i + 3) ?? ''}</li>`).join('')
     : '<li class="rank-list-empty">Belum ada yang nongol di sini.<br>Jadi yang pertama nyetor skor 🏁</li>';
 }
 
@@ -67,7 +70,7 @@ export function lbBind(host: HTMLElement, o: LbOpts, alive: () => boolean = () =
   const body = root.querySelector<HTMLElement>('[data-lb-body]')!;
   const list = root.querySelector<HTMLElement>('[data-lb-list]')!;
   const src = root.querySelector<HTMLElement>('[data-lb-src]')!;
-  let token = 0;
+  let token = 0, cur: BoardRow[] = [];
   const load = async (key: string): Promise<void> => {
     const my = ++token;
     const tab = key === '__duel' ? o.duel && { ...o.duel, key: '__duel' } : o.tabs.find((t) => t.key === key);
@@ -76,10 +79,13 @@ export function lbBind(host: HTMLElement, o: LbOpts, alive: () => boolean = () =
     let rows: BoardRow[] = [];
     try { rows = tab.fetch ? await tab.fetch() : []; } catch { rows = []; }
     if (my !== token || !alive() || !root.isConnected) return;
+    cur = rows;
     show(rows, o, key, body, list);
     src.textContent = boardNote(rows.length);
   };
   root.addEventListener('click', (e) => {
+    const d = (e.target as HTMLElement).closest<HTMLElement>('[data-lb-detail]');
+    if (d && root.contains(d)) { e.stopPropagation(); const r = cur[Number(d.dataset.lbDetail)]; if (r) o.onDetail?.(r); return; }
     const m = (e.target as HTMLElement).closest<HTMLElement>('[data-lb-mode]');
     if (m && root.contains(m)) {
       e.stopPropagation();

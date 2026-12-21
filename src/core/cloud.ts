@@ -362,12 +362,12 @@ export async function clearUserData(): Promise<void> {
 }
 
 /** Papan kemenangan duel (1 kemenangan = 1 poin). Hanya membaca koleksi yang sudah ada. */
-export async function fetchDuelWins(game: string): Promise<BoardRow[]> {
+export async function fetchDuelWins(game: string, max = 10): Promise<BoardRow[]> {
   const coll = WIN_COLL[game];
   if (!coll || !init() || !db) return [];
   try {
     await ensureAuth();
-    const snap = await withTimeout(getDocs(query(collection(db, coll), orderBy('wins', 'desc'), limit(10))), 12000, 'Memuat papan duel melebihi 12 detik.');
+    const snap = await withTimeout(getDocs(query(collection(db, coll), orderBy('wins', 'desc'), limit(max))), 12000, 'Memuat papan duel melebihi 12 detik.');
     mark(true);
     return snap.docs.map((d) => { const x = d.data(); return { id: d.id, uid: x.uid, name: x.name, avatar: x.avatar, score: Math.floor(Number(x.wins) || 0) } satisfies BoardRow; });
   } catch (e) { mark(false, e); return []; }

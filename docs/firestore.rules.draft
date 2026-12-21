@@ -1,0 +1,89 @@
+rules_version = '2';
+// DRAFT untuk proyek multgame-9f7e6. Belum diuji di emulator dan BELUM dibandingkan dengan rules yang sedang aktif
+// (rules aktif tidak terlihat dari sini). Jangan menimpa rules produksi begitu saja: bandingkan dulu, lalu uji di
+// Firebase Emulator / Rules Playground. Koleksi lama yang sudah punya validator ketat (records_*, *_daily) sebaiknya
+// DIPERTAHANKAN dari rules aktif; blok di bawah hanya pengaman umum bila Anda memulai dari nol.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function mine(uid) { return signedIn() && request.auth.uid == uid; }
+    function str(v, max) { return v is string && v.size() >= 1 && v.size() <= max; }
+
+    // Profil & data pemain (hanya pemilik)
+    match /players/{uid} {
+      allow read, write: if mine(uid);
+      match /gameStats/{gid} { allow read, write: if mine(uid); }
+    }
+    match /user_data/{uid} { allow read, write, delete: if mine(uid); }
+
+    // Papan skor lama (satu entri per dokumen, tidak boleh diubah)
+    match /{coll}/{id} {
+      allow read: if coll in ['records_10','records_20','records_30','knowledge_records','advmath_records_10','advmath_records_20','advmath_records_30',
+        'refleks_records','refleks_daily','kata_records','kata_daily','susun_records','susun_daily'];
+      allow create: if coll in ['records_10','records_20','records_30','knowledge_records','advmath_records_10','advmath_records_20','advmath_records_30',
+        'refleks_records','refleks_daily','kata_records','kata_daily','susun_records','susun_daily']
+        && signedIn() && str(request.resource.data.name, 24) && str(request.resource.data.avatar, 16)
+        && request.resource.data.keys().size() <= 14;
+      allow update, delete: if false;
+    }
+
+    // Kemenangan duel: satu dokumen per nama; wins hanya boleh naik 1, identitas tetap. Dibaca papan "Juara Duel" di lobi.
+    match /{coll}/{name} {
+      allow read: if coll in ['multiply_duel_wins','knowledge_duel_wins','advmath_duel_wins','refleks_duel_wins','kata_duel_wins','susun_duel_wins'];
+      allow create: if coll in ['multiply_duel_wins','knowledge_duel_wins','advmath_duel_wins','refleks_duel_wins','kata_duel_wins','susun_duel_wins']
+        && mine(request.resource.data.uid) && request.resource.data.wins == 1
+        && str(request.resource.data.name, 24) && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 16
+        && request.resource.data.keys().hasOnly(['name','avatar','wins','updatedAt','uid']);
+      allow update: if coll in ['multiply_duel_wins','knowledge_duel_wins','advmath_duel_wins','refleks_duel_wins','kata_duel_wins','susun_duel_wins']
+        && mine(resource.data.uid) && request.resource.data.uid == resource.data.uid
+        && request.resource.data.name == resource.data.name && request.resource.data.avatar == resource.data.avatar
+        && request.resource.data.wins == resource.data.wins + 1;
+      allow delete: if false;
+    }
+
+    // Papan kategori (Reaksi 8/16/24, Katakunci 4/5/6, Susun 6/7/8, Piksel Prix)
+    match /category_boards/{board}/entries/{id} {
+      allow read: if true;
+      allow create: if signedIn()
+        && board.matches('^(refleks_n_(8|16|24)|kata_t_[456]|susun_bebas_[678]|piksel_[a-z0-9_-]{1,24})$')
+        && request.resource.data.keys().hasOnly(['name','avatar','uid','v','score','timeMs','detail','ts'])
+        && request.resource.data.uid == request.auth.uid
+        && str(request.resource.data.name, 24) && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 16
+        && request.resource.data.v is number && request.resource.data.score is number
+        && request.resource.data.timeMs is number && request.resource.data.detail is number && request.resource.data.ts is number;
+      allow update, delete: if false;
+    }
+
+    // Memo Mayhem
+    match /memo_names/{key} {
+      allow read: if signedIn();
+      allow create: if mine(request.resource.data.owner);
+      allow update, delete: if false;
+    }
+    match /memo_profiles/{pid} {
+      allow read: if true; // dibaca papan Juara Duel (st.duelWins)
+      allow create: if mine(pid) && request.resource.data.owner == pid;
+      allow update: if mine(pid) && resource.data.owner == pid && request.resource.data.owner == pid && request.resource.data.name == resource.data.name;
+      match /sessions/{sid} {
+        allow read: if mine(pid);
+        allow create: if mine(pid) && request.resource.data.owner == pid;
+        allow update, delete: if false;
+      }
+    }
+    match /memo_boards/{bk}/entries/{pid} {
+      allow read: if true;
+      allow create, update: if mine(pid) && request.resource.data.owner == pid && request.resource.data.uid == pid
+        && request.resource.data.score is number && request.resource.data.score <= 1000000;
+      allow delete: if false;
+    }
+
+    // Room duel (duels, knowledge_duels, advmath_duels, memo_duels, refleks/kata/susun): peserta saja yang mengubah.
+    match /{coll}/{code} {
+      allow read: if signedIn() && coll.matches('.*duels?$');
+      allow create: if signedIn() && coll.matches('.*duels?$') && request.resource.data.host.uid == request.auth.uid;
+      allow update: if signedIn() && coll.matches('.*duels?$')
+        && (resource.data.host.uid == request.auth.uid || resource.data.guest == null || resource.data.guest.uid == request.auth.uid);
+      allow delete: if false;
+    }
+  }
+}
