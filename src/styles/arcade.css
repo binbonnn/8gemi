@@ -343,3 +343,13 @@ html body:has(.hub)::before { background: var(--bg-main); }
 /* Banyak tab (mis. 10 sirkuit Piksel Prix): tab membungkus ke baris berikutnya, tidak saling menimpa */
 .leaderboard-tabs:has(> :nth-child(7)) { flex-wrap: wrap; border-radius: 1.5rem; gap: .25rem; }
 .leaderboard-tabs:has(> :nth-child(7)) > .leaderboard-tab { flex: 1 1 auto; white-space: nowrap; min-height: 2.75rem; padding-inline: .75rem; }
+
+/* Papan peringkat: pergantian tab halus (tanpa berkedip) */
+.qo .leaderboard-panel [data-lb-body], .qo .leaderboard-panel [data-lb-list] { transition: opacity 140ms cubic-bezier(0.22, 1, 0.36, 1); }
+.qo .leaderboard-panel.is-swapping [data-lb-body], .qo .leaderboard-panel.is-swapping [data-lb-list] { opacity: 0.45; }
+@keyframes lb-enter { from { opacity: 0; transform: translateY(0.375rem); } to { opacity: 1; transform: none; } }
+.qo .leaderboard-panel .lb-enter { animation: lb-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .qo .leaderboard-panel .lb-enter { animation: none; }
+  .qo .leaderboard-panel [data-lb-body], .qo .leaderboard-panel [data-lb-list] { transition: none; }
+}

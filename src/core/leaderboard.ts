@@ -75,13 +75,24 @@ export function lbBind(host: HTMLElement, o: LbOpts, alive: () => boolean = () =
     const my = ++token;
     const tab = key === '__duel' ? o.duel && { ...o.duel, key: '__duel' } : o.tabs.find((t) => t.key === key);
     if (!tab) return;
-    body.innerHTML = '<div class="leaderboard-loading">Loading leaderboard...</div>'; list.innerHTML = '';
+    const first = !body.firstElementChild;
+    if (first) body.innerHTML = '<div class="leaderboard-loading">Loading leaderboard...</div>';
+    /* Papan lama tetap tampil (tidak dikosongkan) agar tidak berkedip; diredupkan hanya bila fetch lambat. */
+    const dimTimer = first ? 0 : window.setTimeout(() => { if (my === token) root.classList.add('is-swapping'); }, 140);
     let rows: BoardRow[] = [];
     try { rows = tab.fetch ? await tab.fetch() : []; } catch { rows = []; }
+    window.clearTimeout(dimTimer);
     if (my !== token || !alive() || !root.isConnected) return;
     cur = rows;
+    const keep = list.offsetHeight;
+    if (keep) list.style.minHeight = keep + 'px';
     show(rows, o, key, body, list);
     src.textContent = boardNote(rows.length);
+    root.classList.remove('is-swapping');
+    if (!first) {
+      for (const el of [body, list]) { el.classList.remove('lb-enter'); void el.offsetWidth; el.classList.add('lb-enter'); }
+      window.setTimeout(() => { if (my === token) list.style.minHeight = ''; }, 260);
+    } else list.style.minHeight = '';
   };
   root.addEventListener('click', (e) => {
     const d = (e.target as HTMLElement).closest<HTMLElement>('[data-lb-detail]');

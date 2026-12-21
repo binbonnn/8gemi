@@ -22,7 +22,7 @@ const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n}
   const pos = await p.evaluate(() => { const g = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1; return { note: g('.note'), champ: g('.hub-champs'), cards: g('.cards') }; });
   ok('letak: bawah catatan tamu, atas daftar game', pos.note < pos.champ && pos.champ < pos.cards, JSON.stringify(pos));
   const btn = p.locator('.hub-champs [data-lb-detail]').first();
-  ok('tombol detail ada & >=44px', (await btn.boundingBox()).height >= 44 && (await btn.boundingBox()).width >= 44);
+  { const bb = await btn.boundingBox(); ok('tombol detail ada & >=44px', bb.height >= 44 && bb.width >= 44, JSON.stringify(bb)); }
   await p.locator('.hub-champs .podium-first [data-lb-detail]').click();
   await p.waitForSelector('.modal');
   const t = await p.locator('.modal').innerText();

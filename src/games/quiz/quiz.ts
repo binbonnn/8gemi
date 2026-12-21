@@ -156,23 +156,42 @@ async function fillLeaderboard(c: Ctl, cfg: QuizConfig, key: string): Promise<vo
   const list = c.host.querySelector<HTMLElement>('.rank-list');
   const st = c.host.querySelector<HTMLElement>('.leaderboard-status');
   if (!pod || !list) return;
-  pod.innerHTML = '<div class="leaderboard-loading">Loading leaderboard...</div>'; list.innerHTML = '';
+  /* Papan lama tetap tampil saat ganti tab (tanpa kedip); diredupkan hanya bila fetch lambat, lalu fade-in. */
+  const panel = pod.closest<HTMLElement>('.leaderboard-panel');
+  const first = !pod.firstElementChild;
+  const my = (Number(pod.dataset.lbTok) || 0) + 1; pod.dataset.lbTok = String(my);
+  if (first) pod.innerHTML = '<div class="leaderboard-loading">Loading leaderboard...</div>';
+  const dimTimer = first ? 0 : window.setTimeout(() => { if (pod.dataset.lbTok === String(my)) panel?.classList.add('is-swapping'); }, 140);
+  const stale = (): boolean => { if (pod.dataset.lbTok !== String(my)) return true; window.clearTimeout(dimTimer); return false; };
+  const done = (): void => {
+    panel?.classList.remove('is-swapping');
+    if (first) { list.style.minHeight = ''; return; }
+    for (const el of [pod, list]) { el.classList.remove('lb-enter'); void el.offsetWidth; el.classList.add('lb-enter'); }
+    window.setTimeout(() => { if (pod.dataset.lbTok === String(my)) list.style.minHeight = ''; }, 260);
+  };
+  const hold = (): void => { const h = list.offsetHeight; if (h) list.style.minHeight = h + 'px'; };
   if (key === 'duel') {
     let rows: BoardRow[] = [];
     try { rows = await fetchDuelWins(cfg.id); } catch { rows = []; }
+    if (stale()) { if (c.dead || !pod.isConnected) panel?.classList.remove('is-swapping'); return; }
     if (c.dead || !pod.isConnected) return;
+    hold();
     const f: PodiumFmt = { value: (r) => `${r.score ?? 0} kemenangan`, meta: () => '' };
     pod.innerHTML = renderPodium(rows, f);
     list.innerHTML = rows.length ? rows.slice(3, 10).map((r, i) => `<li class="rank-list-row"><span class="rank-list-position">${i + 4}</span><span class="rank-list-avatar">${esc(r.avatar || '👤')}</span><span class="rank-list-name">${esc(r.name ?? 'Pemain')}</span><span class="rank-list-dots" aria-hidden="true"></span><span class="rank-list-score">${esc(f.value(r))}</span></li>`).join('') : '<li class="rank-list-empty">Belum ada yang nongol di sini.<br>Jadi yang pertama menang duel 🏁</li>';
     if (st) st.textContent = boardNote(rows.length);
+    done();
     return;
   }
   const { rows, note } = await loadBoard(key).catch(() => ({ rows: [] as BoardRow[], note: 'Papan belum bisa dimuat.' }));
+  if (stale()) return;
   if (c.dead || !pod.isConnected) return;
+  hold();
   const f = fmtFor(cfg);
   pod.innerHTML = renderPodium(rows, f);
   list.innerHTML = renderRankList(rows, key, f);
   if (st) st.textContent = note;
+  done();
 }
 
 /* ============================ Dashboard ============================ */
