@@ -4,18 +4,18 @@ import { audio } from './core/audio';
 import { getStatus, enabled, onStatus, saveProfile, ensureAuth } from './core/cloud';
 import { esc, nameValid, errText } from './core/util';
 import { modal, toast } from './core/ui';
-import { championsPanel } from './core/hubboard';
+import { championsPanel, GAME_GLYPH } from './core/hubboard';
 
 interface Card { id: string; glyph: string; title: string; blurb: string; ready: boolean }
 const CARDS: Card[] = [
-  { id: 'multiply', glyph: '×', title: 'Perkalian 1–10', blurb: 'Adu cepat keypad. 10, 20, atau 30 soal.', ready: true },
-  { id: 'knowledge', glyph: '?', title: 'Pengetahuan Dasar', blurb: 'Ronde 60 detik, empat pilihan, ada pembahasan.', ready: true },
-  { id: 'advmath', glyph: '✦', title: 'Perkalian Lanjutan', blurb: 'Soal berat, hint berbatas waktu, penalti kumulatif.', ready: true },
-  { id: 'memo', glyph: '🧠', title: 'Memo Mayhem', blurb: 'Enam mode memori, solo dan duel online.', ready: true },
-  { id: 'refleks', glyph: '⚡', title: 'Reaksi', blurb: 'Empat tantangan refleks bergantian, solo dan duel online.', ready: true },
-  { id: 'kata', glyph: '🚀', title: 'Katakunci', blurb: 'Tebak kata rahasia, solo dan duel online.', ready: true },
-  { id: 'susun', glyph: '🔤', title: 'Susun Kata', blurb: 'Susun huruf jadi kata, solo dan duel online.', ready: true },
-  { id: 'piksel', glyph: '🏎️', title: 'Piksel Prix', blurb: '10 sirkuit balap piksel, keyboard dan sentuh.', ready: true }
+  { id: 'multiply', glyph: GAME_GLYPH.multiply, title: 'Perkalian 1–10', blurb: 'Adu cepat keypad. 10, 20, atau 30 soal.', ready: true },
+  { id: 'knowledge', glyph: GAME_GLYPH.knowledge, title: 'Pengetahuan Dasar', blurb: 'Ronde 60 detik, empat pilihan, ada pembahasan.', ready: true },
+  { id: 'advmath', glyph: GAME_GLYPH.advmath, title: 'Perkalian Lanjutan', blurb: 'Soal berat, hint berbatas waktu, penalti kumulatif.', ready: true },
+  { id: 'memo', glyph: GAME_GLYPH.memo, title: 'Memo Mayhem', blurb: 'Enam mode memori, solo dan duel online.', ready: true },
+  { id: 'refleks', glyph: GAME_GLYPH.refleks, title: 'Reaksi', blurb: 'Empat tantangan refleks bergantian, solo dan duel online.', ready: true },
+  { id: 'kata', glyph: GAME_GLYPH.kata, title: 'Katakunci', blurb: 'Tebak kata rahasia, solo dan duel online.', ready: true },
+  { id: 'susun', glyph: GAME_GLYPH.susun, title: 'Susun Kata', blurb: 'Susun huruf jadi kata, solo dan duel online.', ready: true },
+  { id: 'piksel', glyph: GAME_GLYPH.piksel, title: 'Piksel Prix', blurb: '10 sirkuit balap piksel, keyboard dan sentuh.', ready: true }
 ];
 const AVATARS = ['🦊', '🐼', '🐯', '🐸', '🦉', '🐙', '🦄', '🐧', '🐱', '🐶', '🦁', '🐢'];
 const GAME_NAME: Record<string, string> = { multiply: 'Perkalian 1–10', knowledge: 'Pengetahuan Dasar', advmath: 'Perkalian Lanjutan', memo: 'Memo Mayhem', refleks: 'Reaksi', kata: 'Katakunci', susun: 'Susun Kata', piksel: 'Piksel Prix' };

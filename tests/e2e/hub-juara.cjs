@@ -26,7 +26,10 @@ const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n}
   await p.locator('.hub-champs .podium-first [data-lb-detail]').click();
   await p.waitForSelector('.modal');
   const t = await p.locator('.modal').innerText();
-  ok('detail Budi: Susun 4× & Memo 2×, tanpa game 0×', /Susun Kata[\s\S]*4× menang/.test(t) && /Memo Mayhem[\s\S]*2× menang/.test(t) && !/Reaksi|Perkalian/.test(t), t.replace(/\n/g, ' '));
+  const lg = await p.evaluate(() => [...document.querySelectorAll('.modal .champ-logo')].map((e) => e.getAttribute('aria-label')));
+  ok('detail Budi: 2 logo (Susun 4×, Memo 2×), tanpa game 0×', lg.length === 2 && /Susun Kata: 4 kali/.test(lg[0]) && /Memo Mayhem: 2 kali/.test(lg[1]), JSON.stringify(lg));
+  ok('detail hanya logo: nama game tidak tampil', !/Susun Kata|Memo Mayhem|Reaksi|Perkalian/.test(t), t.replace(/\n/g, ' '));
+  ok('detail: angka total & per game tampil', /6/.test(t) && /4/.test(t) && /2/.test(t), t.replace(/\n/g, ' '));
   await p.click('.modal [data-dismiss]'); await p.waitForTimeout(300);
   ok('modal tertutup', (await p.locator('.modal').count()) === 0);
   ok('tanpa overflow horizontal', !(await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)));
