@@ -556,3 +556,5 @@ html[data-theme]:not([data-theme="hub"]) body:has(.qo-page)::before {
 }
 /* Huruf emas: emas terang sesuai tema (bukan cokelat) */
 .su-tile.su-tile--gold { background: linear-gradient(145deg, #fff0a8, #ffc933); border: 2px solid #c88a00; color: #2b1d00; box-shadow: 0 0 0 3px rgba(255, 201, 51, .35), var(--sh-soft); }
+/* Info Huruf Emas pindah: di baris pesan (tidak menutupi tombol) */
+.su-note.su-note--gold { color: #2b1d00; background: #ffe9a3; border: 1px solid #c88a00; border-radius: .625rem; padding: .25rem .625rem; font-weight: 700; }

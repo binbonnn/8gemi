@@ -188,8 +188,8 @@ function mount(c: Ctl): void {
       c.host.querySelectorAll('[data-su-time]').forEach((el) => { el.textContent = clock(play.sisaMs); el.classList.toggle('is-warning', play.sisaMs <= 10000); });
       const t = play.r.tick(play.durasiMs - play.sisaMs);
       if (t >= 0) {
-        play.flash = true; renderPlay(); later(750, () => { if (p === play) { play.flash = false; renderPlay(); } });
-        toast({ type: 'info', title: 'Huruf Emas berpindah', msg: `Sekarang ubin ke-${play.r.emas.map((i) => i + 1).join(', ')} bernilai ganda.`, ms: 2400 }); haptic(30);
+        play.msg = `★ Huruf Emas berpindah: sekarang ubin ke-${play.r.emas.map((i) => i + 1).join(', ')} bernilai ganda.`; play.msgTipe = 'su-note--gold';
+        play.flash = true; renderPlay(); later(750, () => { if (p === play) { play.flash = false; renderPlay(); } }); haptic(30);
       }
       if (play.sisaMs <= 0) { clearInterval(id); finishRound(); }
     }, 200);

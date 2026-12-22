@@ -93,7 +93,7 @@ class DuelCtl {
       bus: room, after: (ms, fn) => this.h.later(ms, fn), now: () => Date.now(), dict: this.h.dict, rand: () => Math.floor(Math.random() * 0x7fffffff),
       fx: {
         changed: () => this.render(), toast: (k, msg) => toast({ type: k, title: 'Duel', msg }), sfx: (n) => this.h.sfx(n), reaction: (e) => this.float(e),
-        emas: (idx) => { this.flash = true; this.bump++; this.render(); this.h.later(750, () => { this.flash = false; this.bump++; this.render(); }); toast({ type: 'info', title: 'Huruf Emas berpindah', msg: `Sekarang ubin ke-${idx.map((i) => i + 1).join(', ')} bernilai ganda.`, ms: 2400 }); this.h.haptic(30); },
+        emas: (idx) => { this.msg = `★ Huruf Emas berpindah: sekarang ubin ke-${idx.map((i) => i + 1).join(', ')} bernilai ganda.`; this.msgTipe = 'su-note--gold'; this.flash = true; this.bump++; this.render(); this.h.later(750, () => { this.flash = false; this.bump++; this.render(); }); this.h.haptic(30); },
         raceEnd: (win, aku, lawan, kata) => this.endRace(win, aku, lawan, kata), coopEnd: (res, kon, kata) => this.endCoop(res, kon, kata)
       }
     }, { mode: this.mode, seat: room.seat() as Seat, epoch: Number(d.epoch) || Date.now(), code: doc.code, joker: !!d.joker, ukuran: this.ukuran });
