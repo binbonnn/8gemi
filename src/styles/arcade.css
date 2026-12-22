@@ -587,3 +587,11 @@ html[data-theme]:not([data-theme="hub"]) body:has(.qo-page)::before {
 .qo .advmath-hint-row .advmath-hint-btn.is-active[data-level] { background: rgba(var(--secondary-rgb), .3); }
 .qo .advmath-hint-row .advmath-hint-btn.is-locked[data-level], .qo .advmath-hint-row .advmath-hint-btn.is-expired[data-level] { background: #f1ede7; border-top-color: #b9b0a4; box-shadow: none; }
 .qo .advmath-hint-row .advmath-hint-status:empty { display: none; }
+
+/* Banner soal hangus: teks di atas, tombol di bawah (tidak ada "dtk" terpisah baris) */
+.qo .advmath-burn-banner:not([style*="none"]) { display: flex !important; flex-direction: column; align-items: center; gap: .5rem; text-align: center; }
+.qo .advmath-burn-banner .advmath-next-btn { flex: 0 0 auto; }
+/* Teks di bawah hitung mundur: gelap di atas latar terang (semua game) */
+.qo .countdown-overlay .countdown-label { color: var(--ink); font-weight: 800; }
+.qo .advmath-burn-banner:not([style*="none"]) { flex: 0 0 auto !important; height: auto; min-height: 0; justify-content: center; }
+.qo .advmath-burn-banner .advmath-burn-text { flex: 0 0 auto; }

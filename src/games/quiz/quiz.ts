@@ -475,7 +475,7 @@ function playAdvanced(cfg: QuizConfig, c: Ctl, count: number, qs: ChoiceQuestion
       <button type="button" class="btn-playful btn-playful-primary advmath-next-btn" data-next>Soal Berikutnya ▶</button></div>
     <div class="advmath-hint-row" role="group" aria-label="Petunjuk (nambah waktu)">${LV.map((l) =>
       `<button type="button" class="advmath-hint-btn" data-level="${l}" disabled><span class="advmath-hint-title">${l === 3 ? '🔥' : '💡'} Hint ${l}</span><span class="advmath-hint-cost">+${G3.hints[l].penalty} detik</span><span class="advmath-hint-status"></span></button>`).join('')}</div>
-    <p class="advmath-hint-note">Hint nambah waktu dan akses-nya dibatasi. Hint 3 = pembahasan, soal langsung hangus.</p>`);
+    <p class="advmath-hint-note">Hint nambah waktu dan aksesnya dibatasi. Buka tingkat lebih tinggi, tingkat di bawahnya mati. Hint 3 = pembahasan, soal hangus.</p>`);
 
   const paintQ = () => {
     if (!s?.current) return;
@@ -509,7 +509,8 @@ function playAdvanced(cfg: QuizConfig, c: Ctl, count: number, qs: ChoiceQuestion
       const st = b.querySelector('.advmath-hint-status')!;
       const dead = s!.locked || s!.burnedThisQuestion;
       b.classList.remove('is-active', 'is-expired', 'is-locked');
-      if (left != null && left > 0 && !dead) { b.classList.add('is-active'); st.textContent = `${left} dtk`; b.disabled = false; }
+      if (l < s!.hintTop) { b.classList.add('is-locked'); st.textContent = ''; b.disabled = true; }
+      else if (left != null && left > 0 && (!s!.locked || s!.burnedThisQuestion)) { b.classList.add('is-active'); st.textContent = `${left} dtk`; b.disabled = false; }
       else if (left != null && left === 0) { b.classList.add('is-expired'); st.textContent = 'Hangus 🔥'; b.disabled = true; }
       else if (dead) { b.classList.add('is-locked'); st.textContent = ''; b.disabled = true; }
       else { st.textContent = ''; b.disabled = false; }
@@ -577,6 +578,7 @@ function playAdvanced(cfg: QuizConfig, c: Ctl, count: number, qs: ChoiceQuestion
     m.el.querySelector('[data-hnext]')!.addEventListener('click', goNext);
     hintModal = layer(c, m);
     if (!wasBurned && s.burnedThisQuestion) onBurn();
+    else if (wasBurned) { m.el.querySelector('[data-hburn]')?.removeAttribute('hidden'); m.el.querySelector<HTMLElement>('[data-hnext]')!.hidden = false; }
     tick();
   };
   const finish = () => {

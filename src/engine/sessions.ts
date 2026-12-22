@@ -112,9 +112,15 @@ export class AdvancedSession {
     return 'wrong';
   }
 
-  /** Hint: penalti hanya saat pertama dibuka; buka ulang di jendela aktif gratis. */
+  /** Tingkat hint tertinggi yang sudah dibuka di soal ini (0 = belum ada). */
+  get hintTop(): number { return Math.max(0, ...Object.keys(this.hintDeadlines).map(Number)); }
+
+  /** Hint: penalti hanya saat pertama dibuka; buka ulang di jendela aktif gratis.
+   *  Tingkat di bawah yang sudah dibuka ikut nonaktif. Sesudah hangus, hint yang sudah
+   *  dibuka masih bisa dibaca ulang selama waktunya belum habis. */
   openHint(level: HintLevel): 'ignored' | 'expired' | 'new' | 'reopen' {
-    if (!this.current || this.locked || this.burnedThisQuestion) return 'ignored';
+    if (!this.current || (this.locked && !this.burnedThisQuestion) || level < this.hintTop) return 'ignored';
+    if (this.burnedThisQuestion && !this.hintDeadlines[level]) return 'ignored';
     const now = this.wall();
     const deadline = this.hintDeadlines[level] ?? 0;
     if (deadline && now >= deadline) return 'expired';

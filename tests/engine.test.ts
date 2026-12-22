@@ -91,6 +91,23 @@ describe('MultiplySession (G1)', () => {
 });
 
 describe('AdvancedSession (G3)', () => {
+  it('hint tinggi menutup hint rendah; hint 3 tetap bisa dibuka ulang sesudah hangus selama waktunya ada', () => {
+    const w = { t: 1000 };
+    const q = { question: 'q', options: ['a', 'b', 'c', 'd'], correctIndex: 0 } as never;
+    const s = new AdvancedSession([q, q], () => 0, () => w.t);
+    expect(s.openHint(2)).toBe('new');
+    expect(s.openHint(1)).toBe('ignored');
+    expect(s.openHint(3)).toBe('new');
+    expect(s.burnedThisQuestion).toBe(true);
+    const pen = s.penaltySec;
+    w.t += 20_000;
+    expect(s.openHint(3)).toBe('reopen');
+    expect(s.penaltySec).toBe(pen);
+    expect(s.burned).toBe(1);
+    expect(s.openHint(2)).toBe('ignored');
+    w.t += 26_000;
+    expect(s.openHint(3)).toBe('expired');
+  });
   const bank = mkBank(3); // jawaban benar: 0,1,2
   const make = () => {
     const c = { t: 0, w: 1_000_000 };
