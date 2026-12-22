@@ -60,14 +60,16 @@ const ruleHtml = (h: string): string => h.includes('score-rule') ? h : h.replace
 export function lobbyHtml(o: LobbyOpts): string {
   const gear = '<button type="button" class="icon-button" data-lobby="settings" aria-label="Setting">⚙️</button>';
   return `<div class="qo qo-page" data-lobby-root><section class="view active">
-    <button type="button" class="breadcrumb-back" data-exit>← Semua Game</button>
-    <header class="dashboard-header">
-      <div class="dashboard-heading">${o.gameId ? `<span class="glogo-hero">${gameLogo(o.gameId)}</span>` : ''}<h1 class="lobby__title">${esc(o.title)}</h1><p class="subtitle lobby__desc">${esc(o.desc)}</p></div>
+    <div class="lobby-topbar">
+      <button type="button" class="breadcrumb-back" data-exit>← Semua Game</button>
       <div class="dashboard-header-actions">
         <button type="button" class="icon-button" data-lobby="sound" aria-label="${soundLabel()}">${soundIcon()}</button>
         ${o.settings ? gear : ''}
         ${o.help ? '<button type="button" class="icon-button" data-lobby="help" aria-label="Cara bermain">❔</button>' : ''}
       </div>
+    </div>
+    <header class="dashboard-header">
+      <div class="dashboard-heading">${o.gameId ? `<span class="glogo-hero">${gameLogo(o.gameId)}</span>` : ''}<h1 class="lobby__title">${esc(o.title)}</h1><p class="subtitle lobby__desc">${esc(o.desc)}</p></div>
       <div class="deco-moon" aria-hidden="true"></div><div class="deco-planet" aria-hidden="true"></div>
       <svg class="deco-constellation" viewBox="0 0 160 60" aria-hidden="true">
         <g stroke="rgba(255,255,255,0.35)" stroke-width="1" fill="none"><path d="M8 40 L35 15 L62 30 L95 8 L128 22 L150 12" /></g>

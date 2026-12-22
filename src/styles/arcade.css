@@ -335,7 +335,6 @@ html body:has(.hub)::before { background: var(--bg-main); }
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); grid-template-rows: auto auto auto auto 1fr;
     column-gap: 3.5rem; align-content: center; align-items: start; max-width: 77.5rem;
   }
-  .qo.qo-page[data-lobby-root] > .view > .breadcrumb-back { grid-column: 1; grid-row: 1; justify-self: start; font-size: .875rem; margin-bottom: 1.125rem; }
   .qo.qo-page[data-lobby-root] > .view > .dashboard-header { grid-column: 1; grid-row: 2; margin-bottom: 1.375rem; }
   .qo.qo-page[data-lobby-root] > .view > .score-rules { grid-column: 1; grid-row: 3; margin-bottom: 1.375rem; }
   .qo.qo-page[data-lobby-root] > .view > .cta-row { grid-column: 1; grid-row: 4; position: static; margin-top: 0; }
@@ -558,3 +557,18 @@ html[data-theme]:not([data-theme="hub"]) body:has(.qo-page)::before {
 .su-tile.su-tile--gold { background: linear-gradient(145deg, #fff0a8, #ffc933); border: 2px solid #c88a00; color: #2b1d00; box-shadow: 0 0 0 3px rgba(255, 201, 51, .35), var(--sh-soft); }
 /* Info Huruf Emas pindah: di baris pesan (tidak menutupi tombol) */
 .su-note.su-note--gold { color: #2b1d00; background: #ffe9a3; border: 1px solid #c88a00; border-radius: .625rem; padding: .25rem .625rem; font-weight: 700; }
+
+/* ===== Kepala lobi (semua game): tombol satu baris dengan "Semua Game", judul & deskripsi selebar penuh ===== */
+.qo .lobby-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
+.qo .lobby-topbar > .breadcrumb-back { margin: 0; }
+.qo .lobby-topbar > .dashboard-header-actions { margin-inline-start: auto; }
+.qo .dashboard-header > .dashboard-heading { flex: 1 1 100%; min-width: 0; }
+.qo .dashboard-header .dashboard-heading h1 { font-size: min(1.625rem, max(7.4vw, 1rem)); line-height: 1.15; overflow-wrap: normal; word-break: normal; hyphens: manual; text-wrap: balance; }
+.qo .dashboard-heading .subtitle { max-width: none; text-wrap: pretty; }
+@media (min-width: 68.75em) {
+  .qo .view > .lobby-topbar { grid-column: 1; grid-row: 1; margin-bottom: 1.125rem; }
+  .qo .view > .lobby-topbar > .breadcrumb-back { font-size: .875rem; }
+  .qo .dashboard-header .dashboard-heading h1 { font-size: min(2.5rem, 3.4vw); }
+}
+.qo .nowrap { white-space: nowrap; }
+.qo .dashboard-heading .glogo-hero { width: min(clamp(3.5rem, 14vw, 5rem), 18vw); height: min(clamp(3.5rem, 14vw, 5rem), 18vw); }

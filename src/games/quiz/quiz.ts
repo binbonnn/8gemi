@@ -82,7 +82,7 @@ export function quizRoute(id: GameId): Route {
 const META: Record<GameId, { h1: string; sub: string; end: string; viewId: string; dashId: string }> = {
   multiply: { h1: 'Kuis Perkalian', sub: 'Adu cepat hitung, kejar skor terbaik.', end: '', viewId: 'gameView', dashId: 'dashboardView' },
   knowledge: { h1: 'Pengetahuan Dasar', sub: 'Kumpulin poin sebanyak mungkin dalam 60 detik.', end: '', viewId: 'knowledgeGameView', dashId: 'knowledgeDashboardView' },
-  advmath: { h1: 'Perkalian 1-10 Lanjutan', sub: 'Selesaikan soal secepat & seteliti mungkin. Waktu tersingkat menang!', end: '', viewId: 'advmathGameView', dashId: 'advmathDashboardView' }
+  advmath: { h1: 'Perkalian <span class="nowrap">1-10</span> Lanjutan', sub: 'Selesaikan soal secepat & seteliti mungkin. Waktu tersingkat menang!', end: '', viewId: 'advmathGameView', dashId: 'advmathDashboardView' }
 };
 
 const HELP: Record<GameId, string> = {
@@ -206,13 +206,15 @@ function dashboard(cfg: QuizConfig, c: Ctl, count: number): void {
     `<button type="button" class="leaderboard-tab${n === count ? ' is-active' : ''}" data-count="${n}">${n} Soal</button>`).join('')}</div>` : '';
   const sound = store.settings().sound;
   c.host.innerHTML = page(m.dashId, `
-    <button type="button" class="breadcrumb-back" data-exit>← Semua Game</button>
-    <header class="dashboard-header">
-      <div class="dashboard-heading"><span class="glogo-hero">${gameLogo(cfg.id)}</span><h1>${m.h1}</h1><p class="subtitle">${esc(m.sub)}</p></div>
+    <div class="lobby-topbar">
+      <button type="button" class="breadcrumb-back" data-exit>← Semua Game</button>
       <div class="dashboard-header-actions">
         <button type="button" class="icon-button" data-qo-sound aria-label="${sound ? 'Matikan suara' : 'Nyalakan suara'}">${sound ? '🔊' : '🔇'}</button>
         <button type="button" class="icon-button" data-help aria-label="Cara bermain">❔</button>
       </div>
+    </div>
+    <header class="dashboard-header">
+      <div class="dashboard-heading"><span class="glogo-hero">${gameLogo(cfg.id)}</span><h1>${m.h1}</h1><p class="subtitle">${esc(m.sub)}</p></div>
       <div class="deco-moon" aria-hidden="true"></div><div class="deco-planet" aria-hidden="true"></div>
       <svg class="deco-constellation" viewBox="0 0 160 60" aria-hidden="true">
         <g stroke="rgba(255,255,255,0.35)" stroke-width="1" fill="none"><path d="M8 40 L35 15 L62 30 L95 8 L128 22 L150 12" /></g>
