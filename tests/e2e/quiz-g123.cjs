@@ -44,12 +44,11 @@ async function profile(p, name) {
       await p.keyboard.type(String(a * c)); await p.keyboard.press('Enter'); await p.waitForTimeout(60);
     }
     await p.waitForSelector('.end-game-stat'); ok('G1 modal selesai: waktu, salah, insight', (await p.locator('.end-game-stat').count()) === 2 && (await p.locator('.rank-insight').count()) === 1);
-    await p.click('[data-save]'); await p.waitForSelector('#playerName');
-    ok('G1 modal simpan: nama + avatar picker', (await p.locator('.avatar-picker button, .avatar-picker [role=radio], .avatar-picker .avatar-option').count()) >= 12);
-    await p.fill('#playerName', 'Tester'); await p.click('.modal [data-ok]'); await p.waitForTimeout(500);
+    await p.click('[data-save]'); await p.waitForTimeout(500);
+    ok('G1 simpan langsung dengan profil (tanpa isi nama lagi)', (await p.locator('#playerName').count()) === 0);
     ok('G1 skor tersimpan', /Tersimpan/.test(await p.locator('[data-save]').innerText()));
     await p.click('[data-dash]'); await p.waitForSelector('[data-solo]'); await p.waitForTimeout(400);
-    ok('G1 papan menampilkan skor baru', /Tester/.test(await p.locator('.leaderboard-panel').innerText()));
+    ok('G1 papan menampilkan skor baru', /Rina/.test(await p.locator('.leaderboard-panel').innerText()));
 
     /* ---- G2 */
     await open('knowledge');

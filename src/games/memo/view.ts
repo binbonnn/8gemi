@@ -696,7 +696,7 @@ function finishRun(c: Ctl, run: MemoRun, style: Style, status: SessionStatus): v
   const cand: BoardRow = { name: p.name, avatar: p.avatar, score: s.score, correct: s.correct, count: s.total, meta: { label: `${STYLE_LABEL[style] ?? 'Sesi'} · ${s.total} ronde · ${acc}% akurasi` } };
   const rkey = remoteKey(s);
   let got = '';
-  const canSave = !s.practice && store.isRegistered();
+  const canSave = !s.practice;
   c.host.innerHTML = shell('', STYLE_LABEL[style] ?? '');
   void endScreen({
     title: s.failed ? '💥 Stabilitas habis' : s.done ? '🏁 Selesai!' : '⏹️ Sesi berhenti',

@@ -1,9 +1,10 @@
 /**
  * Layar akhir solo bersama (disalin dari modal selesai Game 1–3): judul, kotak statistik,
- * kotak insight peringkat, tombol Simpan (hanya pemain berprofil) / Main Lagi / Lobi.
- * Papan hanya dari Firebase; tanpa profil tidak ada tombol simpan.
+ * kotak insight peringkat, tombol Simpan / Main Lagi / Lobi.
+ * Pemain berprofil: Simpan langsung memakai nama+avatar profilnya (tanpa isi nama lagi).
+ * Tanpa profil: tombol Buat Profil; setelah profil dibuat skor langsung tersimpan. Papan hanya dari Firebase.
  */
-import { AVATARS, avatarPicker, qoConfetti, qoModal, qoToast, type QoModal } from '../games/quiz/qo';
+import { qoConfetti, qoModal, qoToast, type QoModal } from '../games/quiz/qo';
 import { insightHtml, insightScore, type Insight } from '../games/quiz/insight';
 import { boardConfig, compareEntries, rankFor, type BoardRow } from '../engine/rank';
 import { fetchBoard, enabled, type SaveResult } from './cloud';
@@ -59,24 +60,11 @@ function insightMs(key: string, cand: BoardRow, rows: BoardRow[]): Insight {
   return { rank, qualifies, tone: 'miss', headline: '💪 Belum masuk leaderboard, coba lagi yuk', details };
 }
 
-function saveDialog(cand: BoardRow, onSave: (name: string, avatar: string) => void): void {
-  let avatar: string | null = cand.avatar ?? null;
-  const m = qoModal({
-    title: '🏆 Simpan Skormu',
-    body: `<label for="playerName" class="save-record-label">Nama Pemain</label>
-      <input type="text" id="playerName" class="form-control playful-input" placeholder="Nama Kamu" maxlength="20" value="${esc(cand.name ?? '')}">
-      <label class="save-record-label">Pilih Avatar</label><div class="avatar-picker"></div>`,
-    footer: '<button type="button" class="btn-playful btn-playful-success" data-ok>Simpan</button>'
-  });
-  avatarPicker(m.el.querySelector<HTMLElement>('.avatar-picker')!, avatar, (a) => { avatar = a; });
-  const input = m.el.querySelector<HTMLInputElement>('#playerName')!;
-  const go = () => {
-    const name = input.value.trim().slice(0, 20);
-    if (!name) { qoToast('danger', 'Isi namamu dulu ya 😉'); input.focus(); return; }
-    m.close(); onSave(name, avatar ?? AVATARS[0]!);
-  };
-  m.el.querySelector('[data-ok]')!.addEventListener('click', go);
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+/** Buka dialog Buat profil (dari lobi utama). true bila setelahnya pemain sudah berprofil. */
+export async function createProfileFirst(): Promise<boolean> {
+  const { openProfile } = await import('../hub');
+  await openProfile();
+  return store.isRegistered();
 }
 
 export async function endScreen(o: EndOpts): Promise<QoModal | null> {
@@ -90,18 +78,29 @@ export async function endScreen(o: EndOpts): Promise<QoModal | null> {
   const good = !lost && (o.insight === false || ins.qualifies);
   audio[good ? 'win' : 'lose']();
   if (good) qoConfetti();
-  const canSave = !guest && !!o.save && !lost;
+  const canSave = !!o.save && !lost;
+  const needProfile = guest && canSave && enabled();
   const label = o.saveLabel ?? '💾 Simpan Skor';
   const stats = o.stats.map(([ic, lb, v], i) => `<div class="end-game-stat${i === 0 ? ' end-game-stat-main' : ''}">${ic} ${esc(lb)}: <span>${esc(v)}</span></div>`).join('');
   let saved = false;
   const m = qoModal({
     title: o.title ?? '🏁 Selesai!', static: true, closeButton: false, bodyCls: 'text-center', footerCls: 'flex-wrap justify-content-center gap-2',
-    body: `${stats}${lost || o.insight === false ? '' : insightHtml(ins)}${o.extra ?? ''}`,
-    footer: `${canSave ? `<button type="button" class="btn-playful btn-playful-success" data-save>${label}</button>` : ''}
+    body: `${stats}${lost || o.insight === false ? '' : insightHtml(ins)}${o.extra ?? ''}${needProfile ? '<p class="tiny muted" data-profile-note>Belum punya profil. Buat profil dulu supaya skormu bisa disimpan ke papan global.</p>' : ''}`,
+    footer: `${canSave && !guest ? `<button type="button" class="btn-playful btn-playful-success" data-save>${label}</button>` : ''}${needProfile ? '<button type="button" class="btn-playful btn-playful-success" data-profile>👤 Buat Profil &amp; Simpan Skor</button>' : ''}
       ${(o.more ?? []).map(([l], i) => `<button type="button" class="btn-playful btn-playful-outline" data-more="${i}">${esc(l)}</button>`).join('')}
       <button type="button" class="btn-playful btn-playful-secondary" data-again>🔁 Main Lagi</button>
       <button type="button" class="btn-playful btn-playful-outline" data-dash>🏠 ${esc(o.homeLabel ?? 'Lobi')}</button>`
   });
+  /* Simpan langsung dengan identitas profil: tidak ada isi nama/avatar lagi. */
+  const doSave = async (sv: HTMLButtonElement): Promise<void> => {
+    if (saved || sv.disabled || !o.save) return;
+    const pr = store.profile();
+    sv.disabled = true; sv.textContent = 'Menyimpan...';
+    const res = await o.save(pr.name, pr.avatar).catch((): SaveResult => ({ ok: false, reason: 'Gagal menyimpan. Coba lagi.' }));
+    if (res.ok) { saved = true; sv.textContent = '✅ Tersimpan'; qoToast('success', 'Skor tersimpan di papan global 🎉'); }
+    else if (res.skipped) { saved = true; sv.textContent = 'Tidak tersimpan'; qoToast('danger', res.reason); }
+    else { sv.disabled = false; sv.textContent = label; qoToast('danger', res.reason); }
+  };
   m.el.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-dash]')) { m.close(); o.home(); return; }
@@ -109,14 +108,16 @@ export async function endScreen(o: EndOpts): Promise<QoModal | null> {
     const mo = t.closest<HTMLElement>('[data-more]');
     if (mo) { o.more![Number(mo.dataset.more)]![1](); return; }
     const sv = t.closest<HTMLButtonElement>('[data-save]');
-    if (sv && !saved && !sv.disabled && o.save) saveDialog(o.cand, (name, avatar) => {
-      sv.disabled = true; sv.textContent = 'Menyimpan...';
-      void o.save!(name, avatar).then((res) => {
-        if (res.ok) { saved = true; sv.textContent = '✅ Tersimpan'; qoToast('success', 'Skor tersimpan di papan global 🎉'); }
-        else if (res.skipped) { saved = true; sv.textContent = 'Tidak tersimpan'; qoToast('danger', res.reason); }
-        else { sv.disabled = false; sv.textContent = label; qoToast('danger', res.reason); }
-      });
-    });
+    if (sv) { void doSave(sv); return; }
+    const pf = t.closest<HTMLButtonElement>('[data-profile]');
+    if (pf && !pf.disabled) void (async () => {
+      pf.disabled = true;
+      const ok = await createProfileFirst().catch(() => false);
+      if (!ok) { pf.disabled = false; return; }
+      m.el.querySelector('[data-profile-note]')?.remove();
+      pf.removeAttribute('data-profile'); pf.setAttribute('data-save', ''); pf.disabled = false; pf.textContent = label;
+      await doSave(pf);
+    })();
   });
   return m;
 }

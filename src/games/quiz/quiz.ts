@@ -12,10 +12,11 @@ import { CONFIG, boardKey, type GameId, type QuizConfig } from './config';
 import { loadBoard, reportSave } from './shared';
 import { openDuelMenu, type DuelCtx, type DuelDeps, type OppInfo } from './duel';
 import {
-  AVATARS, avatarPicker, qoConfetti, qoConfirm, qoCountdown, qoModal, qoToast, renderPodium, renderRankList,
+  qoConfetti, qoConfirm, qoCountdown, qoModal, qoToast, renderPodium, renderRankList,
   type QoCountdown, type QoModal, type PodiumFmt
 } from './qo';
-import { fetchDuelWins } from '../../core/cloud';
+import { fetchDuelWins, enabled } from '../../core/cloud';
+import { createProfileFirst } from '../../core/endscreen';
 import { boardNote, GUEST_NOTE } from '../../core/leaderboard';
 import { insightHtml, insightScore, insightTime, type Insight } from './insight';
 
@@ -795,43 +796,36 @@ async function endModal(cfg: QuizConfig, c: Ctl, count: number, cand: BoardRow, 
   let saved = false;
   const m = layer(c, qoModal({
     title: o.title, static: true, closeButton: false, bodyCls: 'text-center', footerCls: 'flex-wrap justify-content-center gap-2',
-    body: `${o.stats}${insightHtml(ins)}`,
-    footer: `${guest ? '' : `<button type="button" class="btn-playful btn-playful-success" data-save>${o.saveLabel}</button>`}
+    body: `${o.stats}${insightHtml(ins)}${guest && enabled() ? '<p class="tiny muted" data-profile-note>Belum punya profil. Buat profil dulu supaya skormu bisa disimpan ke papan global.</p>' : ''}`,
+    footer: `${guest ? (enabled() ? '<button type="button" class="btn-playful btn-playful-success" data-profile>👤 Buat Profil &amp; Simpan Skor</button>' : '') : `<button type="button" class="btn-playful btn-playful-success" data-save>${o.saveLabel}</button>`}
       <button type="button" class="btn-playful btn-playful-secondary" data-again>🔁 Main Lagi</button>
       <button type="button" class="btn-playful btn-playful-outline" data-dash>🏠 Dashboard</button>`
   }));
+  /* Simpan langsung dengan identitas profil (tanpa isi nama/avatar lagi). */
+  const doSave = async (sv: HTMLButtonElement): Promise<void> => {
+    if (saved || sv.disabled) return;
+    const pr = store.profile();
+    sv.disabled = true; sv.textContent = 'Menyimpan...';
+    const r = store.addScore(key, { ...cand, name: pr.name, avatar: pr.avatar });
+    const res = await r.saved;
+    reportSave(res, r.rank);
+    if (res.ok || res.skipped) { saved = true; sv.textContent = '✅ Tersimpan'; } else { sv.disabled = false; sv.textContent = o.saveLabel; }
+  };
   m.el.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-dash]')) { m.close(); dashboard(cfg, c, count); return; }
     if (t.closest('[data-again]')) { m.close(); o.again(); return; }
     const sv = t.closest<HTMLButtonElement>('[data-save]');
-    if (sv && !saved && !sv.disabled) saveModal(c, cand, (name, avatar) => {
-      sv.disabled = true; sv.textContent = 'Menyimpan...';
-      const r = store.addScore(key, { ...cand, name, avatar });
-      void r.saved.then((res) => {
-        reportSave(res, r.rank);
-        if (res.ok || res.skipped) { saved = true; sv.textContent = '✅ Tersimpan'; } else { sv.disabled = false; sv.textContent = o.saveLabel; }
-      });
-    });
+    if (sv) { void doSave(sv); return; }
+    const pf = t.closest<HTMLButtonElement>('[data-profile]');
+    if (pf && !pf.disabled) void (async () => {
+      pf.disabled = true;
+      const ok = await createProfileFirst().catch(() => false);
+      if (!ok) { pf.disabled = false; return; }
+      m.el.querySelector('[data-profile-note]')?.remove();
+      pf.removeAttribute('data-profile'); pf.setAttribute('data-save', ''); pf.disabled = false; pf.textContent = o.saveLabel;
+      await doSave(pf);
+    })();
   });
 }
 
-function saveModal(c: Ctl, cand: BoardRow, onSave: (name: string, avatar: string) => void): void {
-  let avatar: string | null = cand.avatar ?? null;
-  const m = layer(c, qoModal({
-    title: '🏆 Simpan Skormu',
-    body: `<label for="playerName" class="save-record-label">Nama Pemain</label>
-      <input type="text" id="playerName" class="form-control playful-input" placeholder="Nama Kamu" maxlength="20" value="${esc(cand.name ?? '')}">
-      <label class="save-record-label">Pilih Avatar</label><div class="avatar-picker"></div>`,
-    footer: '<button type="button" class="btn-playful btn-playful-success" data-ok>Simpan</button>'
-  }));
-  avatarPicker(m.el.querySelector<HTMLElement>('.avatar-picker')!, avatar, (a) => { avatar = a; });
-  const input = m.el.querySelector<HTMLInputElement>('#playerName')!;
-  const go = () => {
-    const name = input.value.trim().slice(0, 20);
-    if (!name) { qoToast('danger', 'Isi namamu dulu ya 😉'); input.focus(); return; }
-    m.close(); onSave(name, avatar ?? AVATARS[0]!);
-  };
-  m.el.querySelector('[data-ok]')!.addEventListener('click', go);
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-}
