@@ -71,7 +71,7 @@ function mount(c: Ctl, code?: string): void {
   /* ---------------- Lobi (seragam semua game) ---------------- */
   const lenBtn = (act: string, n: number): string => optBtn(`data-ka="${act}" data-v="${n}"`, n === 4 ? '🟢' : n === 5 ? '🟡' : '🔴', `${n} Huruf`, n === 4 ? 'Kata pendek, 5 percobaan.' : n === 5 ? 'Ukuran standar, 6 percobaan.' : 'Kata panjang, lebih banyak kemungkinan.');
   function renderHome(): void {
-    const fmtT = (ms: number): string => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)} mnt ${s % 60} dtk` : `${s} dtk`; };
+    const fmtT = (ms: number): string => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} menit` : `${s} detik`; };
     const lb: LbOpts = {
       title: 'Penebak tercepat', hint: 'Waktu tercepat menemukan kata, per jumlah huruf. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
       tabs: [4, 5, 6].map((n) => ({ key: 'kata:t:' + n, label: n + ' Huruf', fetch: () => fetchBoard('kata:t:' + n) })),

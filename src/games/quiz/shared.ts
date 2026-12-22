@@ -1,8 +1,8 @@
+import { qoToast } from './qo';
 import { gameLogo } from '../../core/gamelogo';
 import { boardNote } from '../../core/leaderboard';
 import { fetchBoard, enabled as cloudEnabled } from '../../core/cloud';
 import { esc } from '../../core/util';
-import { toast } from '../../core/ui';
 import { formatDuration, formatScore } from '../../engine/scoring';
 import { boardConfig, type BoardRow } from '../../engine/rank';
 import type { QuizConfig } from './config';
@@ -42,10 +42,9 @@ export async function fillBoard(host: HTMLElement, cfg: QuizConfig, key: string,
 }
 
 /** Perbaikan audit: kegagalan unggah skor tidak lagi diam-diam. */
-export function reportSave(res: SaveResult, rank: number | null): void {
-  if (res.ok) { toast({ title: 'Skor tersimpan', msg: rank ? `Peringkat #${rank} di papan ini.` : 'Tercatat di papan global.', type: 'success' }); return; }
-  if (res.skipped) { toast({ title: 'Skor hanya di sesi ini', msg: res.reason, type: 'info' }); return; }
-  toast({ title: 'Skor gagal dikirim', msg: res.reason, type: 'error', ms: 6000 });
+export function reportSave(res: SaveResult): void {
+  if (res.ok) { qoToast('success', 'Skor tersimpan di papan global 🎉'); return; }
+  qoToast('danger', res.reason);
 }
 
 export function shell(cfg: QuizConfig, inner: string, extra = ''): string {

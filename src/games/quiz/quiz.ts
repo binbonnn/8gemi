@@ -810,7 +810,7 @@ async function endModal(cfg: QuizConfig, c: Ctl, count: number, cand: BoardRow, 
     sv.disabled = true; sv.textContent = 'Menyimpan...';
     const r = store.addScore(key, { ...cand, name: pr.name, avatar: pr.avatar });
     const res = await r.saved;
-    reportSave(res, r.rank);
+    reportSave(res);
     if (res.ok || res.skipped) { saved = true; sv.textContent = '✅ Tersimpan'; } else { sv.disabled = false; sv.textContent = o.saveLabel; }
   };
   m.el.addEventListener('click', (e) => {

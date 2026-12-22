@@ -166,6 +166,9 @@ export interface PodiumFmt { value(r: BoardRow): string; meta(r: BoardRow): stri
 const MEDAL: Record<number, string> = { 1: '👑', 2: '🥈', 3: '🥉' };
 const glyph = (a?: string) => esc(a || '👤');
 
+/** "1:21 menit" → angka besar + satuan kecil di bawahnya, agar tidak terpotong di podium sempit. */
+const scoreHtml = (v: string): string => { const m = /^(.*\d)\s+(\D+)$/.exec(v); return m ? `<span class="podium-score-num">${esc(m[1]!)}</span><span class="podium-score-unit">${esc(m[2]!)}</span>` : esc(v); };
+
 export function renderPodium(rows: BoardRow[], f: PodiumFmt, mine?: string): string {
   return [1, 0, 2].map((idx) => {
     const place = idx + 1, r = rows[idx];
@@ -181,7 +184,7 @@ export function renderPodium(rows: BoardRow[], f: PodiumFmt, mine?: string): str
     return `<div class="podium-spot ${cls}${you ? ' is-you' : ''}" role="group" aria-label="Peringkat ${place}: ${esc(r.name ?? 'Pemain')}, ${esc(f.value(r))}">${medal}
       <div class="podium-avatar-wrap"><div class="podium-avatar">${glyph(r.avatar)}</div></div>
       <div class="podium-name" title="${esc(r.name ?? '')}">${esc(r.name ?? 'Pemain')}</div>
-      <div class="podium-score">${esc(f.value(r))}</div><div class="podium-mistakes">${esc(f.meta(r))}</div>${f.extra?.(r, idx) ?? ''}
+      <div class="podium-score">${scoreHtml(f.value(r))}</div><div class="podium-mistakes">${esc(f.meta(r))}</div>${f.extra?.(r, idx) ?? ''}
       ${you ? '<div class="you-chip">⭐ Kamu</div>' : ''}${base}</div>`;
   }).join('');
 }

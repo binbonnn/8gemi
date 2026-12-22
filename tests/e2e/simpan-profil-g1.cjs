@@ -17,6 +17,7 @@ const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n}
   await p.click('.modal [data-profile]'); await p.waitForSelector('.modal input[name="name"]');
   await p.fill('.modal input[name="name"]', 'Tono'); await p.click('.modal [data-i="1"]');
   await p.waitForFunction(() => /tersimpan/i.test(document.querySelector('.modal [data-save]')?.textContent || ''), null, { timeout: 10000 });
+  ok('G1 notifikasi skor tersimpan', /Skor tersimpan di papan global/.test(await p.locator('.qo-toast').innerText().catch(() => '')));
   ok('G1 tamu: skor tersimpan setelah buat profil', (await p.locator('#playerName').count()) === 0);
   await p.click('[data-dash]'); await p.waitForSelector('[data-solo]'); await p.waitForTimeout(500);
   ok('G1 papan menampilkan nama profil', /Tono/.test(await p.locator('.leaderboard-panel').innerText()));

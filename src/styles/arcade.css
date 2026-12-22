@@ -572,3 +572,18 @@ html[data-theme]:not([data-theme="hub"]) body:has(.qo-page)::before {
 }
 .qo .nowrap { white-space: nowrap; }
 .qo .dashboard-heading .glogo-hero { width: min(clamp(3.5rem, 14vw, 5rem), 18vw); height: min(clamp(3.5rem, 14vw, 5rem), 18vw); }
+
+/* Podium: angka di atas, satuan di bawah; tidak pernah dipotong */
+.qo .podium .podium-score { flex-direction: column; align-items: center; gap: 0; line-height: 1.15; overflow: visible; }
+.qo .podium .podium-score-unit { font-size: max(.6875rem, .55em); }
+.qo .podium .podium-first .podium-score { font-size: min(var(--podium-score-size-first), 7vw); }
+@media (min-width: 48em) { .qo .podium .podium-first .podium-score { font-size: var(--podium-score-size-first); } }
+
+/* Tombol hint Perkalian Lanjutan: kartu bersih, aksen warna tipis di atas */
+.qo .advmath-hint-row .advmath-hint-btn[data-level] { --hc: #e0a100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .125rem; min-width: 0; padding: .625rem .25rem .5rem; background: #fff; border: 1px solid rgba(var(--ink-rgb), .14); border-top: 4px solid var(--hc); border-radius: .875rem; box-shadow: var(--sh-soft); animation: none; line-height: 1.2; }
+.qo .advmath-hint-row .advmath-hint-btn[data-level="2"] { --hc: #ea6a0a; }
+.qo .advmath-hint-row .advmath-hint-btn[data-level="3"] { --hc: #d11f2f; }
+.qo .advmath-hint-row .advmath-hint-btn[data-level]::before { display: none; }
+.qo .advmath-hint-row .advmath-hint-btn.is-active[data-level] { background: rgba(var(--secondary-rgb), .3); }
+.qo .advmath-hint-row .advmath-hint-btn.is-locked[data-level], .qo .advmath-hint-row .advmath-hint-btn.is-expired[data-level] { background: #f1ede7; border-top-color: #b9b0a4; box-shadow: none; }
+.qo .advmath-hint-row .advmath-hint-status:empty { display: none; }

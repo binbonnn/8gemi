@@ -205,7 +205,7 @@ function mount(c: Ctl): void {
     if (r.jokerIdx >= 0) aturan.push('Joker aktif');
     paint(`<section class="su-playhead"><div class="stat"><span>Skor</span><strong>${r.skor}</strong></div><div class="stat su-stat--time"><span>Sisa waktu</span><strong data-su-time class="${p.sisaMs <= 10000 ? 'is-warning' : ''}">${clock(p.sisaMs)}</strong></div><div class="stat"><span>Kata</span><strong>${r.dihitung.length}</strong></div></section>` +
       barsHTML(r, p.durasiMs, p.sisaMs, LABEL_MODE[p.mode] + (aturan.length ? ' · ' + aturan.join(' · ') : '')) +
-      `<section class="su-found"><div class="su-found__title"><span>Kata ditemukan</span><span>Kunci: ${esc(r.cfg.rack.kataKunci.toUpperCase())}</span></div>${foundHTML(r.kata)}</section>` + hintHTML(r) +
+      `<section class="su-found"><div class="su-found__title"><span>Kata ditemukan</span></div>${foundHTML(r.kata)}</section>` + hintHTML(r) +
       `<div class="su-entry" data-su-entry>${entryHTML(r)}</div>${jokerPickHTML(r)}<p class="su-note ${p.msgTipe}" aria-live="polite">${esc(p.msg)}</p>` +
       (p.aksi ? '<div class="su-report"><span>Kata ditolak menurut kamus?</span><button class="btn btn--ghost" type="button" data-su="lapor">Laporkan kata</button></div>' : '') +
       boardHTML(r, p.flash, p.shake) + controlsHTML(r));

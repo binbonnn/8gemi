@@ -275,11 +275,11 @@ class DuelCtl {
     let side = '';
     if (coop) {
       const semua = r.dihitung.map((x) => ({ ...x, pemilik: m.seat })).concat(m.partner.map((x) => ({ ...x, abaikan: false }))).sort((a, b) => a.waktu - b.waktu).slice(-12).reverse();
-      side = `<section class="su-found"><div class="su-found__title"><span>Daftar bersama</span><span>Kunci: ${esc(m.rak!.kataKunci.toUpperCase())}</span></div><div class="su-found__group">${semua.length ? semua.map((x) => `<span class="su-chip ${x.pemilik === m.seat ? 'su-chip--self' : 'su-chip--partner'}" title="${esc(this.who(x.pemilik as Seat))}">${esc(x.kata.toUpperCase())} <small>+${x.skor}</small></span>`).join('') : '<p class="su-empty">Belum ada kata. Coba yang pendek dulu.</p>'}</div></section>
+      side = `<section class="su-found"><div class="su-found__title"><span>Daftar bersama</span></div><div class="su-found__group">${semua.length ? semua.map((x) => `<span class="su-chip ${x.pemilik === m.seat ? 'su-chip--self' : 'su-chip--partner'}" title="${esc(this.who(x.pemilik as Seat))}">${esc(x.kata.toUpperCase())} <small>+${x.skor}</small></span>`).join('') : '<p class="su-empty">Belum ada kata. Coba yang pendek dulu.</p>'}</div></section>
         <div class="su-reactions" role="group" aria-label="Reaksi">${EMOJI.map((e) => `<button class="su-react" type="button" data-su="reaksi" data-v="${e}" aria-label="Reaksi ${e}">${e}</button>`).join('')}</div>`;
     } else {
       side = `<div class="su-rival"><div class="su-rival__head"><span>Ronde ${m.ronde} / ${RONDE_N}</span><span>${esc(this.who(m.opp))}</span></div><div class="su-rival__row"><span>Skor kamu</span><strong>${r.skor}</strong></div><div class="su-rival__row"><span>Progres ${esc(this.who(m.opp))}</span><strong>${m.lawan.kata} kata · ${m.lawan.skor} poin</strong></div><p class="su-note">Daftar kata lawan dirahasiakan sampai pembeberan.</p></div>
-        <section class="su-found"><div class="su-found__title"><span>Kata kamu</span><span>Kunci: ${esc(m.rak!.kataKunci.toUpperCase())}</span></div>${foundHTML(r.kata)}</section>`;
+        <section class="su-found"><div class="su-found__title"><span>Kata kamu</span></div>${foundHTML(r.kata)}</section>`;
     }
     const jeda = m.jeda
       ? `<div class="su-jeda" role="status"><strong>Ronde dijeda</strong><p>${m.isHost ? 'Pasangan terputus. Waktu berhenti. Lanjutkan sendiri atau keluar.' : 'Tuan rumah menjeda ronde. Menunggu tuan rumah melanjutkan.'}</p>${m.isHost ? '<button class="btn btn--primary" type="button" data-su="net-jeda">Lanjutkan ronde</button>' : ''}</div>`
