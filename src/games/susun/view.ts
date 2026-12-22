@@ -291,7 +291,6 @@ function mount(c: Ctl): void {
     paint('');
     const more: [string, () => void][] = [];
     if (lanjut) more.push(['⏭️ Level berikutnya', () => startRound('level', h.level + 1)]);
-    more.push(['📋 Bagikan', () => { const text = shareText(); void copyText(text).then(() => toast({ type: 'success', title: 'Hasil disalin', msg: text })); }]);
     more.push(['💡 Usul Kata', () => void bukaUsul(LABEL_MODE[h.mode] ?? '')]);
     void endScreen({
       stats: [['🏆', 'Skor', String(h.skor)], ['🔤', 'Kata', h.total ? `${h.kata}/${h.total}` : String(h.kata)], ['⭐', 'Bintang', '★'.repeat(b) + '☆'.repeat(3 - b)]],

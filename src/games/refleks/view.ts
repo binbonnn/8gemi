@@ -264,7 +264,7 @@ function mount(c: Ctl, code?: string): void {
     guard(false, c);
     paint(c, `<section class="panel rf-result"><p class="kicker">Tantangan harian · ${esc(st.day)}</p><h2>${fmtInt(st.score)} poin</h2>
       <p>Benih WIB yang sama untuk semua pemain hari ini.</p>${bars(st.trials.map((t) => t.effective))}${debugBox()}${saveNoteHtml()}
-      <div class="rf-actions"><button class="btn btn--primary" type="button" data-rf-share>Bagikan teks</button><button class="btn btn--ghost" type="button" data-rf-home>Kembali</button></div></section>`);
+      <div class="rf-actions"><button class="btn btn--primary" type="button" data-rf-home>Kembali</button></div></section>`);
   }
 
   /* ---------- Kalibrasi ketuk-irama ---------- */

@@ -214,15 +214,9 @@ function mount(c: Ctl, code?: string): void {
       extra: `<p class="ka-answer">${esc(gg.kata.toUpperCase())}</p><div class="ka-tinjauan">${reviewHTML(gg.review)}</div>`,
       boardKey: bKey, cand, unit: 'ms', won, alive: () => !c.dead,
       save: won && gg.mode === 'latihan' ? (name, avatar) => store.addScore(bKey, { ...cand, name, avatar }).saved : undefined,
-      more: [['📋 Bagikan', () => share(gg)]],
       again: () => startSolo(gg.mode === 'harian' ? 'harian' : 'latihan'), home
     }).then((m) => { if (m) c.cleanups.add(() => m.close()); });
     won ? audio.win() : audio.lose();
-  }
-  function share(gg: Game): void {
-    const text = shareGrid(gg.rows, 'Katakunci' + (gg.mode === 'harian' ? ' ' + gg.harianKey : ''), gg.maks);
-    void copyText(text).then(() => toast({ type: 'success', title: 'Hasil disalin', msg: 'Grid emoji siap dibagikan tanpa membocorkan kata.' }))
-      .catch(() => void modal({ title: 'Bagikan hasil', body: `<pre>${esc(text)}</pre>`, actions: [{ label: 'Tutup', value: null, variant: 'primary' }] }));
   }
 
   /* ---------------- Ekspedisi ---------------- */
