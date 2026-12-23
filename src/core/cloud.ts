@@ -1,3 +1,4 @@
+import { BOARD_MAX } from '../engine/rank';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInAnonymously, type Auth, type User } from 'firebase/auth';
 import {
@@ -226,7 +227,7 @@ async function fetchCat(key: string): Promise<BoardRow[]> {
   if (!init() || !db) return [];
   try {
     await ensureAuth();
-    const snap = await withTimeout(getDocs(query(collection(db, 'category_boards', key.replace(/:/g, '_'), 'entries'), orderBy('v', 'asc'), limit(10))), 12000, 'Memuat papan melebihi 12 detik.');
+    const snap = await withTimeout(getDocs(query(collection(db, 'category_boards', key.replace(/:/g, '_'), 'entries'), orderBy('v', 'asc'), limit(BOARD_MAX))), 12000, 'Memuat papan melebihi 12 detik.');
     mark(true);
     return snap.docs.map((d) => { const x = d.data(); return { id: d.id, uid: x.uid, name: x.name, avatar: x.avatar, score: x.score ?? 0, timeMs: catTime(key) ? Number(x.timeMs) || 0 : null, kata: x.detail, mistakes: x.detail, date: x.ts ? new Date(Number(x.ts)).toISOString() : undefined } satisfies BoardRow; });
   } catch (e) { mark(false, e); return []; }
@@ -256,12 +257,12 @@ export async function saveScore(key: string, record: BoardRow & { uid?: string }
 }
 
 const BOARD_Q: Record<string, { field: string; dir: 'asc' | 'desc'; max: number }> = {
-  'multiply:10': { field: 'time', dir: 'asc', max: 7 }, 'multiply:20': { field: 'time', dir: 'asc', max: 7 }, 'multiply:30': { field: 'time', dir: 'asc', max: 7 },
-  knowledge: { field: 'score', dir: 'desc', max: 10 },
-  'advmath:10': { field: 'time', dir: 'asc', max: 7 }, 'advmath:20': { field: 'time', dir: 'asc', max: 7 }, 'advmath:30': { field: 'time', dir: 'asc', max: 7 },
-  'refleks:solo': { field: 'score', dir: 'desc', max: 10 }, 'refleks:daily': { field: 'score', dir: 'desc', max: 10 },
-  'kata:solo': { field: 'score', dir: 'desc', max: 10 }, 'kata:daily': { field: 'score', dir: 'desc', max: 10 }, 'kata:ekspedisi': { field: 'score', dir: 'desc', max: 10 },
-  ...Object.fromEntries(['bebas', 'harian', 'level', 'panjang', 'race', 'coop'].map((k) => ['susun:' + k, { field: 'score', dir: 'desc', max: 10 }]))
+  'multiply:10': { field: 'time', dir: 'asc', max: BOARD_MAX }, 'multiply:20': { field: 'time', dir: 'asc', max: BOARD_MAX }, 'multiply:30': { field: 'time', dir: 'asc', max: BOARD_MAX },
+  knowledge: { field: 'score', dir: 'desc', max: BOARD_MAX },
+  'advmath:10': { field: 'time', dir: 'asc', max: BOARD_MAX }, 'advmath:20': { field: 'time', dir: 'asc', max: BOARD_MAX }, 'advmath:30': { field: 'time', dir: 'asc', max: BOARD_MAX },
+  'refleks:solo': { field: 'score', dir: 'desc', max: BOARD_MAX }, 'refleks:daily': { field: 'score', dir: 'desc', max: BOARD_MAX },
+  'kata:solo': { field: 'score', dir: 'desc', max: BOARD_MAX }, 'kata:daily': { field: 'score', dir: 'desc', max: BOARD_MAX }, 'kata:ekspedisi': { field: 'score', dir: 'desc', max: BOARD_MAX },
+  ...Object.fromEntries(['bebas', 'harian', 'level', 'panjang', 'race', 'coop'].map((k) => ['susun:' + k, { field: 'score', dir: 'desc', max: BOARD_MAX }]))
 };
 
 export async function fetchBoard(key: string): Promise<BoardRow[]> {
@@ -362,7 +363,7 @@ export async function clearUserData(): Promise<void> {
 }
 
 /** Papan kemenangan duel (1 kemenangan = 1 poin). Hanya membaca koleksi yang sudah ada. */
-export async function fetchDuelWins(game: string, max = 10): Promise<BoardRow[]> {
+export async function fetchDuelWins(game: string, max = BOARD_MAX): Promise<BoardRow[]> {
   const coll = WIN_COLL[game];
   if (!coll || !init() || !db) return [];
   try {

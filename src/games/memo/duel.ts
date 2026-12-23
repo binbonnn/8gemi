@@ -29,7 +29,7 @@ export interface MemoDuelDeps { prefs(): { mode: string; diff: string; rounds: n
 
 export function duelSection(): string {
   const ready = cloudEnabled() && store.isRegistered();
-  const why = !cloudEnabled() ? 'Duel online butuh koneksi server. Server belum dikonfigurasi di build ini.'
+  const why = !cloudEnabled() ? 'Duel online sedang tidak tersedia.'
     : !store.isRegistered() ? 'Buat profil di Beranda dulu untuk bermain duel online.' : '';
   return `<section class="panel"><h2>Duel online 1 lawan 1</h2>
     <p>Dua pemain mendapat ronde yang sama (mode, kesulitan, dan jumlah ronde dari pengaturan tuan room). Tanpa petunjuk dan tanpa nyawa. Skor tertinggi menang.</p>

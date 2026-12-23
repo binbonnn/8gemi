@@ -1,3 +1,4 @@
+import { gloomWatch, type Gloom } from '../../core/gloom';
 import { fetchBoard } from '../../core/cloud';
 import { router, type Route } from '../../core/router';
 import { MODE_LENGKAP } from '../../core/features';
@@ -163,7 +164,7 @@ function mount(c: Ctl): void {
     const rules = { title: '📋 Aturan Balapan', html: `<ul><li>Selesaikan ${LAP_TOTAL} lap secepat mungkin dan lewati semua checkpoint berurutan.</li><li>Peringkat dihitung dari waktu tercepat per sirkuit. Makin singkat makin bagus.</li><li>Menabrak dinding memperlambat mobil dan tercatat sebagai tabrakan.</li></ul>` };
     const help = { title: 'Cara Bermain', html: `<ol><li>Tekan Main Solo, pilih sirkuit, lalu Mulai balapan.</li><li>Keyboard: W/↑ gas, S/↓ rem, A/D belok, Spasi drift, Shift nitro.</li><li>Layar sentuh: belok di kiri, Rem/Drift/Nitro di kanan.</li></ol>` };
     lobbyOpts = {
-      gameId: 'piksel', title: 'Piksel Prix', desc: `Sepuluh sirkuit panjang dengan tikungan, checkpoint, dan dinding. ${LAP_TOTAL} lap per balapan. Keyboard dan sentuh${L ? ', serta panel F2 untuk menyetel rasa kemudi' : ''}.`, lb, rules, help,
+      gameId: 'piksel', title: 'Piksel Prix', desc: `Selesaikan ${LAP_TOTAL} lap secepat mungkin.`, lb, rules, help,
       solo: () => ({ title: 'Main Solo', hint: 'Pilih sirkuit, lalu mulai.', html: `<div class="pk-track-list">${kartu}</div>
         <div class="row pk-hero__actions"><button class="btn btn--primary btn--lg" type="button" data-pk="drive">${L ? 'Mulai balapan' : 'Main solo'}</button>${L ? '<button class="btn" type="button" data-pk="latihan">Latihan A1</button>' : ''}</div>` }),
       settings: () => { const q = pikselPrefs(); return { title: 'Setting', html: `<button class="btn btn--ghost" type="button" data-pk="gas-manual" aria-pressed="${q.gasManual}">Gas Manual: ${q.gasManual ? 'aktif' : 'mati'}</button>
@@ -260,8 +261,10 @@ function mount(c: Ctl): void {
     ctx.fillStyle = '#bfe8ff'; ctx.fillRect(-1, -3, 5, 6); ctx.fillStyle = '#fffdf2'; ctx.fillRect(6, -2, 2, 4); ctx.restore();
     ctx.restore();
   }
+  let gl: Gloom | null = null;
   function hud(): void {
     if (!sesi) return;
+    if (!sesi.latihan) gl?.check(sesi.waktuAkhir * 1000);
     const set = (sel: string, v: string): void => { const e = $(sel); if (e && e.textContent !== v) e.textContent = v; };
     set('[data-pk-speed]', String(Math.round(C.kecepatan(sesi.mobil))));
     set('[data-pk-surface]', TEKS_PERMUKAAN[sesi.mobil.permukaan] || 'Aspal');
@@ -273,9 +276,12 @@ function mount(c: Ctl): void {
 
   /* ---------- alur ---------- */
   function startDrive(id?: string): void {
+    gl?.stop();
     stopLoop();
     const p = pikselPrefs(), cfg = activeConfig();
     const trackId = id || p.trackId;
+    gl = gloomWatch(() => fetchBoard('piksel:' + trackId), (r) => r.timeMs ?? 0, true);
+    c.cleanups.add(gl.stop);
     T.resetCache();
     sesi = new Sesi({ trackId, cfg, mobilId: p.mobil, tuning: p.tuning, gasManual: p.gasManual, halus: !p.reducedMotion });
     layar = 'drive'; jeda = false; hasil = null; fps = 60; fpsFrame = 0; fpsSejak = 0; fpsRendah = 0;
@@ -291,6 +297,7 @@ function mount(c: Ctl): void {
   function selesai(tuntas: boolean): void {
     if (!sesi || layar !== 'drive') return;
     stopLoop();
+    gl?.stop();
     const s = sesi, waktu = s.waktuAkhir, lat = s.latihan;
     const p = pikselPrefs();
     let baru = false, ditolak = false;

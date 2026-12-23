@@ -36,19 +36,18 @@ export interface DuelDeps {
 
 type Track = (m: QoModal) => QoModal;
 const msg = (e: unknown) => (e instanceof RoomError ? e.message : String(e));
-const COUNT_INFO: Record<number, [string, string]> = { 10: ['🟢', 'Mudah'], 20: ['🟡', 'Sedang'], 30: ['🔴', 'Sulit'] };
 
 /** Menu Duel 1v1 gaya asli: pilih Buat Room atau Gabung Room. */
 export function openDuelMenu(cfg: QuizConfig, c: DuelHost, deps: DuelDeps, count: number, track: Track): void {
   const ready = cloudEnabled() && store.isRegistered();
-  const why = !cloudEnabled() ? 'Duel online butuh koneksi server. Server belum dikonfigurasi di build ini.'
+  const why = !cloudEnabled() ? 'Duel online sedang tidak tersedia.'
     : !store.isRegistered() ? 'Buat profil di Beranda dulu untuk bermain duel online.' : '';
   const dis = ready ? '' : ' disabled';
   const m = track(qoModal({
     title: '⚔️ Duel 1v1', bodyCls: 'count-option-list',
     body: `${why ? `<p class="duel-waiting-text" role="note">${esc(why)}</p>` : ''}
-      <button type="button" class="count-option-button" data-duel-create${dis}><span class="count-option-emoji">🆕</span><span class="count-option-text"><strong>Buat Room</strong><small>Dapat kode, lalu kirim ke temanmu</small></span></button>
-      <button type="button" class="count-option-button" data-duel-join${dis}><span class="count-option-emoji">🔑</span><span class="count-option-text"><strong>Gabung Room</strong><small>Udah punya kode dari temanmu? Masuk lewat sini</small></span></button>`
+      <button type="button" class="count-option-button" data-duel-create${dis}><span class="count-option-emoji">🆕</span><span class="count-option-text"><strong>Buat Room</strong><small>Kirim kodenya ke temanmu</small></span></button>
+      <button type="button" class="count-option-button" data-duel-join${dis}><span class="count-option-emoji">🔑</span><span class="count-option-text"><strong>Gabung Room</strong><small>Masukkan kode dari temanmu</small></span></button>`
   }));
   m.el.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
@@ -61,7 +60,7 @@ function createPicker(cfg: QuizConfig, c: DuelHost, deps: DuelDeps, count: numbe
   const m = track(qoModal({
     title: '🆕 Buat Room Duel',
     body: `<label class="save-record-label">Jumlah Soal</label><div class="count-option-list">${cfg.counts.map((n) =>
-      `<button type="button" class="count-option-button${n === count ? ' is-selected' : ''}" data-count="${n}"><span class="count-option-emoji">${COUNT_INFO[n]![0]}</span><span class="count-option-text"><strong>${n} Soal</strong><small>${COUNT_INFO[n]![1]}</small></span></button>`).join('')}</div>`
+      `<button type="button" class="count-option-button${n === count ? ' is-selected' : ''}" data-count="${n}"><span class="count-option-text"><strong>${n} Soal</strong></span></button>`).join('')}</div>`
   }));
   m.el.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-count]'); if (!b) return;

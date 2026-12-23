@@ -1,3 +1,4 @@
+import { gloomWatch, setGloom } from '../../core/gloom';
 import { fetchBoard } from '../../core/cloud';
 import { endScreen } from '../../core/endscreen';
 import { qoCountdown } from '../quiz/qo';
@@ -69,7 +70,7 @@ function mount(c: Ctl, code?: string): void {
   const home = (): void => { stopTimers(); guard(false); g = null; typing = null; renderHome(); };
 
   /* ---------------- Lobi (seragam semua game) ---------------- */
-  const lenBtn = (act: string, n: number): string => optBtn(`data-ka="${act}" data-v="${n}"`, n === 4 ? '🟢' : n === 5 ? '🟡' : '🔴', `${n} Huruf`, n === 4 ? 'Kata pendek, 5 percobaan.' : n === 5 ? 'Ukuran standar, 6 percobaan.' : 'Kata panjang, lebih banyak kemungkinan.');
+  const lenBtn = (act: string, n: number): string => optBtn(`data-ka="${act}" data-v="${n}"`, '', `${n} Huruf`, `${K.maxTries(n)} percobaan`);
   function renderHome(): void {
     const fmtT = (ms: number): string => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} menit` : `${s} detik`; };
     const lb: LbOpts = {
@@ -81,9 +82,9 @@ function mount(c: Ctl, code?: string): void {
     const q = kataPrefs();
     const chip = (k: string, label: string, on: boolean) => `<div class="ka-setting"><span>${label}</span><button class="chip${on ? ' is-active' : ''}" type="button" data-ka="${k}" aria-pressed="${on}">${on ? 'ON' : 'OFF'}</button></div>`;
     const o: LobbyOpts = {
-      gameId: 'kata', title: 'Katakunci', desc: 'Tebak kata rahasia dalam beberapa percobaan. Setiap huruf memberi petunjuk: tepat, salah tempat, atau tidak ada.',
+      gameId: 'kata', title: 'Katakunci', desc: 'Tebak kata rahasia dari petunjuk warna.',
       note: store.isRegistered() ? undefined : GUEST_NOTE, lb,
-      rules: { title: 'Aturan permainan', html: `<ul><li>Pilih panjang kata: 4, 5, atau 6 huruf.</li><li>Hijau: huruf benar di tempat benar. Kuning: huruf ada tapi salah tempat. Abu-abu: tidak ada.</li><li>Tebakan harus kata yang ada di daftar. Tebakan tidak valid tidak memakai percobaan.</li><li>Peringkat solo: waktu tercepat menemukan kata, hanya dibandingkan pada jumlah huruf yang sama.</li><li>Duel 1v1: tiga ronde, kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },
+      rules: { title: 'Aturan permainan', html: `<ul><li>Hijau: huruf benar di tempat benar. Kuning: huruf ada tapi salah tempat. Abu-abu: tidak ada.</li><li>Tebakan harus kata yang ada di daftar. Tebakan tidak valid tidak memakai percobaan.</li><li>Solo: peringkat dari waktu tercepat, per jumlah huruf.</li><li>Duel 1v1: tiga ronde.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jumlah huruf.</li><li>Ketik tebakan dengan keyboard layar atau keyboard perangkat, lalu Enter.</li><li>Pakai petunjuk warna untuk menebak kata berikutnya.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
       solo: () => ({ title: 'Main Solo', hint: 'Pilih jumlah huruf.', list: true, html: [4, 5, 6].map((n) => lenBtn('mulai', n)).join('') }),
       duelCreate: () => ({ title: 'Buat Room', hint: 'Pilih jumlah huruf. Lawan bermain dengan kata yang sama.', list: true, html: [4, 5, 6].map((n) => lenBtn('buat', n)).join('') }),
@@ -143,7 +144,12 @@ function mount(c: Ctl, code?: string): void {
     guard(true);
     const gm = g; g.playing = false; renderPlay();
     const cd = qoCountdown(); c.cleanups.add(cd.cancel);
-    void cd.done.then((ok) => { c.cleanups.delete(cd.cancel); if (!ok || c.dead || g !== gm) return; gm.playing = true; gm.mulai = Date.now(); renderPlay(); wireTyping(); });
+    void cd.done.then((ok) => { c.cleanups.delete(cd.cancel); if (!ok || c.dead || g !== gm) return; gm.playing = true; gm.mulai = Date.now(); renderPlay(); wireTyping();
+      if (gm.mode !== 'latihan') return;
+      const gl = gloomWatch(() => fetchBoard('kata:t:' + gm.panjang), (r) => r.timeMs ?? 0, true);
+      const id = setInterval(() => { if (g !== gm || !gm.playing) { stop(); return; } gl.check(Date.now() - gm.mulai); }, 500);
+      const stop = (): void => { clearInterval(id); gl.stop(); c.cleanups.delete(stop); };
+      c.cleanups.add(stop); });
   }
 
   function wireTyping(): void {
@@ -193,6 +199,7 @@ function mount(c: Ctl, code?: string): void {
   function finishSolo(won: boolean): void {
     if (!g || !W || g.recorded) return;
     g.recorded = true; stopTimers(); guard(false);
+    setGloom(false);
     const tries = g.rows.length, ms = Date.now() - g.mulai;
     g.review = K.reviewCandidates(g.rows, W.jawaban[g.panjang] ?? []);
     const today = K.wibDateKey(new Date());

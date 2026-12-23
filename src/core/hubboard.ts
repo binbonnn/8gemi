@@ -2,6 +2,7 @@
  * Papan "Juara Duel" di lobi utama: pemain dengan kemenangan duel terbanyak di semua game.
  * Hanya membaca koleksi yang sudah ada (*_duel_wins dan memo_profiles); tidak ada skema baru.
  */
+import { BOARD_MAX } from '../engine/rank';
 import type { BoardRow } from '../engine/rank';
 import { fetchDuelWins, WIN_COLL } from './cloud';
 import { fetchMemoDuelWins } from '../games/memo/cloud';
@@ -43,7 +44,7 @@ export function fetchChampions(): Promise<Champ[]> {
 async function loadChampions(): Promise<Champ[]> {
   const games = Object.keys(WIN_COLL);
   const res = await Promise.all([...games.map((g) => fetchDuelWins(g, 50).then((r) => [g, r] as const)), fetchMemoDuelWins(50).then((r) => ['memo', r] as const)]);
-  return mergeWins(Object.fromEntries(res)).slice(0, 10);
+  return mergeWins(Object.fromEntries(res)).slice(0, BOARD_MAX);
 }
 
 export function detailHtml(c: Champ): string {

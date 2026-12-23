@@ -16,7 +16,7 @@ const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n}
   await set('multiply_duel_wins/nol', { uid: 'u3', name: 'Nol', avatar: '🐸', wins: 0 });
   await set('memo_profiles/u2', { uid: 'u2', name: 'Budi', icon: '🐼', st: { duelWins: 2 } });
   await p.reload(); await p.waitForSelector('.hub-champs .podium-spot:not(.is-empty)', { timeout: 10000 });
-  const order = await p.evaluate(() => [...document.querySelectorAll('.hub-champs .podium-spot:not(.is-empty)')].map((e) => e.querySelector('.podium-name').textContent + ':' + e.querySelector('.podium-score').textContent));
+  const order = await p.evaluate(() => [...document.querySelectorAll('.hub-champs .podium-spot:not(.is-empty)')].map((e) => e.querySelector('.podium-name').textContent + ':' + e.querySelector('.podium-score').textContent.replace(/(\d)\s*(?=menang)/, '$1 ')));
   ok('urutan: Budi 6 (susun 4 + memo 2) lalu Ani 5', order.join('|') === 'Budi:6 menang|Ani:5 menang' || order.join('|').includes('Budi:6 menang') && order.join('|').includes('Ani:5 menang'), order.join('|'));
   ok('0 kemenangan tidak tampil', !(await p.locator('.hub-champs').innerText()).includes('Nol'));
   const pos = await p.evaluate(() => { const g = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1; return { note: g('.note'), champ: g('.hub-champs'), cards: g('.cards') }; });

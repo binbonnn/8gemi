@@ -1,4 +1,5 @@
 import { qoConfirm } from '../games/quiz/qo';
+import { setGloom } from './gloom';
 
 export interface Route {
   title?: string;
@@ -75,6 +76,7 @@ function apply(route: string, params: Record<string, string>): void {
   if (!r) { route = 'hub'; params = {}; r = routes.get('hub'); }
   if (!r) return;
   routes.get(current.route)?.cleanup?.();
+  setGloom(false);
   root.replaceChildren();
   root.dataset.route = route;
   // Transisi halaman: kelas dipasang ulang tiap pindah rute, dicabut setelah selesai agar repaint dalam game tak memutar ulang animasi.

@@ -1,3 +1,4 @@
+import { gloomWatch, type Gloom } from '../../core/gloom';
 import { fetchBoard } from '../../core/cloud';
 import { endScreen } from '../../core/endscreen';
 import { qoCountdown } from '../quiz/qo';
@@ -66,7 +67,7 @@ function mount(c: Ctl, code?: string): void {
   const sfx = (r: TrialResult) => (r.falseStart || r.missed ? audio.wrong() : audio.correct());
 
   /* ---------- Lobi (seragam semua game) ---------- */
-  const nBtn = (act: string, n: number): string => optBtn(`${act}="${n}"`, n === 8 ? '🟢' : n === 16 ? '🟡' : '🔴', `${n} Soal`, n === 8 ? 'Cepat, dua putaran penuh.' : n === 16 ? 'Sedang, empat putaran penuh.' : 'Panjang, enam putaran penuh.');
+  const nBtn = (act: string, n: number): string => optBtn(`${act}="${n}"`, '', `${n} Soal`, '');
   function renderHome(): void {
     const lb: LbOpts = {
       title: 'Reaksi tercepat', hint: 'Rata-rata waktu refleks terkecil per jumlah soal. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
@@ -75,9 +76,9 @@ function mount(c: Ctl, code?: string): void {
       value: (r) => fmtMs(r.timeMs ?? 0), sub: () => ''
     };
     const o: LobbyOpts = {
-      gameId: 'refleks', title: 'Reaksi', desc: 'Empat tantangan refleks bergantian: Sinyal, Bidik, Pilih, dan Kotak. Semakin kecil rata-rata waktumu, semakin tinggi peringkatmu.',
+      gameId: 'refleks', title: 'Reaksi', desc: 'Tekan secepat mungkin. Rata-rata waktu terkecil menang.',
       note: store.isRegistered() ? undefined : GUEST_NOTE, lb,
-      rules: { title: 'Aturan permainan', html: `<ul><li>Soal berjalan otomatis: Sinyal, Bidik, Pilih, Kotak, lalu kembali ke Sinyal sampai semua soal selesai.</li><li>Skor = rata-rata waktu refleks seluruh soal (total waktu dibagi jumlah soal). False start dan tidak menekan mendapat penalti waktu.</li><li>Peringkat solo hanya membandingkan jumlah soal yang sama.</li><li>Duel 1v1: lawan memainkan soal yang sama; pemain yang lebih cepat memenangkan soal itu. Pemenang duel mendapat 1 poin di papan DUEL.</li></ul>` },
+      rules: { title: 'Aturan permainan', html: `<ul><li>Soal berjalan otomatis: Sinyal, Bidik, Pilih, Kotak, lalu kembali ke Sinyal sampai semua soal selesai.</li><li>Skor = rata-rata waktu refleks seluruh soal (total waktu dibagi jumlah soal). False start dan tidak menekan mendapat penalti waktu.</li><li>Duel 1v1: lawan memainkan soal yang sama; pemain yang lebih cepat memenangkan soal itu.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih 8, 16, atau 24 soal.</li><li>Setiap soal menampilkan jenisnya, misalnya REFLEKS SINYAL. Ikuti petunjuk di layar dan tekan secepat mungkin.</li><li>Jangan menekan sebelum waktunya (false start).</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
       solo: () => ({ title: 'Main Solo', hint: 'Pilih jumlah soal.', list: true, html: [8, 16, 24].map((n) => nBtn('data-rf-n', n)).join('') }),
       duelCreate: () => ({ title: 'Buat Room', hint: 'Pilih jumlah soal. Lawan memainkan soal yang sama.', list: true, html: [8, 16, 24].map((n) => nBtn('data-rf-buat', n)).join('') }),
@@ -90,11 +91,15 @@ function mount(c: Ctl, code?: string): void {
   /* ---------- Reaksi terpadu: soal bergantian Sinyal, Bidik, Pilih, Kotak ---------- */
   function startReaksi(n: number): void {
     st = { ...fresh(), mode: 'reaksi', total: n };
+    gl?.stop();
+    gl = gloomWatch(() => fetchBoard('refleks:n:' + n), (r) => r.timeMs ?? 0, true);
+    c.cleanups.add(gl.stop);
     guard(true, c);
     paint(c, arenaShell('<span class="rf-wait">Siap</span>', 'rf--reaksi'));
     const cd = qoCountdown(); c.cleanups.add(() => cd.cancel());
     void cd.done.then((ok) => { if (ok && !c.dead) nextReaksi(); });
   }
+  let gl: Gloom | null = null;
   function nextReaksi(): void {
     if (st.index >= st.total) return finishReaksi();
     st.round = st.index + 1;
@@ -103,10 +108,12 @@ function mount(c: Ctl, code?: string): void {
     foot(c)(`REFLEKS ${TYPE_NAMES[type].toUpperCase()} · soal ${st.round} dari ${st.total}`);
     c.cancelTrial = runTrial(c.host.querySelector('[data-rf-arena]')!, { type, round: st.round, seed: `reaksi-${Date.now()}-${st.round}`, offset: prefs().calibration }, foot(c), (res) => {
       c.cancelTrial = null; st.trials.push(res); st.index++; sfx(res); haptic(20);
+      gl?.check(st.trials.reduce((a, t) => a + num(t.effective), 0) / st.trials.length);
       showTrialResult(res, `REFLEKS ${TYPE_NAMES[type].toUpperCase()} · soal ${st.index} dari ${st.total}`, st.index >= st.total ? 'Lihat hasil' : 'Soal berikutnya', nextReaksi);
     });
   }
   function finishReaksi(): void {
+    gl?.stop();
     const n = st.trials.length, total = st.trials.reduce((a, t) => a + num(t.effective), 0), avg = n ? Math.round((total / n) * 10) / 10 : 0;
     guard(false, c);
     store.recordActivity({ game: 'refleks', label: `Reaksi ${st.total} soal`, value: avg + ' ms rata-rata' });

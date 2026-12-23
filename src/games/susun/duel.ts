@@ -26,7 +26,7 @@ export function susunDuel(h: SusunHost, mode: SMode, code?: string, ukuran?: num
     h.paint(`<section class="su-result"><p class="kicker">Duel online</p><h2>Profil diperlukan</h2><p>Buat profil pemain di Beranda dulu. Mode solo tetap bisa dimainkan sebagai tamu.</p>${kembali}</section>`); return;
   }
   if (!cloudEnabled()) {
-    h.paint(`<section class="su-result"><p class="kicker">Duel online</p><h2>Server belum dikonfigurasi</h2><p>Duel online butuh koneksi server. Server belum dikonfigurasi di build ini.</p>${kembali}</section>`); return;
+    h.paint(`<section class="su-result"><p class="kicker">Duel online</p><h2>Duel online sedang tidak tersedia</h2>${kembali}</section>`); return;
   }
   active.get(h.ac)?.destroy(false);
   const c = new DuelCtl(h, mode, ukuran);
@@ -296,7 +296,7 @@ class DuelCtl {
     const b = m.beber!;
     const saya = b.label.filter((x) => x.pemilik === m.seat), lawan = b.label.filter((x) => x.pemilik !== m.seat);
     return `<section class="su-result"><p class="kicker">Pembeberan · ronde ${b.ronde} dari ${RONDE_N}</p><h2>${b.wo ? 'Lawan keluar dari room.' : 'Kata-kata terbeber.'}</h2>
-      <p class="su-note">Kunci: ${esc(b.kunci.toUpperCase())} · ${m.beberSah ? 'Hitungan ulang cocok.' : 'Hitungan memakai hasil tuan rumah.'}</p>
+      <p class="su-note">Kunci: ${esc(b.kunci.toUpperCase())}</p>
       <div class="stats"><div class="stat"><span>${esc(this.who(m.seat))}</span><strong>${m.skor[m.seat]}</strong></div><div class="stat"><span>${esc(this.who(m.opp))}</span><strong>${m.skor[m.opp]}</strong></div></div>
       <h3>Kata kamu</h3>${this.grup(saya) || '<p class="su-empty">Tidak ada kata yang dikirim.</p>'}
       <h3>Kata lawan</h3>${this.grup(lawan) || '<p class="su-empty">Lawan tidak mengirim kata.</p>'}

@@ -1,3 +1,4 @@
+import { gloomWatch, LATE_FRACTION, type Gloom } from '../../core/gloom';
 import { fetchBoard } from '../../core/cloud';
 import { endScreen } from '../../core/endscreen';
 import { qoCountdown } from '../quiz/qo';
@@ -82,7 +83,7 @@ function mount(c: Ctl): void {
     let val = '';
     const r = await modal({
       title: 'Usul kata', subtitle: 'Usulan kata Indonesia yang menurutmu layak masuk kamus.',
-      body: '<label class="su-formlabel">Kata (3–8 huruf a–z)<input id="suUsulInput" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="misalnya nusa"></label><p class="su-note" id="suUsulError" aria-live="polite">Disimpan di daftar tinjauan tab ini, bukan di localStorage.</p>',
+      body: '<label class="su-formlabel">Kata (3–8 huruf a–z)<input id="suUsulInput" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="misalnya nusa"></label><p class="su-note" id="suUsulError" aria-live="polite">Usulan hanya tersimpan sampai halaman ditutup.</p>',
       actions: [{ label: 'Batal', value: null, variant: 'ghost' }, { label: 'Simpan usulan', value: 'simpan', variant: 'primary' }],
       onMount: (root, close) => {
         const inp = root.querySelector<HTMLInputElement>('#suUsulInput')!; inp.addEventListener('input', () => { val = inp.value; });
@@ -104,8 +105,7 @@ function mount(c: Ctl): void {
     : `<ul class="su-tinjauan">${tinjauan.slice().reverse().map((t) => `<li><span class="su-tinjauan__tag">${t.jenis === 'usul' ? 'Usul' : 'Laporan'}</span><strong>${esc(t.kata.toUpperCase())}</strong><small>${esc(t.info)}</small></li>`).join('')}</ul><p class="su-note">Daftar ini hanya ada di memori tab. Salin manual sebelum menutup tab.</p>`;
 
   /* ---------------- Beranda ---------------- */
-  const sizeBtn = (act: string, n: number, sub: string): string => optBtn(`data-su="${act}" data-v="${n}"`, n === 6 ? '🟢' : n === 7 ? '🟡' : '🔴', `${n} Huruf`, sub);
-  const SIZE_SUB: Record<number, string> = { 6: 'Rak lebih pendek, kata lebih mudah ditemukan.', 7: 'Ukuran seimbang, standar permainan.', 8: 'Rak terpanjang, pengali kata paling besar.' };
+  const sizeBtn = (act: string, n: number, sub: string): string => optBtn(`data-su="${act}" data-v="${n}"`, '', `${n} Huruf`, sub);
   function renderHome(): void {
     layar = 'home';
     const lb: LbOpts = {
@@ -115,12 +115,12 @@ function mount(c: Ctl): void {
       value: (r) => `${r.score ?? 0} poin`, sub: (r) => (r.kata ? `${r.kata} kata` : '')
     };
     const o: LobbyOpts = {
-      gameId: 'susun', title: 'Susun Kata', desc: 'Susun kata sebelum raknya dingin. Setiap kata memakai nilai huruf dan pengali panjang; kata yang memakai semua huruf memberi bonus 50. Huruf Emas berpindah di detik 30 dan 60.',
+      gameId: 'susun', title: 'Susun Kata', desc: 'Susun kata sebanyak mungkin sebelum waktu habis.',
       note: store.isRegistered() ? undefined : GUEST_NOTE, lb,
-      rules: { title: 'Aturan permainan', html: `<ul><li>Susun kata dari huruf di rak sebelum waktu habis (90 detik).</li><li>Skor kata = jumlah nilai huruf × pengali panjang kata.</li><li>Memakai semua huruf rak memberi bonus kata kunci 50.</li><li>Huruf Emas bernilai ganda dan berpindah di detik 30 dan 60.</li><li>Duel 1v1: tiga ronde. Kata yang dicari sama dengan lawan tidak mendapat pengali ×1,5. Kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },
+      rules: { title: 'Aturan permainan', html: `<ul><li>Susun kata dari huruf di rak sebelum waktu habis (90 detik).</li><li>Skor kata = jumlah nilai huruf × pengali panjang kata.</li><li>Memakai semua huruf rak memberi bonus kata kunci 50.</li><li>Huruf Emas bernilai ganda dan berpindah di detik 30 dan 60.</li><li>Duel 1v1: tiga ronde. Kata yang dicari sama dengan lawan tidak mendapat pengali ×1,5.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Pilih Main Solo, lalu ukuran rak 6, 7, atau 8 huruf.</li><li>Ketuk huruf di rak untuk menyusun kata, lalu tekan Kirim.</li><li>Gunakan Acak untuk mengocok rak, Hapus untuk membatalkan huruf.</li><li>Duel 1v1: Buat Room dan bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
-      solo: () => ({ title: 'Main Solo', hint: 'Pilih ukuran rak.', list: true, html: [6, 7, 8].map((n) => sizeBtn('mulai', n, SIZE_SUB[n]!)).join('') }),
-      duelCreate: () => ({ title: 'Buat Room', hint: 'Pilih ukuran rak untuk duel Race Unik. Lawan memakai rak yang sama.', list: true, html: [6, 7, 8].map((n) => sizeBtn('buat', n, SIZE_SUB[n]!)).join('') }),
+      solo: () => ({ title: 'Main Solo', hint: 'Pilih ukuran rak.', list: true, html: [6, 7, 8].map((n) => sizeBtn('mulai', n, '')).join('') }),
+      duelCreate: () => ({ title: 'Buat Room', hint: 'Pilih ukuran rak untuk duel Race Unik. Lawan memakai rak yang sama.', list: true, html: [6, 7, 8].map((n) => sizeBtn('buat', n, '')).join('') }),
       duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode 5 karakter dari lawan.', html: `<label class="su-formlabel" for="suKodeL">Kode room<input id="suKodeL" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"></label><div class="su-actions"><button class="btn btn--primary" type="button" data-su="gabung">Gabung</button></div>` }),
       settings: () => { const q = susunPrefs(); return { title: 'Setting', html: `<div class="su-settings__group"><button class="su-toggle" type="button" data-su="toggle" data-v="colorBlind" aria-pressed="${q.colorBlind}">Pemandu buta warna</button><button class="su-toggle" type="button" data-su="toggle" data-v="haptics" aria-pressed="${q.haptics}">Getaran</button><button class="su-toggle" type="button" data-su="toggle" data-v="tinjau" aria-pressed="${q.tinjau}">Tinjau kata</button></div><p class="muted tiny">Tinjau kata: tampilkan kata terlewat terbaik di layar hasil.</p>` }; }
     };
@@ -180,12 +180,17 @@ function mount(c: Ctl): void {
     const pl = p, cd = qoCountdown(); c.cleanups.add(cd.cancel);
     void cd.done.then((ok) => { c.cleanups.delete(cd.cancel); if (!ok || c.dead || p !== pl) return; pl.mulai = Date.now(); wireInput(); startTimer(); });
   }
+  let gl: Gloom | null = null;
   function startTimer(): void {
     const play = p!, deadline = play.mulai + play.durasiMs;
+    gl?.stop();
+    gl = play.mode === 'bebas' ? gloomWatch(() => fetchBoard('susun:bebas:' + play.ukuran), (r) => r.score ?? 0, false) : null;
+    if (gl) c.cleanups.add(gl.stop);
     const id = setInterval(() => {
       if (p !== play || play.selesai) { clearInterval(id); return; }
       play.sisaMs = Math.max(0, deadline - Date.now());
       c.host.querySelectorAll('[data-su-time]').forEach((el) => { el.textContent = clock(play.sisaMs); el.classList.toggle('is-warning', play.sisaMs <= 10000); });
+      gl?.check(play.r.skor, play.sisaMs <= play.durasiMs * LATE_FRACTION);
       const t = play.r.tick(play.durasiMs - play.sisaMs);
       if (t >= 0) {
         play.msg = `★ Huruf Emas berpindah: sekarang ubin ke-${play.r.emas.map((i) => i + 1).join(', ')} bernilai ganda.`; play.msgTipe = 'su-note--gold';
@@ -265,6 +270,7 @@ function mount(c: Ctl): void {
 
   /* ---------------- Hasil ---------------- */
   function finishRound(): void {
+    gl?.stop();
     if (!p || !D || p.recorded) return;
     p.recorded = true; p.selesai = true; stopTimers(); guard(false);
     const r = p.r, maks = r.cfg.rack.skorMaks || 1, bintang = C.rankStars(r.skor, maks), dih = r.dihitung;

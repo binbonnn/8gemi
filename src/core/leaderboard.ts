@@ -9,9 +9,9 @@ import { enabled } from './cloud';
 import { renderPodium, type PodiumFmt } from '../games/quiz/qo';
 
 /** Keterangan di bawah papan: satu teks untuk semua game. Data hanya dari Firebase. */
-export const boardNote = (n: number): string => (!enabled() ? 'Firebase belum aktif. Papan global tidak tersedia.' : n ? 'Papan global · data dari Firebase.' : 'Belum ada skor di papan global.');
+export const boardNote = (): string => (enabled() ? '' : 'Papan skor tidak tersedia.');
 /** Peringatan mode tamu: satu teks untuk semua game. */
-export const GUEST_NOTE = 'Mode tamu: skor tidak masuk papan global. Duel memerlukan profil.';
+export const GUEST_NOTE = 'Buat profil agar skormu tersimpan dan bisa ikut duel.';
 
 export interface LbTab {
   key: string;
@@ -63,7 +63,7 @@ function show(rows: BoardRow[], o: LbOpts, key: string, pod: HTMLElement, list: 
   const f: PodiumFmt = { value: (r) => (key === '__duel' ? `${r.score ?? 0} kemenangan` : o.value(r, key)), meta: (r) => (o.sub && key !== '__duel' ? o.sub(r, key) : ''), extra: o.detail ? (r) => o.detail!(r).replace('<button', '<button data-lb-detail="' + rows.indexOf(r) + '"') : undefined };
   pod.innerHTML = renderPodium(rows, f);
   list.innerHTML = rows.length
-    ? rows.slice(3, 10).map((r, i) => `<li class="rank-list-row"><span class="rank-list-position">${i + 4}</span><span class="rank-list-avatar">${esc(r.avatar || '👤')}</span><span class="rank-list-name">${esc(r.name ?? 'Pemain')}</span><span class="rank-list-dots" aria-hidden="true"></span><span class="rank-list-score">${esc(f.value(r))}<small>${esc(f.meta(r))}</small></span>${f.extra?.(r, i + 3) ?? ''}</li>`).join('')
+    ? rows.slice(3, 7).map((r, i) => `<li class="rank-list-row"><span class="rank-list-position">${i + 4}</span><span class="rank-list-avatar">${esc(r.avatar || '👤')}</span><span class="rank-list-name">${esc(r.name ?? 'Pemain')}</span><span class="rank-list-dots" aria-hidden="true"></span><span class="rank-list-score">${esc(f.value(r))}<small>${esc(f.meta(r))}</small></span>${f.extra?.(r, i + 3) ?? ''}</li>`).join('')
     : '<li class="rank-list-empty">Belum ada yang nongol di sini.<br>Jadi yang pertama nyetor skor 🏁</li>';
 }
 
@@ -94,7 +94,7 @@ export function lbBind(host: HTMLElement, o: LbOpts, alive: () => boolean = () =
     const keep = list.offsetHeight;
     if (keep) list.style.minHeight = keep + 'px';
     show(rows, o, key, body, list);
-    src.textContent = boardNote(rows.length);
+    src.textContent = boardNote();
     root.classList.remove('is-swapping');
     if (!first) {
       for (const el of [body, list]) { el.classList.remove('lb-enter'); void el.offsetWidth; el.classList.add('lb-enter'); }

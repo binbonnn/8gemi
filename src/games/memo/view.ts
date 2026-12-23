@@ -1,3 +1,5 @@
+import { BOARD_MAX } from '../../engine/rank';
+import { gloomWatch, LATE_FRACTION } from '../../core/gloom';
 import { GUEST_NOTE } from '../../core/leaderboard';
 import { router, type Route } from '../../core/router';
 import { store } from '../../core/store';
@@ -67,9 +69,9 @@ function lobby(c: Ctl): void {
       const mode = (sel.mode ?? '').replace('mode:', ''), diff = (sel.diff ?? '').replace('diff:', ''), rounds = Number((sel.rounds ?? '').replace('rounds:', ''));
       const key = remoteKey({ type: 'standard', mode, diff, plannedRounds: rounds, dateKey: null });
       const hit = cache.get(key); if (hit) return hit;
-      const r = await fetchBoard(key, 10).catch(() => null);
+      const r = await fetchBoard(key, BOARD_MAX).catch(() => null);
       if (!r || !r.ok) return [];
-      const out = [...r.rows].sort((x, y) => (y.score ?? 0) - (x.score ?? 0)).slice(0, 10);
+      const out = [...r.rows].sort((x, y) => (y.score ?? 0) - (x.score ?? 0)).slice(0, BOARD_MAX);
       cache.set(key, out); return out;
     };
     const ico = (m: string): string => `<span style="color:${MODE_STYLE[m]!.color}">${MODE_STYLE[m]!.glyph}</span>`;
@@ -100,10 +102,10 @@ function lobby(c: Ctl): void {
       ? '<button class="btn btn--primary btn--lg" type="button" data-start="standard">Main Solo</button>'
       : `<button class="btn btn--primary btn--lg" type="button" data-duel-create ${cloudEnabled() && !guest ? '' : 'disabled'}>Buat Room</button>`}</div>`;
   const o: LobbyOpts = {
-    gameId: 'memo', title: 'Memo Mayhem', desc: 'Ingat. Kenali. Kalahkan lupa. Enam jenis tantangan memori, empat tingkat kesulitan, dan tiga pilihan jumlah ronde. Main solo atau duel online.',
+    gameId: 'memo', title: 'Memo Mayhem', desc: 'Ingat polanya, lalu ulangi atau kenali.',
     note: guest ? GUEST_NOTE : undefined,
     lb: memoLb(),
-    rules: { title: 'Aturan permainan', html: `<ul><li>Skor ronde: dasar 100 × kesulitan × kombo, ditambah bonus kecepatan dan bonus sempurna.</li><li>Solo: nyawa dan petunjuk tak terbatas.</li><li>Duel 1v1: dua pemain mendapat ronde yang sama, tanpa petunjuk dan tanpa nyawa. Skor tertinggi menang.</li><li>Kemenangan duel bernilai 1 poin di papan DUEL.</li></ul>` },
+    rules: { title: 'Aturan permainan', html: `<ul><li>Skor ronde: dasar 100 × kesulitan × kombo, ditambah bonus kecepatan dan bonus sempurna.</li><li>Solo: 3 nyawa dan 3 petunjuk.</li><li>Duel 1v1: dua pemain mendapat ronde yang sama, tanpa petunjuk dan tanpa nyawa. Skor tertinggi menang.</li></ul>` },
     help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jenis tantangan, kesulitan, dan jumlah ronde.</li><li>Perhatikan pola yang ditampilkan, lalu ulangi atau kenali sesuai tantangan.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
     solo: () => ({ title: 'Main Solo', hint: 'Pilih tantangan, kesulitan, dan jumlah ronde.', html: configPanels('start'), wide: true }),
     duelCreate: () => ({ title: 'Buat Room', hint: 'Lawan mendapat ronde yang sama.', html: configPanels('create'), wide: true }),
@@ -232,6 +234,10 @@ function play(c: Ctl, run: MemoRun, style: Style, duel?: MemoDuelCtx): void {
   let rhythmTimer: ReturnType<typeof setTimeout> | null = null;
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const alive = (): boolean => !c.dead && !over;
+  const cf = run.cfg as unknown as Parameters<typeof remoteKey>[0];
+  const gl = duel || run.practice || run.type === 'daily' ? null
+    : gloomWatch(async () => { const r = await fetchBoard(remoteKey({ ...cf, plannedRounds: run.totalRounds, dateKey: null }), BOARD_MAX); return r.ok ? r.rows : []; }, (r) => r.score ?? 0, false);
+  if (gl) c.cleanups.add(gl.stop);
   let over = false;
   const later = (ms: number, fn: () => void) => { const t = setTimeout(() => { timers.delete(t); if (alive()) fn(); }, ms); timers.add(t); };
 
@@ -264,7 +270,7 @@ function play(c: Ctl, run: MemoRun, style: Style, duel?: MemoDuelCtx): void {
     const r = round();
     const ms = MODE_STYLE[r.mode]!;
     const tag = run.type === 'boss' ? `Fase ${(r.phase ?? 0) + 1} · ${esc(String((Core.BOSS_PHASES as Array<{ title: string }>)[r.phase ?? 0]?.title ?? '').replace(/^Fase \d+\s*·\s*/, ''))}`
-      : run.type === 'endless' ? `Gelombang ${run.roundIndex + 1}` : run.type === 'daily' ? 'Harian' : run.type === 'duel' ? 'Duel' : 'Latihan';
+      : run.type === 'endless' ? `Gelombang ${run.roundIndex + 1}` : run.type === 'daily' ? 'Harian' : run.type === 'duel' ? 'Duel' : run.practice ? 'Latihan' : 'Solo';
     return shell(`
       <section class="panel memo-hud" aria-label="Status sesi">
         <div class="row"><span class="badge">${esc(tag)}</span><span class="badge" style="--mc:${ms.color}">${ms.glyph} ${esc(modeName(r.mode))}</span><span class="badge">${esc(diffLabel(r.diff))}</span></div>
@@ -356,6 +362,7 @@ function play(c: Ctl, run: MemoRun, style: Style, duel?: MemoDuelCtx): void {
     if (res.correct) audio.correct(); else audio.wrong();
     stage = 'feedback';
     renderStage(); updateHud(); timerUi();
+    gl?.check(run.score, run.finiteRounds && run.results.length >= run.totalRounds * (1 - LATE_FRACTION));
     duel?.sync(duelPatch());
     q('[data-next]')?.focus();
   }
@@ -367,6 +374,7 @@ function play(c: Ctl, run: MemoRun, style: Style, duel?: MemoDuelCtx): void {
   const duelPatch = () => ({ progress: Math.min(run.results.length, run.totalRounds), score: Math.round(run.score), correct: run.correct, mistakes: run.wrong, bestCombo: run.bestCombo });
   function finish(status: SessionStatus): void {
     stopAll();
+    gl?.stop();
     if (duel) {
       const p = store.profile();
       duel.finish(duelPatch(), run.summary(status, { name: p.name, avatar: p.avatar }));
@@ -703,7 +711,7 @@ function finishRun(c: Ctl, run: MemoRun, style: Style, status: SessionStatus): v
     stats: [['🏆', 'Skor', formatScore(s.score)], ['✅', 'Benar', `${s.correct}/${s.total}`], ['🔥', 'Kombo terbaik', `${s.bestCombo}×`], ['🎯', 'Akurasi', `${acc}%`]],
     extra: s.practice ? '<p class="tiny muted">Latihan tidak masuk papan atau profil.</p>' : '',
     boardKey: 'memo', cand, unit: 'poin', insight: !s.practice, alive: () => !c.dead,
-    rows: async () => { const r = await fetchBoard(rkey, 10); return r.ok ? r.rows : []; },
+    rows: async () => { const r = await fetchBoard(rkey, BOARD_MAX); return r.ok ? r.rows : []; },
     save: canSave ? async () => {
       const res = await saveSession(s, { uid: store.profile().uid!, name: store.profile().name, avatar: store.profile().avatar, won: false });
       if (!res.ok) return { ok: false, reason: res.reason };

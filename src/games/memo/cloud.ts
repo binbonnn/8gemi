@@ -1,3 +1,4 @@
+import { BOARD_MAX } from '../../engine/rank';
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { describeError, ensureAuth, getDb } from '../../core/cloud';
 import { withTimeout } from '../../core/util';
@@ -191,7 +192,7 @@ export async function registerProfile(raw: string, o: { uid: string; icon: strin
 }
 
 /** Papan kemenangan duel Memo: dibaca dari profil publik (st.duelWins), hanya yang punya kemenangan. */
-export async function fetchMemoDuelWins(max = 10): Promise<BoardRow[]> {
+export async function fetchMemoDuelWins(max = BOARD_MAX): Promise<BoardRow[]> {
   const db = getDb();
   if (!db) return [];
   try {

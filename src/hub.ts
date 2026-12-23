@@ -9,14 +9,14 @@ import { gameLogo } from './core/gamelogo';
 
 interface Card { id: string; title: string; blurb: string; ready: boolean }
 const CARDS: Card[] = [
-  { id: 'multiply', title: 'Perkalian 1–10', blurb: 'Adu cepat keypad. 10, 20, atau 30 soal.', ready: true },
-  { id: 'knowledge', title: 'Pengetahuan Dasar', blurb: 'Ronde 60 detik, empat pilihan, ada pembahasan.', ready: true },
-  { id: 'advmath', title: 'Perkalian Lanjutan', blurb: 'Soal berat, hint berbatas waktu, penalti kumulatif.', ready: true },
-  { id: 'memo', title: 'Memo Mayhem', blurb: 'Enam mode memori, solo dan duel online.', ready: true },
-  { id: 'refleks', title: 'Reaksi', blurb: 'Empat tantangan refleks bergantian, solo dan duel online.', ready: true },
-  { id: 'kata', title: 'Katakunci', blurb: 'Tebak kata rahasia, solo dan duel online.', ready: true },
-  { id: 'susun', title: 'Susun Kata', blurb: 'Susun huruf jadi kata, solo dan duel online.', ready: true },
-  { id: 'piksel', title: 'Piksel Prix', blurb: '10 sirkuit balap piksel, keyboard dan sentuh.', ready: true }
+  { id: 'multiply', title: 'Perkalian 1–10', blurb: 'Hitung cepat, 10–30 soal.', ready: true },
+  { id: 'knowledge', title: 'Pengetahuan Dasar', blurb: 'Kuis 60 detik.', ready: true },
+  { id: 'advmath', title: 'Perkalian Lanjutan', blurb: 'Soal cerita yang lebih sulit.', ready: true },
+  { id: 'memo', title: 'Memo Mayhem', blurb: 'Asah daya ingat.', ready: true },
+  { id: 'refleks', title: 'Reaksi', blurb: 'Uji kecepatan refleks.', ready: true },
+  { id: 'kata', title: 'Katakunci', blurb: 'Tebak kata rahasia.', ready: true },
+  { id: 'susun', title: 'Susun Kata', blurb: 'Susun huruf jadi kata.', ready: true },
+  { id: 'piksel', title: 'Piksel Prix', blurb: 'Balapan di 10 sirkuit.', ready: true }
 ];
 const AVATARS = ['🦊', '🐼', '🐯', '🐸', '🦉', '🐙', '🦄', '🐧', '🐱', '🐶', '🦁', '🐢'];
 const GAME_NAME: Record<string, string> = { multiply: 'Perkalian 1–10', knowledge: 'Pengetahuan Dasar', advmath: 'Perkalian Lanjutan', memo: 'Memo Mayhem', refleks: 'Reaksi', kata: 'Katakunci', susun: 'Susun Kata', piksel: 'Piksel Prix' };
@@ -33,7 +33,7 @@ export function openProfile(): Promise<unknown> {
     <fieldset class="avatars"><legend>Avatar</legend>
       ${AVATARS.map((a) => `<button type="button" class="avatar${a === p.avatar ? ' is-on' : ''}" data-av="${a}" aria-pressed="${a === p.avatar}" aria-label="Avatar ${a}">${a}</button>`).join('')}
     </fieldset>
-    <p class="tiny muted">${enabled() ? 'Profil disimpan di server. Dengan profil, skor masuk papan global dan progres tersimpan.' : 'Server belum dikonfigurasi. Nama hanya berlaku selama tab terbuka.'}</p>`;
+    <p class="tiny muted">${enabled() ? 'Dengan profil, skormu masuk papan peringkat.' : 'Nama hanya berlaku selama halaman ini terbuka.'}</p>`;
   let avatar = p.avatar;
   body.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-av]'); if (!b) return;
@@ -91,7 +91,7 @@ export const hubRoute: Route = (() => {
               <button class="btn btn--ghost chip" type="button" data-profile><span aria-hidden="true">${esc(p.avatar)}</span> ${esc(p.name)}</button>
             </div>
           </header>
-          ${store.isRegistered() ? '' : `<p class="note" role="note">Mode tamu: skor tidak tersimpan permanen. <button class="link" type="button" data-profile>Buat profil</button> untuk masuk papan global.</p>`}
+          ${store.isRegistered() ? '' : `<p class="note" role="note"><button class="link" type="button" data-profile>Buat profil</button> agar skormu tersimpan.</p>`}
           ${champ.html}
           <section class="cards" aria-label="Daftar permainan">
             ${CARDS.map((c) => c.ready
@@ -101,7 +101,7 @@ export const hubRoute: Route = (() => {
           <section class="panel"><h2>Aktivitas terakhir</h2>
             ${act.length ? `<ul class="acts">${act.slice(0, 6).map((a) => `<li><span>${esc(GAME_NAME[a.game] ?? a.game)}</span><span>${esc(a.label)}</span><strong>${esc(a.value)}</strong></li>`).join('')}</ul>` : '<p class="empty">Belum ada sesi. Pilih permainan di atas.</p>'}
           </section>
-          <footer class="foot"><span class="dot dot--${st.phase}" aria-hidden="true"></span> ${esc(st.detail)}</footer>
+          <footer class="foot"><span class="dot dot--${st.phase}" aria-hidden="true"></span> ${st.phase === 'online' ? 'Online' : st.phase === 'connecting' ? 'Menghubungkan…' : 'Offline'}</footer>
         </div>`;
         champ.bind(host, () => !!ac && !ac.signal.aborted);
       };
@@ -112,7 +112,7 @@ export const hubRoute: Route = (() => {
         const go = t.closest<HTMLAnchorElement>('[data-go]');
         if (go) { e.preventDefault(); void router.go(go.dataset.go!); return; }
         if (t.closest('[data-profile]')) { void openProfile(); return; }
-        if (t.closest('[data-sound]')) { const on = !store.settings().sound; store.setSetting('sound', on); audio.setEnabled(on); }
+        if (t.closest('button[data-sound]')) { const on = !store.settings().sound; store.setSetting('sound', on); audio.setEnabled(on); }
       }, { signal: ac.signal });
     },
     cleanup() { offs.splice(0).forEach((f) => f()); ac?.abort(); ac = null; }

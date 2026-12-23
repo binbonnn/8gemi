@@ -24,7 +24,7 @@ export function kataDuel(h: KataHost, mode: KMode, code?: string, panjang?: numb
     return;
   }
   if (!cloudEnabled()) {
-    h.paint(`<section class="panel ka-result"><p class="kicker">Duel online</p><h2>Server belum dikonfigurasi</h2><p>Duel online butuh koneksi server. Server belum dikonfigurasi di build ini.</p>
+    h.paint(`<section class="panel ka-result"><p class="kicker">Duel online</p><h2>Duel online sedang tidak tersedia</h2>
       <div class="ka-actions"><button class="btn btn--ghost" type="button" data-ka="home">Kembali</button></div></section>`);
     return;
   }

@@ -595,3 +595,35 @@ html[data-theme]:not([data-theme="hub"]) body:has(.qo-page)::before {
 .qo .countdown-overlay .countdown-label { color: var(--ink); font-weight: 800; }
 .qo .advmath-burn-banner:not([style*="none"]) { flex: 0 0 auto !important; height: auto; min-height: 0; justify-content: center; }
 .qo .advmath-burn-banner .advmath-burn-text { flex: 0 0 auto; }
+
+/* Tombol tutup (X): selalu gelap di lingkaran putih, 44px, di semua dialog */
+.qo.qo-layer .btn-close, .qo.qo-layer .playful-modal .btn-close, .qo.qo-layer.lobby-sheet .btn-close, .qo .playful-modal .btn-close, .lobby-sheet .btn-close {
+  box-sizing: border-box; flex: 0 0 auto; width: 2.75rem; height: 2.75rem; padding: 0; border: 2px solid rgba(var(--ink-rgb), .45); border-radius: 50%; filter: none; opacity: 1;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3l10 10M13 3L3 13' stroke='%23161622' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") center / 1.125rem no-repeat;
+  box-shadow: 0 2px 6px rgba(var(--ink-rgb), .18);
+}
+.qo.qo-layer .btn-close:hover { background-color: #f1f1f6; }
+
+.qo .leaderboard-status:empty, [data-lb-src]:empty { display: none; }
+.qo .count-option-button:not(:has(.count-option-emoji)) { justify-content: center; text-align: center; }
+
+/* Suasana suram: warna memudar dan tepi menggelap, teks tetap terbaca */
+html.is-gloom body::after { content: ""; position: fixed; inset: 0; z-index: 850; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(20, 22, 34, .06) 45%, rgba(12, 13, 24, .55) 100%);
+  -webkit-backdrop-filter: grayscale(.85) brightness(.9); backdrop-filter: grayscale(.85) brightness(.9); animation: gloom-in .35s ease-out; }
+/* kanvas balap digambar tiap frame: tanpa backdrop-filter agar tidak berat */
+html.is-gloom[data-theme="piksel"] body::after { -webkit-backdrop-filter: none; backdrop-filter: none; background: radial-gradient(ellipse at center, rgba(20, 22, 34, .22) 40%, rgba(12, 13, 24, .68) 100%); }
+@keyframes gloom-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Nyala beruntun yang bertahan (Pengetahuan Dasar) */
+.qo .streak-aura { position: fixed; inset: 0; z-index: 890; pointer-events: none; opacity: 0; transition: opacity .35s ease-out; }
+.qo .streak-aura[class*="is-lvl"] { opacity: 1; animation: aura-breathe 1.6s ease-in-out infinite alternate; }
+.qo .streak-aura.is-lvl-1 { box-shadow: inset 0 0 1.5rem .125rem rgba(255, 140, 30, .7); }
+.qo .streak-aura.is-lvl-2 { box-shadow: inset 0 0 2.5rem .5rem rgba(255, 105, 20, .75), inset 0 0 0 3px rgba(255, 150, 40, .9); }
+.qo .streak-aura.is-lvl-3 { box-shadow: inset 0 0 3.5rem .75rem rgba(235, 45, 20, .75), inset 0 0 1.25rem .25rem rgba(255, 215, 70, .9), inset 0 0 0 4px #ffc83d; }
+@keyframes aura-breathe { from { opacity: .65; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .qo .streak-aura[class*="is-lvl"], html.is-gloom body::after { animation: none; } }
+/* Judul tidak menabrak tombol X */
+.qo.qo-layer .modal-header { gap: .75rem; align-items: center; }
+.qo.qo-layer .modal-header .modal-title { flex: 1 1 auto; min-width: 0; }
+.qo.qo-layer .modal-header .btn-close { flex: 0 0 auto; margin: 0 0 0 auto; }

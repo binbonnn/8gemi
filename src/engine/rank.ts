@@ -26,35 +26,37 @@ export interface BoardRow {
 }
 
 export type Comparator = 'speed' | 'rapid' | 'advanced';
+/** Kapasitas semua papan peringkat. */
+export const BOARD_MAX = 7;
 export interface BoardConfig { sort: 'time' | 'score'; compare?: Comparator; max: number; label: string }
 
 export const BOARDS: Record<string, BoardConfig> = {
-  'multiply:10': { sort: 'time', compare: 'speed', max: 7, label: 'Perkalian 1–10 · 10 soal' },
-  'multiply:20': { sort: 'time', compare: 'speed', max: 7, label: 'Perkalian 1–10 · 20 soal' },
-  'multiply:30': { sort: 'time', compare: 'speed', max: 7, label: 'Perkalian 1–10 · 30 soal' },
-  knowledge: { sort: 'score', compare: 'rapid', max: 10, label: 'Pengetahuan Dasar · 60 detik' },
-  'advmath:10': { sort: 'time', compare: 'advanced', max: 7, label: 'Perkalian Lanjutan · 10 soal' },
-  'advmath:20': { sort: 'time', compare: 'advanced', max: 7, label: 'Perkalian Lanjutan · 20 soal' },
-  'advmath:30': { sort: 'time', compare: 'advanced', max: 7, label: 'Perkalian Lanjutan · 30 soal' },
-  'refleks:n:8': { sort: 'time', max: 10, label: 'Reaksi · 8 soal' },
-  'refleks:n:16': { sort: 'time', max: 10, label: 'Reaksi · 16 soal' },
-  'refleks:n:24': { sort: 'time', max: 10, label: 'Reaksi · 24 soal' },
-  'kata:t:4': { sort: 'time', max: 10, label: 'Katakunci · 4 huruf' },
-  'kata:t:5': { sort: 'time', max: 10, label: 'Katakunci · 5 huruf' },
-  'kata:t:6': { sort: 'time', max: 10, label: 'Katakunci · 6 huruf' },
-  memo: { sort: 'score', max: 10, label: 'Memo Mayhem · semua sesi' },
-  'memo:daily': { sort: 'score', max: 10, label: 'Memo Mayhem · tantangan harian' },
-  'refleks:solo': { sort: 'score', max: 10, label: 'Duel Refleks · solo' },
-  'refleks:daily': { sort: 'score', max: 10, label: 'Duel Refleks · harian' },
-  'kata:solo': { sort: 'score', max: 10, label: 'Katakunci · Latihan Bebas' },
-  'kata:daily': { sort: 'score', max: 10, label: 'Katakunci · Misi Harian' },
-  'kata:ekspedisi': { sort: 'score', max: 10, label: 'Katakunci · Ekspedisi' },
-  'susun:bebas': { sort: 'score', max: 10, label: 'Susun Kata · Latihan Bebas' },
-  'susun:harian': { sort: 'score', max: 10, label: 'Susun Kata · Tantangan Harian' },
-  'susun:level': { sort: 'score', max: 10, label: 'Susun Kata · 30 Level' },
-  'susun:panjang': { sort: 'score', max: 10, label: 'Susun Kata · Kata Panjang' },
-  'susun:race': { sort: 'score', max: 10, label: 'Susun Kata · Race Unik' },
-  'susun:coop': { sort: 'score', max: 10, label: 'Susun Kata · Co-op Bersama' }
+  'multiply:10': { sort: 'time', compare: 'speed', max: BOARD_MAX, label: 'Perkalian 1–10 · 10 soal' },
+  'multiply:20': { sort: 'time', compare: 'speed', max: BOARD_MAX, label: 'Perkalian 1–10 · 20 soal' },
+  'multiply:30': { sort: 'time', compare: 'speed', max: BOARD_MAX, label: 'Perkalian 1–10 · 30 soal' },
+  knowledge: { sort: 'score', compare: 'rapid', max: BOARD_MAX, label: 'Pengetahuan Dasar · 60 detik' },
+  'advmath:10': { sort: 'time', compare: 'advanced', max: BOARD_MAX, label: 'Perkalian Lanjutan · 10 soal' },
+  'advmath:20': { sort: 'time', compare: 'advanced', max: BOARD_MAX, label: 'Perkalian Lanjutan · 20 soal' },
+  'advmath:30': { sort: 'time', compare: 'advanced', max: BOARD_MAX, label: 'Perkalian Lanjutan · 30 soal' },
+  'refleks:n:8': { sort: 'time', max: BOARD_MAX, label: 'Reaksi · 8 soal' },
+  'refleks:n:16': { sort: 'time', max: BOARD_MAX, label: 'Reaksi · 16 soal' },
+  'refleks:n:24': { sort: 'time', max: BOARD_MAX, label: 'Reaksi · 24 soal' },
+  'kata:t:4': { sort: 'time', max: BOARD_MAX, label: 'Katakunci · 4 huruf' },
+  'kata:t:5': { sort: 'time', max: BOARD_MAX, label: 'Katakunci · 5 huruf' },
+  'kata:t:6': { sort: 'time', max: BOARD_MAX, label: 'Katakunci · 6 huruf' },
+  memo: { sort: 'score', max: BOARD_MAX, label: 'Memo Mayhem · semua sesi' },
+  'memo:daily': { sort: 'score', max: BOARD_MAX, label: 'Memo Mayhem · tantangan harian' },
+  'refleks:solo': { sort: 'score', max: BOARD_MAX, label: 'Duel Refleks · solo' },
+  'refleks:daily': { sort: 'score', max: BOARD_MAX, label: 'Duel Refleks · harian' },
+  'kata:solo': { sort: 'score', max: BOARD_MAX, label: 'Katakunci · Latihan Bebas' },
+  'kata:daily': { sort: 'score', max: BOARD_MAX, label: 'Katakunci · Misi Harian' },
+  'kata:ekspedisi': { sort: 'score', max: BOARD_MAX, label: 'Katakunci · Ekspedisi' },
+  'susun:bebas': { sort: 'score', max: BOARD_MAX, label: 'Susun Kata · Latihan Bebas' },
+  'susun:harian': { sort: 'score', max: BOARD_MAX, label: 'Susun Kata · Tantangan Harian' },
+  'susun:level': { sort: 'score', max: BOARD_MAX, label: 'Susun Kata · 30 Level' },
+  'susun:panjang': { sort: 'score', max: BOARD_MAX, label: 'Susun Kata · Kata Panjang' },
+  'susun:race': { sort: 'score', max: BOARD_MAX, label: 'Susun Kata · Race Unik' },
+  'susun:coop': { sort: 'score', max: BOARD_MAX, label: 'Susun Kata · Co-op Bersama' }
 };
 
 const t = (r: BoardRow) => (r.timeMs == null ? Infinity : r.timeMs);
@@ -89,7 +91,7 @@ const ORDER = Object.fromEntries(KINDS.map((k) => [k, make(k, byDate)])) as Reco
 const RANK = Object.fromEntries(KINDS.map((k) => [k, make(k, tie)])) as Record<Comparator, (a: BoardRow, b: BoardRow) => number>;
 
 export function boardConfig(key: string): BoardConfig {
-  return BOARDS[key] ?? (key.startsWith('piksel:') ? { sort: 'time', max: 10, label: 'Piksel Prix · ' + key.slice(7) } : { sort: 'score', max: 10, label: key });
+  return BOARDS[key] ?? (key.startsWith('piksel:') ? { sort: 'time', max: BOARD_MAX, label: 'Piksel Prix · ' + key.slice(7) } : { sort: 'score', max: BOARD_MAX, label: key });
 }
 
 export function compareEntries(key: string, a: BoardRow, b: BoardRow): number {

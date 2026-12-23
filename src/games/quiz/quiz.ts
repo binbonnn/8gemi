@@ -1,3 +1,4 @@
+import { gloomWatch, LATE_FRACTION } from '../../core/gloom';
 import { gameLogo } from '../../core/gamelogo';
 import { router, type Route } from '../../core/router';
 import { store } from '../../core/store';
@@ -80,9 +81,9 @@ export function quizRoute(id: GameId): Route {
 
 /* ============================ Teks per game ============================ */
 const META: Record<GameId, { h1: string; sub: string; end: string; viewId: string; dashId: string }> = {
-  multiply: { h1: 'Kuis Perkalian', sub: 'Adu cepat hitung, kejar skor terbaik.', end: '', viewId: 'gameView', dashId: 'dashboardView' },
-  knowledge: { h1: 'Pengetahuan Dasar', sub: 'Kumpulin poin sebanyak mungkin dalam 60 detik.', end: '', viewId: 'knowledgeGameView', dashId: 'knowledgeDashboardView' },
-  advmath: { h1: 'Perkalian <span class="nowrap">1-10</span> Lanjutan', sub: 'Selesaikan soal secepat & seteliti mungkin. Waktu tersingkat menang!', end: '', viewId: 'advmathGameView', dashId: 'advmathDashboardView' }
+  multiply: { h1: 'Kuis Perkalian', sub: 'Selesaikan perkalian secepat mungkin.', end: '', viewId: 'gameView', dashId: 'dashboardView' },
+  knowledge: { h1: 'Pengetahuan Dasar', sub: 'Kumpulkan poin sebanyak mungkin dalam 60 detik.', end: '', viewId: 'knowledgeGameView', dashId: 'knowledgeDashboardView' },
+  advmath: { h1: 'Perkalian <span class="nowrap">1-10</span> Lanjutan', sub: 'Selesaikan soal cerita secepat dan seteliti mungkin.', end: '', viewId: 'advmathGameView', dashId: 'advmathDashboardView' }
 };
 
 const HELP: Record<GameId, string> = {
@@ -90,7 +91,6 @@ const HELP: Record<GameId, string> = {
     <li>Tekan <strong>Main Solo</strong>, lalu pilih jumlah soal (10, 20, atau 30).</li>
     <li>Jawab tiap soal pakai keypad angka atau keyboard.</li>
     <li>Lupa hasil kalinya? Tekan <strong>?</strong> buat lihat tabel perkalian.</li>
-    <li>Ganti tab 10/20/30 Soal di dashboard buat lihat leaderboard masing-masing.</li>
     <li>Makin cepat dan makin sedikit salah, makin besar peluang masuk leaderboard.</li></ol>`,
   knowledge: `<ol class="help-list">
     <li>Kamu punya <strong>60 detik</strong>. Tiap soal ada 4 pilihan jawaban.</li>
@@ -114,7 +114,7 @@ const RULES_G1 = `<details class="score-rules" open>
     <li class="score-rule"><span class="score-rule-points">⏱️</span><span class="score-rule-text">Waktu <b>paling singkat</b> ada di peringkat teratas</span></li>
     <li class="score-rule is-loss"><span class="score-rule-points">❌</span><span class="score-rule-text">Waktu sama? <b>Kesalahan lebih sedikit</b> menang</span></li>
   </ul>
-  <p class="score-rules-note">Soal berupa perkalian 1–10. Pilih 10, 20, atau 30 soal; tiap jumlah punya papan sendiri.</p>
+  
 </details>`;
 
 const RULES_G2 = `<details class="score-rules" open>
@@ -143,7 +143,7 @@ const RULES_G3 = `<details class="score-rules" open>
     <li class="score-rule is-hint"><span class="score-rule-points">+200</span><span class="score-rule-text"><b>💡 Hint 2</b> · akses 30 dtk</span></li>
     <li class="score-rule is-hint"><span class="score-rule-points">+300</span><span class="score-rule-text"><b>🔥 Hint 3</b> · akses 45 dtk &rarr; soal hangus</span></li>
   </ul>
-  <p class="score-rules-note">Penalti dihitung dalam detik dan langsung nambah ke timer. Soal hangus tetap dihitung sebagai bagian dari jumlah soal.</p>
+  <p class="score-rules-note">Penalti dalam detik, langsung menambah timer.</p>
 </details>`;
 
 const page = (id: string, inner: string, cls = '') => `<div class="qo qo-page ${cls}"><section id="${id}" class="view active">${inner}</section></div>`;
@@ -180,8 +180,8 @@ async function fillLeaderboard(c: Ctl, cfg: QuizConfig, key: string): Promise<vo
     hold();
     const f: PodiumFmt = { value: (r) => `${r.score ?? 0} kemenangan`, meta: () => '' };
     pod.innerHTML = renderPodium(rows, f);
-    list.innerHTML = rows.length ? rows.slice(3, 10).map((r, i) => `<li class="rank-list-row"><span class="rank-list-position">${i + 4}</span><span class="rank-list-avatar">${esc(r.avatar || '👤')}</span><span class="rank-list-name">${esc(r.name ?? 'Pemain')}</span><span class="rank-list-dots" aria-hidden="true"></span><span class="rank-list-score">${esc(f.value(r))}</span></li>`).join('') : '<li class="rank-list-empty">Belum ada yang nongol di sini.<br>Jadi yang pertama menang duel 🏁</li>';
-    if (st) st.textContent = boardNote(rows.length);
+    list.innerHTML = rows.length ? rows.slice(3, 7).map((r, i) => `<li class="rank-list-row"><span class="rank-list-position">${i + 4}</span><span class="rank-list-avatar">${esc(r.avatar || '👤')}</span><span class="rank-list-name">${esc(r.name ?? 'Pemain')}</span><span class="rank-list-dots" aria-hidden="true"></span><span class="rank-list-score">${esc(f.value(r))}</span></li>`).join('') : '<li class="rank-list-empty">Belum ada yang nongol di sini.<br>Jadi yang pertama menang duel 🏁</li>';
+    if (st) st.textContent = boardNote();
     done();
     return;
   }
@@ -254,10 +254,9 @@ function dashboard(cfg: QuizConfig, c: Ctl, count: number): void {
     }
     if (t.closest('[data-solo]')) {
       if (cfg.counts.length === 1) { void start(cfg, c, 1); return; }
-      const names: Record<number, [string, string, string]> = { 10: ['🟢', 'Mudah', 'Cocok buat pemanasan'], 20: ['🟡', 'Sedang', 'Level standar, seru dan pas'], 30: ['🔴', 'Sulit', 'Menantang, buktikan kamu jagoannya!'] };
       const m2 = layer(c, qoModal({
         title: '🎯 Pilih Jumlah Soal', bodyCls: 'count-option-list',
-        body: cfg.counts.map((n) => `<button type="button" class="count-option-button" data-pick="${n}"><span class="count-option-emoji">${names[n]![0]}</span><span class="count-option-text"><strong>${n} Soal — ${names[n]![1]}</strong><small>${names[n]![2]}</small></span></button>`).join('')
+        body: cfg.counts.map((n) => `<button type="button" class="count-option-button" data-pick="${n}"><span class="count-option-text"><strong>${n} Soal</strong></span></button>`).join('')
       }));
       m2.el.addEventListener('click', (ev) => {
         const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-pick]');
@@ -349,6 +348,7 @@ const noop = () => {};
 /* ============================ G1 · Perkalian ============================ */
 function playMultiply(cfg: QuizConfig, c: Ctl, count: number, duel?: DuelCtx): void {
   reset(c);
+  const gl = duel ? null : gloomWatch(async () => (await loadBoard(boardKey(cfg, count))).rows, (r) => r.timeMs ?? 0, true);
   const qs = duel ? (duel.questions as MultiplyQuestion[]) : g1History.build(count);
   let s: MultiplySession | null = null;
   const $ = <T extends HTMLElement>(sel: string) => c.host.querySelector<T>(sel);
@@ -382,6 +382,7 @@ function playMultiply(cfg: QuizConfig, c: Ctl, count: number, duel?: DuelCtx): v
   };
   const tick = () => {
     if (!s) return;
+    gl?.check(s.totalMs);
     const sec = Math.floor(s.elapsedMs / 1000);
     sw.textContent = formatDuration(sec);
     sw.style.backgroundColor = sec >= WARNING_SEC ? '#dc3545' : `rgba(255, 0, 0, ${sec / WARNING_SEC})`;
@@ -417,6 +418,7 @@ function playMultiply(cfg: QuizConfig, c: Ctl, count: number, duel?: DuelCtx): v
       footer: '<button type="button" class="btn-playful btn-playful-primary" data-dismiss>Tutup</button>' }));
   };
   const finish = () => {
+    gl?.stop();
     if (!s) return;
     c.timers.forEach((t) => clearInterval(t)); c.timers.clear();
     router.clearGuard();
@@ -458,6 +460,7 @@ function playMultiply(cfg: QuizConfig, c: Ctl, count: number, duel?: DuelCtx): v
 /* ============================ G3 · Lanjutan ============================ */
 function playAdvanced(cfg: QuizConfig, c: Ctl, count: number, qs: ChoiceQuestion[], duel?: DuelCtx): void {
   reset(c);
+  const gl = duel ? null : gloomWatch(async () => (await loadBoard(boardKey(cfg, count))).rows, (r) => r.timeMs ?? 0, true);
   let s: AdvancedSession | null = null;
   let lastPen = 0;
   let hintModal: QoModal | null = null;
@@ -475,7 +478,7 @@ function playAdvanced(cfg: QuizConfig, c: Ctl, count: number, qs: ChoiceQuestion
       <button type="button" class="btn-playful btn-playful-primary advmath-next-btn" data-next>Soal Berikutnya ▶</button></div>
     <div class="advmath-hint-row" role="group" aria-label="Petunjuk (nambah waktu)">${LV.map((l) =>
       `<button type="button" class="advmath-hint-btn" data-level="${l}" disabled><span class="advmath-hint-title">${l === 3 ? '🔥' : '💡'} Hint ${l}</span><span class="advmath-hint-cost">+${G3.hints[l].penalty} detik</span><span class="advmath-hint-status"></span></button>`).join('')}</div>
-    <p class="advmath-hint-note">Hint nambah waktu dan aksesnya dibatasi. Buka tingkat lebih tinggi, tingkat di bawahnya mati. Hint 3 = pembahasan, soal hangus.</p>`);
+    <p class="advmath-hint-note">Hint menambah waktu. Hint tinggi menutup yang rendah; Hint 3 menghanguskan soal.</p>`);
 
   const paintQ = () => {
     if (!s?.current) return;
@@ -496,6 +499,7 @@ function playAdvanced(cfg: QuizConfig, c: Ctl, count: number, qs: ChoiceQuestion
   };
   const tick = () => {
     if (!s) return;
+    gl?.check(s.totalMs);
     const txt = formatDuration(s.totalMs / 1000);
     $('#advmathTimer')!.textContent = txt;
     const ht = hintModal?.el.querySelector('[data-htimer]'); if (ht) ht.textContent = txt;
@@ -567,8 +571,8 @@ function playAdvanced(cfg: QuizConfig, c: Ctl, count: number, qs: ChoiceQuestion
       title: `💡 Hint ${level}`, dialogCls: 'modal-dialog-scrollable', cls: level === 3 ? 'is-level-3' : '',
       body: `<div class="advmath-hint-countdown"><span data-hc></span><div class="progress-bar-track"><div class="progress-bar-fill" data-hm style="width:100%"></div></div></div>
         <div class="advmath-hint-clue">${esc(q.clues?.[level - 1] ?? 'Periksa kembali hitunganmu.')}</div>
-        <p class="advmath-hint-penalty-info">Penalti +${G3.hints[level].penalty} detik udah masuk. Buka hint ini lagi nggak nambah penalti.</p>
-        <p class="advmath-hint-burn-note" data-hburn hidden>💀 Soal ini udah hangus, nggak bisa dijawab lagi.</p>`,
+        <p class="advmath-hint-penalty-info">Penalti +${G3.hints[level].penalty} detik sudah dihitung.</p>
+        <p class="advmath-hint-burn-note" data-hburn hidden>💀 Soal ini sudah hangus.</p>`,
       footer: `<button type="button" class="btn-playful btn-playful-primary" data-hnext hidden>Soal Berikutnya ▶</button><button type="button" class="btn-playful btn-playful-outline" data-dismiss>Tutup</button>`,
       footerCls: 'flex-wrap justify-content-center gap-2',
       onClose: () => { if (hintModal === m) hintModal = null; }
@@ -582,6 +586,7 @@ function playAdvanced(cfg: QuizConfig, c: Ctl, count: number, qs: ChoiceQuestion
     tick();
   };
   const finish = () => {
+    gl?.stop();
     if (!s) return;
     c.timers.forEach((t) => clearInterval(t)); c.timers.clear();
     router.clearGuard();
@@ -629,6 +634,7 @@ function playAdvanced(cfg: QuizConfig, c: Ctl, count: number, qs: ChoiceQuestion
 /* ============================ G2 · 60 detik ============================ */
 function playRapid(cfg: QuizConfig, c: Ctl, bank: Bank, duel?: DuelCtx): void {
   reset(c);
+  const gl = duel ? null : gloomWatch(async () => (await loadBoard(cfg.id)).rows, (r) => r.score ?? 0, false);
   const more = duel ? () => duel.questions as ChoiceQuestion[] : () => buildCategoryQuestions(bank, G2.buffer, g2Used, mulberry32(`more-${Date.now()}-${Math.random()}`));
   let s: RapidSession | null = null;
   let last: { q: ChoiceQuestion; status: 'correct' | 'burned' } | null = null;
@@ -636,7 +642,7 @@ function playRapid(cfg: QuizConfig, c: Ctl, bank: Bank, duel?: DuelCtx): void {
   const opts = () => [...c.host.querySelectorAll<HTMLButtonElement>('.knowledge-option-btn')];
   const sc = (v: number) => formatScore(v);
   c.host.innerHTML = page(META.knowledge.viewId, `
-    <div class="streak-fx" id="knowledgeStreakFx" aria-hidden="true"></div>
+    <div class="streak-fx" id="knowledgeStreakFx" aria-hidden="true"></div><div class="streak-aura" id="knowledgeStreakAura" aria-hidden="true"></div>
     ${topbar('Skor: 0,0', 'knowledgeTimer', '01:00', 'knowledgeTimerBarFill', 'role="timer"')}
     <div class="knowledge-gain-row" aria-live="polite"><span class="knowledge-gain-chip" id="knowledgeGainChip"></span></div>
     ${oppBar}
@@ -693,6 +699,7 @@ function playRapid(cfg: QuizConfig, c: Ctl, bank: Bank, duel?: DuelCtx): void {
   const tick = () => {
     if (!s) return;
     if (s.over) { finish(); return; }
+    gl?.check(s.score, s.remainingSec <= G2.duration * LATE_FRACTION);
     const rem = Math.ceil(s.remainingSec);
     $('#knowledgeTimer')!.textContent = formatDuration(rem);
     $('#knowledgeTimerBarFill')!.style.width = `${(1 - s.remainingSec / G2.duration) * 100}%`;
@@ -700,6 +707,13 @@ function playRapid(cfg: QuizConfig, c: Ctl, bank: Bank, duel?: DuelCtx): void {
       paintOpp(c, duel.opp());
       duel.sync({ score: s.score, correct: s.correct, burned: s.burned, hints: s.hints, accuracy: s.answered ? Math.round((s.correct / s.answered) * 100) : 0 });
     }
+  };
+  /** Nyala beruntun tetap ada sampai tingkat berikutnya, atau hilang saat beruntun putus. */
+  const aura = () => {
+    const el = $('#knowledgeStreakAura'); if (!el || !s) return;
+    const level = s.streak >= 15 ? 3 : s.streak >= 10 ? 2 : s.streak >= 5 ? 1 : 0;
+    const cls = level ? `streak-aura is-lvl-${level}` : 'streak-aura';
+    if (el.className !== cls) el.className = cls;
   };
   const resolveNext = (ms: number) => {
     $('[data-prog]')!.textContent = `Skor: ${sc(s!.score)}`;
@@ -711,6 +725,7 @@ function playRapid(cfg: QuizConfig, c: Ctl, bank: Bank, duel?: DuelCtx): void {
     const q = s.current, had = s.streak;
     const r = s.choose(i);
     if (r.kind === 'ignored') return;
+    aura();
     const b = opts()[i]!;
     if (r.kind === 'toggle') {
       audio.click();
@@ -740,10 +755,12 @@ function playRapid(cfg: QuizConfig, c: Ctl, bank: Bank, duel?: DuelCtx): void {
     if (!s) return;
     const had = s.streak;
     if (!s.useHint()) return;
+    aura();
     audio.hint(); paintOptions();
     if (had > 0) gain('Beruntun putus', 'is-break');
   };
   const finish = () => {
+    gl?.stop();
     if (!s || c.dead) return;
     c.timers.forEach((t) => clearInterval(t)); c.timers.clear();
     router.clearGuard();

@@ -31,14 +31,14 @@ function detail(cfg: QuizConfig, r: BoardRow): string {
 /** Papan global (Firebase). Tidak ada papan lokal. */
 export async function loadBoard(key: string): Promise<{ rows: BoardRow[]; note: string }> {
   const rows = cloudEnabled() ? await fetchBoard(key) : [];
-  return { rows, note: boardNote(rows.length) };
+  return { rows, note: boardNote() };
 }
 
 export async function fillBoard(host: HTMLElement, cfg: QuizConfig, key: string, mine?: string): Promise<void> {
   host.innerHTML = '<p class="muted" role="status">Memuat papan…</p>';
   const { rows, note } = await loadBoard(key);
   if (!host.isConnected) return;
-  host.innerHTML = `<p class="tiny muted">${esc(note)} · ${esc(boardConfig(key).label)}</p>${boardRows(cfg, rows, mine)}`;
+  host.innerHTML = `<p class="tiny muted">${esc(boardConfig(key).label)}${note ? ` · ${esc(note)}` : ''}</p>${boardRows(cfg, rows, mine)}`;
 }
 
 /** Perbaikan audit: kegagalan unggah skor tidak lagi diam-diam. */

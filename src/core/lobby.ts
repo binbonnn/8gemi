@@ -20,7 +20,7 @@ export interface Sheet { title: string; html: string; hint?: string; /** isi ber
 
 /** Tombol pilihan gaya Game 3 (count-option-button). `attrs` = atribut data-* untuk penangan game. */
 export const optBtn = (attrs: string, emoji: string, title: string, sub: string, cls = ''): string =>
-  `<button type="button" class="count-option-button${cls ? ' ' + cls : ''}" ${attrs}><span class="count-option-emoji">${emoji}</span><span class="count-option-text"><strong>${esc(title)}</strong><small>${esc(sub)}</small></span></button>`;
+  `<button type="button" class="count-option-button${cls ? ' ' + cls : ''}" ${attrs}>${emoji ? `<span class="count-option-emoji">${emoji}</span>` : ''}<span class="count-option-text"><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
 /** Isi panel aturan gaya Game 3: sub-judul, daftar poin, catatan. */
 export const ruleList = (sub: string, items: [string, string, ('loss' | 'hint' | 'win')?][], note = ''): string =>
   `<p class="score-rules-sub">${sub}</p><ul class="score-rules-grid">${items.map(([pts, txt, k]) =>
@@ -94,10 +94,10 @@ function closeSheet(host: HTMLElement, b: Bound): void {
 
 function duelChoice(): Sheet {
   const ready = cloudEnabled() && store.isRegistered();
-  const why = !cloudEnabled() ? 'Duel online butuh koneksi server. Server belum dikonfigurasi di build ini.' : !store.isRegistered() ? 'Buat profil di Beranda dulu untuk bermain duel online.' : '';
+  const why = !cloudEnabled() ? 'Duel online sedang tidak tersedia.' : !store.isRegistered() ? 'Buat profil di Beranda dulu untuk bermain duel online.' : '';
   const dis = ready ? '' : ' disabled';
   return { title: '⚔️ Duel 1v1', hint: why || undefined, list: true,
-    html: optBtn(`data-lobby="create"${dis}`, '🆕', 'Buat Room', 'Dapat kode, lalu kirim ke temanmu') + optBtn(`data-lobby="join"${dis}`, '🔑', 'Gabung Room', 'Udah punya kode dari temanmu? Masuk lewat sini') };
+    html: optBtn(`data-lobby="create"${dis}`, '🆕', 'Buat Room', 'Kirim kodenya ke temanmu') + optBtn(`data-lobby="join"${dis}`, '🔑', 'Gabung Room', 'Masukkan kode dari temanmu') };
 }
 
 function openSheet(host: HTMLElement, b: Bound, name: Name): void {

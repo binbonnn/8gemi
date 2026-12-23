@@ -63,7 +63,7 @@ const typeWord = async (p, w) => { await p.keyboard.type(w); await p.keyboard.pr
   const scoreOf = async (p) => (await p.locator('.stats .stat strong').allInnerTexts()).map(Number);
   const sA = await scoreOf(A), sB = await scoreOf(B);
   ok('beber: skor konsisten (A=[a,b] B=[b,a])', sA[0] === sB[1] && sA[1] === sB[0] && sA[0] > sA[1], `${sA} | ${sB}`);
-  ok('beber: hitungan ulang cocok di tamu', /Hitungan ulang cocok/.test(txtB));
+  ok('beber: tamu melihat kata kunci', /Kunci:/.test(txtB));
   ok('beber: tamu tanpa tombol lanjut', (await B.locator('[data-su="net-lanjut"]').count()) === 0);
   ok('beber: tanpa overflow', !(await overflow(A)) && !(await overflow(B)));
   for (let r = 1; r <= 3; r++) {
