@@ -29,7 +29,7 @@ const MODE_STYLE: Record<string, { glyph: string; color: string }> = {
 };
 const DIFF_NAME: Record<string, string> = { easy: 'Mudah', normal: 'Normal', hard: 'Sulit', expert: 'Ahli' };
 const MOD_GLYPH: Record<string, string> = { reverse: '↺', doubleRecall: '⑂', distraction: '✳', falseFamiliarity: '◐', interference: '≈' };
-const ROUNDS = [5, 10, 30];
+const ROUNDS = [5, 10, 15];
 const modeName = (id: string): string => (Core.MODE_INFO as Record<string, { name: string }>)[id]?.name ?? id.toUpperCase();
 const diffLabel = (d: string): string => `${DIFF_NAME[d] ?? d} ×${Number((Core.DIFF_INFO as Record<string, { mult: number }>)[d]?.mult ?? 1).toFixed(1).replace('.', ',')}`;
 const modInfo = (id: string): { name: string; desc: string } => (Core.MODIFIERS as Record<string, { name: string; desc: string }>)[id] ?? { name: id, desc: '' };
@@ -727,5 +727,4 @@ function finishRun(c: Ctl, run: MemoRun, style: Style, status: SessionStatus): v
     },
     home: () => lobby(c)
   }).then((m) => { if (m) c.cleanups.add(() => m.close()); });
-  if (s.done && s.total && s.correct >= Math.ceil(s.total * 0.75)) audio.win(); else if (s.failed) audio.lose();
 }

@@ -285,7 +285,7 @@ function mount(c: Ctl): void {
     store.recordActivity({ game: 'susun', label, value: `${r.skor} poin · ${dih.length} kata · ${bintang} bintang` });
     if (p.mode === 'harian') store.markDaily('susun-' + p.dateKey, r.skor);
     hasil = { mode: p.mode, skor: r.skor, bintang, maks, kata: dih.length, total: r.cfg.rack.kataValid.length, persen, terpanjang: top?.kata ?? '—', terlewat, level: p.level, dateKey: p.dateKey };
-    layar = 'result'; renderResult(true, p.ukuran); audio.win();
+    layar = 'result'; renderResult(true, p.ukuran);
   }
   function renderResult(fresh = false, ukuran = 0): void {
     layar = 'result';

@@ -49,7 +49,7 @@ function toDoc(code: string, data: Record<string, unknown> | undefined): RoomDoc
 export async function createRoom(game: DuelGame, questions: unknown[], count?: number): Promise<RoomDoc> {
   try {
     const player = await me();
-    if (game !== 'knowledge' && (!(game === 'memo' ? [5, 10, 30] : [10, 20, 30]).includes(Number(count)) || questions.length !== count)) throw new RoomError('Jumlah soal room tidak valid.', 'invalid-room');
+    if (game !== 'knowledge' && (!(game === 'memo' ? [5, 10, 15] : [10, 20, 30]).includes(Number(count)) || questions.length !== count)) throw new RoomError('Jumlah soal room tidak valid.', 'invalid-room');
     if (game === 'knowledge' && (questions.length < 1 || questions.length > 120)) throw new RoomError('Jumlah soal room tidak valid.', 'invalid-room');
     const payload: Record<string, unknown> = {
       status: 'waiting', createdAt: Date.now(), startAtMillis: null, winner: null, rematch: null,

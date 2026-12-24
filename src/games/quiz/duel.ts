@@ -303,7 +303,8 @@ class Duel {
     const win = side ? (side === 'host' ? a : b) : null;
     store.recordActivity({ game: this.cfg.id, label: `Duel online · ${a.name} vs ${b.name}`, value: dnf ? 'Lawan terputus' : win ? `${win.name} menang` : 'Seri' });
     const iWon = side === this.side;
-    if (side) { audio[iWon ? 'win' : 'lose'](); if (iWon) qoConfetti(); }
+    audio.finish(!side ? 'draw' : iWon ? 'win' : 'lose');
+    if (side && iWon) qoConfetti();
     this.result();
   }
 

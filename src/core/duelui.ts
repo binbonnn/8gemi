@@ -5,6 +5,7 @@
  */
 import { qoModal, qoToast, type QoModal } from '../games/quiz/qo';
 import { esc, copyText } from './util';
+import { audio } from './audio';
 
 export interface DuelModalSpec {
   /** Tanda layar; modal hanya digambar ulang saat tanda berubah. */
@@ -13,6 +14,8 @@ export interface DuelModalSpec {
   body: string;
   footer?: string;
   cls?: string;
+  /** Modal hasil akhir: bunyikan suara menang/kalah saat pertama muncul. */
+  finish?: 'win' | 'lose' | 'draw';
 }
 
 export const spinner = (text: string): string => `<p class="duel-waiting-text"><span class="duel-spinner" aria-hidden="true"></span>${esc(text)}</p>`;
@@ -27,12 +30,15 @@ export const btn = (label: string, attrs: string, kind: 'success' | 'secondary' 
 export class DuelModals {
   private m: QoModal | null = null;
   private sig = '';
+  private sounded = false;
   constructor(private host: HTMLElement) {}
 
   show(s: DuelModalSpec): void {
     if (this.m?.el.isConnected && this.sig === s.sig) return;
     this.m?.close();
     this.sig = s.sig;
+    if (s.finish && !this.sounded) audio.finish(s.finish);
+    this.sounded = !!s.finish;
     const m = qoModal({ title: s.title, body: s.body, footer: s.footer, cls: `text-center ${s.cls ?? ''}`, static: true, closeButton: false, footerCls: 'flex-wrap justify-content-center gap-2' });
     this.m = m;
     m.el.addEventListener('click', (e) => {
@@ -47,6 +53,6 @@ export class DuelModals {
     });
   }
 
-  hide(): void { this.m?.close(); this.m = null; this.sig = ''; }
+  hide(): void { this.m?.close(); this.m = null; this.sig = ''; this.sounded = false; }
   get el(): HTMLElement | null { return this.m?.el ?? null; }
 }

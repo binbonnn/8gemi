@@ -113,7 +113,7 @@ export function qoCountdown(o: { startAt?: number } = {}): QoCountdown {
     if (finished) return;
     const s = COUNTDOWN_STEPS[i]!;
     num.textContent = s.text; lab.textContent = s.label;
-    audio.click();
+    if (i === COUNTDOWN_STEPS.length - 1) audio.countGo(); else audio.countTick();
     num.classList.remove('countdown-pop'); lab.style.animation = 'none'; void num.offsetWidth; num.classList.add('countdown-pop'); lab.style.animation = '';
     if (i + 1 < COUNTDOWN_STEPS.length) timers.push(setTimeout(() => show(i + 1), STEP_MS));
     else timers.push(setTimeout(() => end(true), END_MS));
@@ -178,7 +178,7 @@ export function renderPodium(rows: BoardRow[], f: PodiumFmt, mine?: string): str
     if (!r) {
       return `<div class="podium-spot ${cls} is-empty" role="group" aria-label="Peringkat ${place}: masih kosong">${medal}
         <div class="podium-avatar-wrap"><div class="podium-avatar">👤</div></div><div class="podium-name">—</div>
-        <div class="podium-score">--:--</div><div class="podium-mistakes">&nbsp;</div>${base}</div>`;
+        <div class="podium-score">&nbsp;</div><div class="podium-mistakes">&nbsp;</div>${base}</div>`;
     }
     const you = !!mine && r.id === mine;
     return `<div class="podium-spot ${cls}${you ? ' is-you' : ''}" role="group" aria-label="Peringkat ${place}: ${esc(r.name ?? 'Pemain')}, ${esc(f.value(r))}">${medal}

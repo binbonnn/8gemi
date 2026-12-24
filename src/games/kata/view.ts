@@ -223,7 +223,6 @@ function mount(c: Ctl, code?: string): void {
       save: won && gg.mode === 'latihan' ? (name, avatar) => store.addScore(bKey, { ...cand, name, avatar }).saved : undefined,
       again: () => startSolo(gg.mode === 'harian' ? 'harian' : 'latihan'), home
     }).then((m) => { if (m) c.cleanups.add(() => m.close()); });
-    won ? audio.win() : audio.lose();
   }
 
   /* ---------------- Ekspedisi ---------------- */
@@ -289,6 +288,7 @@ function mount(c: Ctl, code?: string): void {
     putStats(r.stats);
     store.addScore('kata:ekspedisi', { score: skor, percobaan: ok, panjang: 5, menang: ok === 5, meta: { label: `Ekspedisi · ${ok}/5 sektor` } });
     store.recordActivity({ game: 'kata', label: 'Ekspedisi', value: `${skor} poin · ${ok}/5 sektor` });
+    audio.finish(ok >= 3 ? 'win' : 'lose');
     paint(`<section class="panel ka-result"><p class="kicker">Ekspedisi selesai</p><h2>${skor} poin</h2><p class="muted">${ok} dari 5 sektor berhasil. Rekor terbaik: ${r.stats.bestExpedition}.</p>
       <div class="ka-tinjauan">${reviewHTML(g.review)}</div><div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="ekspedisi">Ekspedisi lagi</button><button class="btn btn--ghost" type="button" data-ka="home">Beranda game</button></div></section>`);
   }

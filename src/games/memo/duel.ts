@@ -218,7 +218,8 @@ class MemoDuel {
     const win = side ? (side === 'host' ? a : b) : null;
     store.recordActivity({ game: 'memo', label: `Duel online Memo · ${a.name} vs ${b.name}`, value: dnf ? 'Lawan terputus' : win ? `${win.name} menang` : 'Seri' });
     const iWon = side === this.side;
-    if (side) { audio[iWon ? 'win' : 'lose'](); if (iWon) confetti(['#9d8cff', '#6cf5c8', '#ffd479', '#ff79c6']); }
+    audio.finish(!side ? 'draw' : iWon ? 'win' : 'lose');
+    if (side && iWon) confetti(['#9d8cff', '#6cf5c8', '#ffd479', '#ff79c6']);
     this.resultScreen(a, b, side, dnf, iWon);
   }
 

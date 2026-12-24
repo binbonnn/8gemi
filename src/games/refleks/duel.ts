@@ -239,16 +239,15 @@ class DuelCtl {
         const won = winner === m.seat;
         const me = store.profile();
         if (won) {
-          audio.win();
           void store.addDuelWin('refleks', me.name, me.avatar).then((s) => { self.winNote = s.ok ? 'Kemenangan tercatat di papan duel.' : s.skipped ? '' : `Kemenangan tersimpan lokal. Papan global gagal: ${s.reason}`; const n = document.querySelector('[data-rf-winnote]'); if (n) n.textContent = self.winNote; });
-        } else if (winner !== 'draw') audio.lose();
+        }
         const mine = m.seat === 'host' ? m.scores.host : m.scores.guest, theirs = m.seat === 'host' ? m.scores.guest : m.scores.host;
         store.recordActivity({ game: 'refleks', label: 'Duel ' + MODE_INFO[m.mode].name, value: `${mine} – ${theirs}` });
         raw.paint('');
         const iw = winner === m.seat;
         const banner = info.wo ? '🏆 Lawan terputus, kamu menang' : winner === 'draw' ? '🤝 Seri' : iw ? '🏆 GG, kamu menang' : `😅 ${self.oppName()} Menang`;
         self.dm.show({
-          sig: `final:${m.code}`, title: '⚔️ Hasil Duel',
+          sig: `final:${m.code}`, title: '⚔️ Hasil Duel', finish: info.wo || iw ? 'win' : winner === 'draw' ? 'draw' : 'lose',
           body: resultBody(banner, iw, resultCard(me.avatar, me.name, 'Kamu', `${mine} ronde`, iw), resultCard('👤', self.oppName(), 'Lawan', `${theirs} ronde`, !iw && winner !== 'draw')) + '<p class="duel-waiting-text" data-rf-winnote role="status"></p>',
           footer: `${btn('🔁 Main Lagi', `data-rf-rematch${info.wo ? ' disabled' : ''}`, 'secondary')}${btn('🏠 Lobi', 'data-rf-leave')}`
         });

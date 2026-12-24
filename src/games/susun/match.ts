@@ -383,7 +383,7 @@ export class SusunMatch {
   }
   private showHasil(res: CoopRes): void {
     this.cancelHasil?.(); this.cancelHasil = null;
-    this.coopRes = res; this.layar = 'hasil'; this.jeda = false; this.d.fx.sfx('win'); this.ch();
+    this.coopRes = res; this.layar = 'hasil'; this.jeda = false; this.ch();
     if (this.ended) return;
     this.ended = true;
     this.d.fx.coopEnd(res, res.skor[this.seat], res.kataCoop[this.seat].length);

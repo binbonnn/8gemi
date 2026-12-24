@@ -122,7 +122,7 @@ export async function fetchBoard(bk: string, max = 5): Promise<{ ok: true; rows:
         return {
           id: d.id, uid: String(x.uid ?? ''), name: String(x.name ?? 'Pemain'), avatar: String(x.icon ?? '🦊'),
           score: Number(x.score) || 0, correct: undefined,
-          meta: { label: `${Math.round((Number(x.accP) || 0) / 10)}% akurasi · ${Number(x.total) || 0} ronde` }
+          meta: { label: `${Math.round((Number(x.accP) || 0) / 10)}% akurasi` }
         } satisfies BoardRow;
       })
     };

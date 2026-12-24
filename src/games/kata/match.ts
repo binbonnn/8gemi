@@ -181,7 +181,7 @@ export class KataMatch {
       const win = r.skor[this.seat] > r.skor[this.opp];
       if (r.kata) this.kata = r.kata;
       this.d.fx.sandiEnd(win, r.skor);
-      this.d.fx.sfx(win ? 'win' : r.skor.host === r.skor.guest ? 'correct' : 'lose');
+     
     } else this.d.fx.sfx('correct');
     this.ch();
   }
@@ -250,7 +250,7 @@ export class KataMatch {
     const bintang = K.rankStars(total, KATA_N), kata = gagal ? KATA_N - 1 : KATA_N;
     this.coopRes = { total, gagal, bintang, kata };
     this.d.fx.coopEnd(bintang, total, kata);
-    this.d.fx.sfx(bintang >= 2 ? 'win' : 'lose');
+   
     this.ch();
   }
   /** Pratinjau ketikan untuk pasangan: dibatasi 150 ms, dengan kirim susulan agar teks terakhir selalu sampai. */

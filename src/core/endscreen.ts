@@ -78,7 +78,7 @@ export async function endScreen(o: EndOpts): Promise<QoModal | null> {
   const ins = o.unit === 'ms' ? insightMs(o.boardKey, o.cand, rows) : insightScore(o.boardKey, o.cand, rows);
   if (guest || !o.save) ins.details = ins.details.filter((d) => d.icon !== '💾');
   const good = !lost && (o.insight === false || ins.qualifies);
-  audio[good ? 'win' : 'lose']();
+  audio.finish(!lost && (o.insight === false || ins.qualifies) ? 'win' : 'lose');
   if (good) qoConfetti();
   // Papan penuh dan hasil di bawah peringkat terakhir: tombol simpan tidak ada gunanya.
   const useless = o.insight !== false && rows.length >= BOARD_MAX && !ins.qualifies;

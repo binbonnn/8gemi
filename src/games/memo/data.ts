@@ -15,7 +15,7 @@ export const ACH: Achievement[] = [
   { id: 'comeback', icon: '🔥', name: 'Comeback', desc: 'Selesaikan sesi setelah kehilangan 2 stability point.', test: (x) => x.s.type === 'standard' && !!x.s.done && (x.s.livesLost || 0) >= 2 },
   { id: 'combo10', icon: '⚡', name: 'Combo 10', desc: 'Capai combo 10 jawaban benar beruntun.', test: (x) => (x.s.bestCombo || 0) >= 10 },
   { id: 'expert', icon: '🧠', name: 'Expert Clear', desc: 'Selesaikan sesi standar tingkat Expert.', test: (x) => x.s.type === 'standard' && x.s.diff === 'expert' && !!x.s.done },
-  { id: 'marathon', icon: '🏃', name: 'Marathon', desc: 'Selesaikan sesi 30 ronde.', test: (x) => x.s.type === 'standard' && !!x.s.done && (x.s.plannedRounds || 0) >= 30 },
+  { id: 'marathon', icon: '🏃', name: 'Marathon', desc: 'Selesaikan sesi 15 ronde.', test: (x) => x.s.type === 'standard' && !!x.s.done && (x.s.plannedRounds || 0) >= 15 },
   { id: 'allmodes', icon: '🗺️', name: 'Penjelajah', desc: 'Mainkan keenam mode inti sedikitnya sekali.', test: (x) => (Core.MODES as string[]).every((m) => (x.counters.modes[m] || 0) > 0) },
   { id: 'daily', icon: '📅', name: 'Rutin Harian', desc: 'Selesaikan sebuah Daily Challenge.', test: (x) => x.s.type === 'daily' && !!x.s.done },
   { id: 'mindcore', icon: '🛠️', name: 'Mindcore Breaker', desc: 'Taklukkan Boss Experiment.', test: (x) => x.s.type === 'boss' && !!x.s.done },

@@ -51,8 +51,8 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await p.waitForTimeout(500);
   ok('solo: tanpa scroll di layar mobile (tombol terlihat)', await p.evaluate(() => { const b = document.querySelector('.lobby-sheet [data-start="standard"]').getBoundingClientRect(); return b.bottom <= window.innerHeight && b.top >= 0; }));
   await p.click('[data-mode="sequence"]'); ok('pilih jenis → aria-pressed', (await p.locator('[data-mode="sequence"]').getAttribute('aria-pressed')) === 'true');
-  await p.click('[data-diff="hard"]'); await p.click('[data-rounds="30"]');
-  ok('pilihan tersimpan di tempat (lembar tidak tertutup)', (await p.locator('.lobby-sheet').count()) === 1 && (await p.locator('[data-diff="hard"]').getAttribute('aria-pressed')) === 'true' && (await p.locator('[data-rounds="30"]').getAttribute('aria-pressed')) === 'true');
+  await p.click('[data-diff="hard"]'); await p.click('[data-rounds="15"]');
+  ok('pilihan tersimpan di tempat (lembar tidak tertutup)', (await p.locator('.lobby-sheet').count()) === 1 && (await p.locator('[data-diff="hard"]').getAttribute('aria-pressed')) === 'true' && (await p.locator('[data-rounds="15"]').getAttribute('aria-pressed')) === 'true');
   await p.click('[data-mode="snapshot"]'); await p.click('[data-diff="normal"]'); await p.click('[data-rounds="10"]');
   await p.keyboard.press('Escape');
   await p.click('[data-lobby="duel"]'); await p.click('[data-lobby="create"]');

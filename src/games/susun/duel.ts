@@ -254,7 +254,7 @@ class DuelCtl {
     if (m.layar === 'final') {
       const aku = m.skor[m.seat], lawan = m.skor[m.opp], iw = aku > lawan, draw = aku === lawan;
       this.dm.show({
-        sig: `final:${aku}:${lawan}:${m.peerGone}`, title: '⚔️ Hasil Duel',
+        sig: `final:${aku}:${lawan}:${m.peerGone}`, title: '⚔️ Hasil Duel', finish: draw ? 'draw' : iw ? 'win' : 'lose',
         body: resultBody(draw ? '🤝 Seri!' : iw ? '🏆 Kamu Menang!' : '😅 Kamu Kalah', iw, resultCard(me.avatar, me.name, 'Kamu', `${aku} poin`, iw), resultCard('👤', this.who(m.opp), 'Lawan', `${lawan} poin`, !iw && !draw)),
         footer: `${again}${lobi}`
       });
@@ -262,7 +262,7 @@ class DuelCtl {
     }
     const r = m.coopRes!, b = r.bintang;
     this.dm.show({
-      sig: `hasil:${r.skorTotal}:${b}:${m.peerGone}`, title: '🤝 Hasil Co-op',
+      sig: `hasil:${r.skorTotal}:${b}:${m.peerGone}`, title: '🤝 Hasil Co-op', finish: b >= 2 ? 'win' : 'lose',
       body: `<div class="duel-winner-banner is-win" aria-label="${b} dari 3 bintang">${'★'.repeat(b)}${'☆'.repeat(3 - b)}</div>
         <p>Skor gabungan <strong>${r.skorTotal}</strong> · ${r.kata} kata · kontribusimu ${r.skor[m.seat]}</p><p class="tiny muted">Kata terpanjang: ${esc(r.terpanjang.toUpperCase())}</p>`,
       footer: `${again}${lobi}`

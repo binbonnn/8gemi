@@ -241,6 +241,7 @@ class DuelCtl {
       this.dm.show({
         sig: `sandi:${r.ronde}:${r.final}:${r.skor.host}:${r.skor.guest}`,
         title: r.final ? '⚔️ Hasil Duel' : `⚔️ Ronde ${r.ronde}`,
+        finish: r.final ? (draw ? 'draw' : iw ? 'win' : 'lose') : undefined,
         body: resultBody(banner, iw && !draw, resultCard(me.avatar, me.name, 'Kamu', `${r.skor[m.seat]} poin`, iw && !draw), resultCard('👤', this.who(m.opp), 'Pasangan', `${r.skor[m.opp]} poin`, !iw && !draw))
           + (r.final && r.kata ? `<p class="ka-answer">${esc(r.kata.toUpperCase())}</p>` : '<p class="muted">Kata rahasia dibuka setelah ronde terakhir.</p>'),
         footer: r.final ? `${btn('🔁 Main Lagi', 'data-ka="rematch"', 'success')}${btn('🏠 Lobi', 'data-ka="home"')}`
@@ -250,7 +251,7 @@ class DuelCtl {
     }
     const r = m.coopRes!;
     this.dm.show({
-      sig: `coop:${r.total}:${r.bintang}`, title: '🤝 Hasil Co-op',
+      sig: `coop:${r.total}:${r.bintang}`, title: '🤝 Hasil Co-op', finish: r.bintang >= 2 ? 'win' : 'lose',
       body: `<div class="duel-winner-banner is-win" aria-label="${r.bintang} dari 3 bintang">${'★'.repeat(r.bintang)}${'☆'.repeat(3 - r.bintang)}</div><p>Total ${r.total} percobaan untuk 3 kata.${r.gagal ? ' Ada kata yang tidak selesai.' : ''}</p>`,
       footer: `${btn('🔁 Main Lagi', 'data-ka="rematch"', 'success')}${btn('🏠 Lobi', 'data-ka="home"')}`
     });

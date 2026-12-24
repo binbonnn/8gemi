@@ -860,7 +860,7 @@ function totalRounds(cfg: any) {
 
 
 export {
-  DIFFS, DIFF_INFO, MODES, MODE_INFO, MODIFIERS, SHAPES, COLORS, SEQ_SYMS, DIGITS, ACTIONS, MIRROR, MIRROR_PAIRS, ECHO_PADS, ECHO_TIMBRES,
+  DIFFS, DIFF_INFO, MODES, MODE_INFO, MODIFIERS, SHAPES, COLORS, SEQ_SYMS, DIGITS, ACTIONS, MIRROR, MIRROR_PAIRS, ECHO_PADS, ECHO_TIMBRES, ITEMS,
   KIND_TITLES, SCORE_CFG, BOSS_PHASES, P,
   makeRng, hashSeed, generateRound, validate, solve, scoreRound, comboMult, planRound, totalRounds, dateKey,
   shapeById, colorById, objName, objKey, kindsFor, modifiersFor, compatible

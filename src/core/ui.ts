@@ -1,3 +1,4 @@
+import { audio } from './audio';
 import { esc, reducedMotion } from './util';
 
 /* ---------- Toast ---------- */
@@ -105,8 +106,8 @@ export function countdown(host: HTMLElement, o: { from?: number; hint?: string; 
     const end = (ok: boolean) => { if (timer) clearInterval(timer); document.removeEventListener('keydown', onKey, true); el.remove(); resolve(ok); };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); end(true); } };
     const step = () => {
-      if (n <= 0) { num.textContent = o.finalLabel ?? 'Mulai!'; setTimeout(() => end(true), reducedMotion() ? 0 : 350); if (timer) clearInterval(timer); return; }
-      num.textContent = String(n--);
+      if (n <= 0) { audio.countGo(); num.textContent = o.finalLabel ?? 'Mulai!'; setTimeout(() => end(true), reducedMotion() ? 0 : 350); if (timer) clearInterval(timer); return; }
+      audio.countTick(); num.textContent = String(n--);
     };
     if (skip) {
       el.addEventListener('click', () => end(true));

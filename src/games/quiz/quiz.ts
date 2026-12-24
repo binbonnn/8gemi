@@ -813,7 +813,7 @@ async function endModal(cfg: QuizConfig, c: Ctl, count: number, cand: BoardRow, 
   const ins = o.insight(rows);
   const guest = !store.isRegistered();
   if (guest) ins.details = ins.details.filter((d) => d.icon !== '💾');
-  audio[ins.qualifies ? 'win' : 'lose']();
+  audio.finish(ins.qualifies ? 'win' : 'lose');
   if (ins.qualifies) qoConfetti();
   // Papan penuh dan hasil di bawah peringkat terakhir: menyimpan tidak ada gunanya.
   const useless = rows.length >= BOARD_MAX && !ins.qualifies;
