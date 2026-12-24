@@ -15,6 +15,14 @@ const SLOT_KEYS: Record<string, string[]> = {
 };
 const ROOM_KEYS = ['count', 'questions', 'status', 'createdAt', 'startAtMillis', 'winner', 'rematch', 'host', 'guest'];
 const INT = ['progress', 'mistakes', 'correct', 'burned', 'hints', 'penaltySec', 'accuracy'];
+/* Firestore asli menolak array di dalam array dan nilai undefined. */
+function checkValue(v: unknown, path: string, inArray = false): void {
+  if (v === undefined) throw Object.assign(new Error('invalid-argument: undefined di ' + path), { code: 'invalid-argument' });
+  if (Array.isArray(v)) {
+    if (inArray) throw Object.assign(new Error('invalid-argument: nested array di ' + path), { code: 'invalid-argument' });
+    v.forEach((x, i) => checkValue(x, `${path}[${i}]`, true));
+  } else if (v && Object.getPrototypeOf(v) === Object.prototype) for (const [k, x] of Object.entries(v)) checkValue(x, `${path}.${k}`);
+}
 const deny = () => Object.assign(new Error('permission-denied (fake rules)'), { code: 'permission-denied' });
 
 function checkRoom(coll: string, d: Obj): void {
@@ -92,7 +100,7 @@ function checkKata(path: string, d: Obj, existed: Obj | undefined): void {
     if (!/^(Misi harian|Latihan bebas|Ekspedisi( · [0-5]\/5 sektor)?|latihan)$/.test(d.mode)) throw deny();
     const eks = /^Ekspedisi/.test(d.mode);
     if (!isInt(d.score, 0, eks ? 2000 : 200) || !isInt(d.percobaan, 0, eks ? 5 : 7) || !isInt(d.panjang, 0, 6) || typeof d.menang !== 'boolean') throw deny();
-  } else if (seg[0] === 'kata_rooms') {
+  } else if (seg[0] === 'kata_duels') {
     const K_ROOM = ['v', 'code', 'status', 'mode', 'seed', 'round', 'cards', 'messages', 'result', 'winner', 'host', 'guest', 'createdAt', 'updatedAt', 'leftBy', 'game', 'phase', 'epoch', 'ronde', 'secret', 'papan', 'skor', 'selesai', 'giliran', 'deadlineMs', 'usul', 'reaksi', 'hasil', 'diam', 'kataList'];
     if (!hasOnly(d, K_ROOM) || !['sandi', 'coop'].includes(d.mode) || d.game !== 'kata') throw deny();
     if (!['lobby', 'ready', 'play', 'finished'].includes(d.phase) || !Number.isInteger(d.epoch) || !isInt(d.ronde, 0, 99)) throw deny();
@@ -118,7 +126,7 @@ function checkSusun(path: string, d: Obj, existed: Obj | undefined): void {
     if (!/^(Latihan Bebas|Tantangan Harian( · [0-9]{8})?|Kampanye( · Level [0-9]{1,2})?|Kata Panjang|Race Unik|Co-op Bersama|latihan)$/.test(d.mode)) throw deny();
     const dua = /^(Race Unik|Co-op Bersama)$/.test(d.mode);
     if (!isInt(d.score, 0, dua ? 10000 : 5000) || !isInt(d.kata, 0, 500) || !isInt(d.bintang, 0, 3)) throw deny();
-  } else if (seg[0] === 'susun_rooms') {
+  } else if (seg[0] === 'susun_duels') {
     const S_ROOM = ['v', 'code', 'status', 'mode', 'seed', 'round', 'cards', 'messages', 'result', 'winner', 'host', 'guest', 'createdAt', 'updatedAt', 'leftBy', 'game', 'phase', 'epoch', 'ronde', 'rak', 'kataKunci', 'emasJadwal', 'jadwal', 'mulaiMs', 'durasiMs', 'skor', 'progres', 'beber', 'kata', 'selesai', 'hasil', 'joker', 'diam', 'reaksi', 'deadlineMs'];
     if (!hasOnly(d, S_ROOM) || !['race', 'coop'].includes(d.mode) || d.game !== 'susun') throw deny();
     if (!['lobby', 'ready', 'play', 'beber', 'finished'].includes(d.phase) || !Number.isInteger(d.epoch) || !isInt(d.ronde, 0, 99)) throw deny();
@@ -152,6 +160,7 @@ export const setDoc = (ref: { path: string }, data: Obj) => locked(() => _setDoc
 export const updateDoc = (ref: { path: string }, u: Obj) => locked(() => _updateDoc(ref, u));
 async function _setDoc(ref: { path: string }, data: Obj) {
   const coll = ref.path.split('/')[0]!;
+  checkValue(data, ref.path);
   const copy = JSON.parse(JSON.stringify(data));
   checkRoom(coll, copy);
   if (coll.startsWith('memo_')) checkMemo(ref.path, copy, read(ref.path));
@@ -164,6 +173,7 @@ async function _setDoc(ref: { path: string }, data: Obj) {
 async function _updateDoc(ref: { path: string }, updates: Obj) {
   const cur = read(ref.path);
   if (!cur) throw Object.assign(new Error('not-found'), { code: 'not-found' });
+  checkValue(updates, ref.path);
   const next: Obj = JSON.parse(JSON.stringify(cur));
   for (const [k, v] of Object.entries(updates)) {
     const parts = k.split('.');

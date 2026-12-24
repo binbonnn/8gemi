@@ -51,6 +51,8 @@ export const audio = {
   countTick() { tone(440, 0.22, { type: 'square', gain: 0.22 }); tone(440, 0.22, { type: 'sine', gain: 0.6 }); },
   /** "Mulai!": bip satu oktaf lebih tinggi, lebih panjang, dengan akor. */
   countGo() { tone(880, 0.6, { type: 'square', gain: 0.2 }); [880, 1109, 1319].forEach((f) => tone(f, 0.65, { type: 'sine', gain: 0.4 })); },
+  /** Skor berhasil tersimpan: dua lonceng naik ("ting-ting!"). */
+  saved() { tone(988, 0.12, { type: 'triangle', gain: 0.5 }); later(110, () => { tone(1319, 0.45, { type: 'triangle', gain: 0.5 }); tone(2637, 0.3, { gain: 0.12 }); }); },
   /** Akhir permainan, dibunyikan bersamaan dengan modal hasil. */
   finish(r: 'win' | 'lose' | 'draw') {
     const brass = (at: number, f: number, dur: number, endFreq?: number) => later(at, () => { tone(f, dur, { type: 'sawtooth', gain: 0.12, endFreq }); tone(f, dur, { type: 'triangle', gain: 0.34, endFreq }); });

@@ -12,7 +12,7 @@ import { lbBind, lbHtml } from './leaderboard';
 import { qoModal } from '../games/quiz/qo';
 
 export const DUEL_GAMES: Record<string, string> = {
-  multiply: 'Perkalian 1–10', knowledge: 'Pengetahuan Dasar', advmath: 'Perkalian Lanjutan', memo: 'Memo Mayhem', refleks: 'Reaksi', kata: 'Katakunci', susun: 'Susun Kata'
+  multiply: 'Perkalian 1–10', knowledge: 'Pengetahuan Dasar', advmath: 'Perkalian Lanjutan', memo: 'Memo Mayhem', refleks: 'Reaksi', kata: 'Katakunci', susun: 'Susun Kata', piksel: 'Piksel Prix'
 };
 
 export interface Champ extends BoardRow { per: Record<string, number> }

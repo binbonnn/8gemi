@@ -12,7 +12,7 @@ import type { SusunHost } from './host';
 
 /* Duel online Susun Kata: tampilan + pengendali jaringan di atas SusunMatch (match.ts) dan MsgRoom (engine/net.ts). */
 
-const COLL = 'susun_rooms';
+const COLL = 'susun_duels';
 const NAME: Record<SMode, string> = { race: 'Race Unik', coop: 'Co-op Bersama' };
 const bound = new WeakSet<AbortController>();
 const active = new WeakMap<AbortController, DuelCtl>();

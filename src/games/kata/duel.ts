@@ -12,7 +12,7 @@ import type { KataHost } from './host';
 
 /* Duel online Tebak Kata: tampilan + pengendali jaringan di atas KataMatch (match.ts) dan MsgRoom (engine/net.ts). */
 
-const COLL = 'kata_rooms';
+const COLL = 'kata_duels';
 const NAME: Record<KMode, string> = { sandi: 'Balapan Sandi', coop: 'Co-op Bergantian' };
 const bound = new WeakSet<AbortController>();
 const active = new WeakMap<AbortController, DuelCtl>();

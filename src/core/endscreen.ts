@@ -102,7 +102,7 @@ export async function endScreen(o: EndOpts): Promise<QoModal | null> {
     const pr = store.profile();
     sv.disabled = true; sv.textContent = 'Menyimpan...';
     const res = await o.save(pr.name, pr.avatar).catch((): SaveResult => ({ ok: false, reason: 'Gagal menyimpan. Coba lagi.' }));
-    if (res.ok) { saved = true; sv.textContent = '✅ Tersimpan'; qoToast('success', 'Skor tersimpan di papan global 🎉'); }
+    if (res.ok) { saved = true; sv.textContent = '✅ Tersimpan'; qoToast('success', 'Skor tersimpan di papan global 🎉'); audio.saved(); }
     else if (res.skipped) { saved = true; sv.textContent = 'Tidak tersimpan'; qoToast('danger', res.reason); }
     else { sv.disabled = false; sv.textContent = label; qoToast('danger', res.reason); }
   };

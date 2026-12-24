@@ -1,3 +1,4 @@
+import { audio } from '../../core/audio';
 import { qoToast } from './qo';
 import { gameLogo } from '../../core/gamelogo';
 import { boardNote } from '../../core/leaderboard';
@@ -43,7 +44,7 @@ export async function fillBoard(host: HTMLElement, cfg: QuizConfig, key: string,
 
 /** Perbaikan audit: kegagalan unggah skor tidak lagi diam-diam. */
 export function reportSave(res: SaveResult): void {
-  if (res.ok) { qoToast('success', 'Skor tersimpan di papan global 🎉'); return; }
+  if (res.ok) { qoToast('success', 'Skor tersimpan di papan global 🎉'); audio.saved(); return; }
   qoToast('danger', res.reason);
 }
 

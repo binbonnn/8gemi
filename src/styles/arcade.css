@@ -298,6 +298,11 @@ body:has(.pk-drive) .orbs { display: none; }
 
 .game-shell:has([data-lobby-root]) > .game-bar { display: none; }
 .lobby-sheet .qo-layer { z-index: 1050; }
+/* Indikator online di kanan judul lobi utama. */
+.hub__title { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; }
+.net-pill { display: inline-flex; align-items: center; gap: .5em; padding: .375em .75em; border: 1px solid rgba(40,52,100,.14); border-radius: 999px; background: rgba(255,255,255,.7); color: var(--muted); font-size: .875rem; white-space: nowrap; }
+/* Pesan (mis. gagal membuat room) harus tampil di atas lembar & modal. */
+body #toasts { z-index: 1200; }
 .qo .note { margin: .75rem 0; }
 [data-lb] .leaderboard-tabs { flex-wrap: wrap; max-width: 100%; } [data-lb] .leaderboard-tab { flex: 1 1 auto; min-height: 2.75rem; }
 .lobby-sheet .btn-close { width: 1.75rem; height: 1.75rem; padding: .5rem; } .lobby-sheet .chip, .lobby-sheet .su-toggle { min-width: 2.75rem; min-height: 2.75rem; }

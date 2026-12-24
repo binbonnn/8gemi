@@ -1,0 +1,16 @@
+    // ===== Duel 1v1 game 4–8: TEMPEL di dalam "match /databases/{database}/documents { ... }" =====
+    // Hanya MENAMBAH izin (rules Firestore digabung dengan OR); aturan lama tidak perlu diubah.
+    // Room duel: memo_duels, refleks_duels, kata_duels, susun_duels, piksel_duels.
+    match /{coll}/{code} {
+      allow read, create, update: if request.auth != null
+        && coll in ['memo_duels', 'refleks_duels', 'kata_duels', 'susun_duels', 'piksel_duels'];
+    }
+    // Kemenangan duel (satu dokumen per nama; wins hanya boleh naik 1). Dibaca papan "Duel" dan "Juara Duel".
+    match /{coll}/{name} {
+      allow read: if coll in ['refleks_duel_wins', 'kata_duel_wins', 'susun_duel_wins', 'piksel_duel_wins'];
+      allow create: if coll in ['refleks_duel_wins', 'kata_duel_wins', 'susun_duel_wins', 'piksel_duel_wins']
+        && request.auth != null && request.resource.data.uid == request.auth.uid && request.resource.data.wins == 1;
+      allow update: if coll in ['refleks_duel_wins', 'kata_duel_wins', 'susun_duel_wins', 'piksel_duel_wins']
+        && request.auth != null && resource.data.uid == request.auth.uid && request.resource.data.uid == resource.data.uid
+        && request.resource.data.name == resource.data.name && request.resource.data.wins == resource.data.wins + 1;
+    }

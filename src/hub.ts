@@ -85,7 +85,8 @@ export const hubRoute: Route = (() => {
         host.innerHTML = `
         <div class="wrap hub">
           <header class="hub__head">
-            <div><p class="kicker">Game Hub</p><h1>Pilih permainan</h1></div>
+            <div class="hub__title"><div><p class="kicker">Game Hub</p><h1>Pilih permainan</h1></div>
+              <span class="net-pill" role="status"><span class="dot dot--${st.phase}" aria-hidden="true"></span> ${st.phase === 'online' ? 'Online' : st.phase === 'connecting' ? 'Menghubungkan…' : 'Offline'}</span></div>
             <div class="hub__tools">
               <button class="btn btn--ghost" type="button" data-sound aria-pressed="${store.settings().sound}" aria-label="Suara">${store.settings().sound ? '🔊 Suara' : '🔇 Senyap'}</button>
               <button class="btn btn--ghost chip" type="button" data-profile><span aria-hidden="true">${esc(p.avatar)}</span> ${esc(p.name)}</button>
@@ -101,7 +102,6 @@ export const hubRoute: Route = (() => {
           <section class="panel"><h2>Aktivitas terakhir</h2>
             ${act.length ? `<ul class="acts">${act.slice(0, 6).map((a) => `<li><span>${esc(GAME_NAME[a.game] ?? a.game)}</span><span>${esc(a.label)}</span><strong>${esc(a.value)}</strong></li>`).join('')}</ul>` : '<p class="empty">Belum ada sesi. Pilih permainan di atas.</p>'}
           </section>
-          <footer class="foot"><span class="dot dot--${st.phase}" aria-hidden="true"></span> ${st.phase === 'online' ? 'Online' : st.phase === 'connecting' ? 'Menghubungkan…' : 'Offline'}</footer>
         </div>`;
         champ.bind(host, () => !!ac && !ac.signal.aborted);
       };

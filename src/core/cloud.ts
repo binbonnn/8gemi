@@ -290,7 +290,7 @@ export async function fetchBoard(key: string): Promise<BoardRow[]> {
 
 /* ---------------- Kemenangan duel (satu dokumen per nama; Rules: wins naik, nama/avatar tetap) ---------------- */
 export const WIN_COLL: Record<string, string> = {
-  multiply: 'multiply_duel_wins', knowledge: 'knowledge_duel_wins', advmath: 'advmath_duel_wins', refleks: 'refleks_duel_wins', kata: 'kata_duel_wins', susun: 'susun_duel_wins'
+  multiply: 'multiply_duel_wins', knowledge: 'knowledge_duel_wins', advmath: 'advmath_duel_wins', refleks: 'refleks_duel_wins', kata: 'kata_duel_wins', susun: 'susun_duel_wins', piksel: 'piksel_duel_wins'
 };
 export const winDocId = (name: string): string => String(name ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'anon';
 

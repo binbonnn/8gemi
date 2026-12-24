@@ -39,14 +39,14 @@ const typeWord = async (p, w) => { await p.keyboard.type(w); await p.keyboard.pr
   await open();
   ok('hub Race tanpa overflow', !(await overflow(A)));
   const code = await lobby();
-  const d0 = await ls(A, 'susun_rooms/' + code);
+  const d0 = await ls(A, 'susun_duels/' + code);
   ok('dokumen room sesuai skema', d0.game === 'susun' && d0.mode === 'race' && d0.v === 1 && d0.phase !== undefined && Number.isInteger(d0.epoch));
   await A.waitForSelector('.su-board', { timeout: 10000 }); await B.waitForSelector('.su-board', { timeout: 10000 });
   const rA = await rack(A), rB = await rack(B);
   ok('rak sama di kedua sisi', rA.join('') === rB.join('') && rA.length === 7, rA.join(''));
   ok('Race: rival box tanpa daftar kata', (await A.locator('.su-rival').count()) === 1);
   ok('Race: tanpa overflow (main)', !(await overflow(A)) && !(await overflow(B)));
-  const v = C.subwordsOf(D, rA).filter((w) => w.length >= 4).sort((x, y) => y.length - x.length), key = (await ls(A, 'susun_rooms/' + code)).kataKunci;
+  const v = C.subwordsOf(D, rA).filter((w) => w.length >= 4).sort((x, y) => y.length - x.length), key = (await ls(A, 'susun_duels/' + code)).kataKunci;
   const pool = v.filter((w) => w !== key);
   const [w0, w1, w2] = [pool[0], pool[1], pool[2]];
   await A.waitForTimeout(1100);

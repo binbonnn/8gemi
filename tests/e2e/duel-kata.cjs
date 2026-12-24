@@ -11,7 +11,7 @@ async function profile(p, name) {
 }
 const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
 const word = async (p, code, type, pick) => { // baca kata dari dokumen room palsu (hanya untuk tes)
-  const d = await ls(p, 'kata_rooms/' + code); const ms = (d.messages || []).filter((m) => m.type === type); return pick(ms.map((m) => m.data));
+  const d = await ls(p, 'kata_duels/' + code); const ms = (d.messages || []).filter((m) => m.type === type); return pick(ms.map((m) => m.data));
 };
 const typeWord = async (p, w) => { await p.keyboard.type(w); await p.keyboard.press('Enter'); };
 const WRONG = ['abadi', 'abaka', 'abang', 'abdul', 'abjad', 'abses'];
@@ -38,7 +38,7 @@ const WRONG = ['abadi', 'abaka', 'abang', 'abdul', 'abjad', 'abses'];
   await A.click('a[data-go="kata"]'); await B.click('a[data-go="kata"]');
   for (const p of [A, B]) await p.waitForSelector('[data-lobby-root]');
   const code = await lobby();
-  const d0 = await ls(A, 'kata_rooms/' + code);
+  const d0 = await ls(A, 'kata_duels/' + code);
   ok('dokumen room sesuai skema', d0.game === 'kata' && d0.mode === 'sandi' && d0.v === 1 && Number.isInteger(d0.epoch) && d0.guest !== undefined);
   await A.waitForSelector('.ka-board--main', { timeout: 8000 }); await B.waitForSelector('.ka-board--main', { timeout: 8000 });
   ok('Sandi: papan lawan kecil tanpa overflow', (await A.locator('.ka-opponent .ka-board--small').count()) === 1 && !(await overflow(A)) && !(await overflow(B)));

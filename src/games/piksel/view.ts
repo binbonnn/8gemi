@@ -1,5 +1,5 @@
 import { gloomWatch, type Gloom } from '../../core/gloom';
-import { fetchBoard } from '../../core/cloud';
+import { fetchBoard, fetchDuelWins } from '../../core/cloud';
 import { router, type Route } from '../../core/router';
 import { MODE_LENGKAP } from '../../core/features';
 import { store } from '../../core/store';
@@ -11,6 +11,7 @@ import { PALET, RENDER, TUNING_BAWAAN, deepCopy, deepMerge, makeCfg, FISIKA, typ
 import * as C from './core';
 import * as T from './tracks';
 import { AKSI, LAP_TOTAL, Sesi, type Aksi } from './sesi';
+import { PikselDuel } from './duel';
 import type { LbOpts } from '../../core/leaderboard';
 import { lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
 import type { BoardRow } from '../../engine/rank';
@@ -105,13 +106,16 @@ function mount(c: Ctl): void {
   let hasil: { jarak: number; waktu: number; tercepat: number; tabrakan: number; lap: number; selesai: boolean; baru: boolean; rekorDitolak: boolean } | null = null;
   const touchIds: Partial<Record<Aksi, number | null>> = {};
   let debugOpener: Element | null = null;
+  let duel: PikselDuel | null = null;
+  let adu = false; // balapan yang sedang berjalan adalah duel
+  let tundaTimer: ReturnType<typeof setTimeout> | null = null;
 
   const $ = <E extends Element = HTMLElement>(sel: string): E | null => host.querySelector<E>(sel);
   const $$ = <E extends Element = HTMLElement>(sel: string): E[] => Array.from(host.querySelectorAll<E>(sel));
   const on = <K extends keyof WindowEventMap>(t: Window, type: K, fn: (e: WindowEventMap[K]) => void): void => t.addEventListener(type, fn, { signal });
 
   const guard = (aktif: boolean): void => {
-    if (aktif) router.setGuard({ title: 'Keluar dari Piksel Prix?', body: 'Balapan ini akan dihentikan. Pilihan sirkuit dan setelan F2 tetap tersimpan.', confirmLabel: 'Keluar', onAbort: () => stopLoop() });
+    if (aktif) router.setGuard({ title: 'Keluar dari Piksel Prix?', body: 'Balapan ini akan dihentikan. Pilihan sirkuit dan setelan F2 tetap tersimpan.', confirmLabel: 'Keluar', onAbort: () => { duel?.destroy(); duel = null; stopLoop() } });
     else router.clearGuard();
   };
 
@@ -159,11 +163,14 @@ function mount(c: Ctl): void {
     const lb: LbOpts = {
       title: 'Pembalap tercepat', hint: 'Waktu tercepat per sirkuit.',
       tabs: T.DAFTAR.map((d) => ({ key: d.id, label: d.nama, fetch: () => fetchBoard('piksel:' + d.id) })),
+      duel: { key: '__duel', label: 'Duel', fetch: () => fetchDuelWins('piksel') },
       value: (r) => detik(r.timeMs ?? 0), sub: (r) => (r.mistakes ? `${r.mistakes} tabrakan` : 'tanpa tabrakan')
     };
     const rules = { title: '📋 Aturan Balapan', html: `<ul><li>Selesaikan ${LAP_TOTAL} lap secepat mungkin dan lewati semua checkpoint berurutan.</li><li>Peringkat dihitung dari waktu tercepat per sirkuit. Makin singkat makin bagus.</li><li>Menabrak dinding memperlambat mobil dan tercatat sebagai tabrakan.</li></ul>` };
     const help = { title: 'Cara Bermain', html: `<ol><li>Tekan Main Solo, pilih sirkuit, lalu Mulai.</li><li>Keyboard: W/↑ gas, S/↓ rem, A/D belok, Spasi drift, Shift nitro.</li><li>Layar sentuh: belok di kiri, Rem/Drift/Nitro di kanan.</li></ol>` };
     lobbyOpts = {
+      duelCreate: () => ({ title: 'Pilih Sirkuit', list: true, html: T.DAFTAR.filter((d) => d.id !== 'latihan').map((d) => `<button type="button" class="count-option-button" data-pk="duel-buat" data-track="${esc(d.id)}"><span class="count-option-text"><strong>${esc(d.nama)}</strong><small>${LAP_TOTAL} lap</small></span></button>`).join('') }),
+      duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode 5 karakter dari lawan.', html: `<label class="su-formlabel" for="pkKode">Kode room<input id="pkKode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AB12C"></label><button class="btn btn--primary" type="button" data-pk="duel-gabung">Gabung</button>` }),
       gameId: 'piksel', title: 'Piksel Prix', desc: `Selesaikan ${LAP_TOTAL} lap secepat mungkin.`, lb, rules, help,
       solo: () => ({ title: 'Pilih Sirkuit', html: `<div class="pk-track-list">${kartu}</div>
         <div class="row pk-hero__actions"><button class="btn btn--primary btn--lg" type="button" data-pk="drive">${L ? 'Mulai balapan' : 'Mulai'}</button>${L ? '<button class="btn" type="button" data-pk="latihan">Latihan A1</button>' : ''}</div>` }),
@@ -181,11 +188,11 @@ function mount(c: Ctl): void {
       <canvas class="pk-canvas" data-pk-canvas width="${RENDER.lebar}" height="${RENDER.tinggi}" aria-label="Sirkuit Piksel Prix" tabindex="0"></canvas>
       <div class="pk-hud" aria-hidden="true"><span class="pk-hud__item pk-hud__item--track"><b data-pk-nama>${esc(s.track.nama)}</b></span>
         ${s.latihan ? '' : `<span class="pk-hud__item">Lap <b data-pk-lap>1/${LAP_TOTAL}</b></span>`}
-        <span class="pk-hud__item">Kecepatan <b data-pk-speed>0</b> px/s</span><span class="pk-hud__item">Lapangan <b data-pk-surface>Aspal</b></span><span class="pk-hud__item">Waktu <b data-pk-time>0.0</b> s</span></div>
+        ${adu ? '<span class="pk-hud__item">Lawan <b data-pk-lawan>—</b></span>' : ''}<span class="pk-hud__item">Kecepatan <b data-pk-speed>0</b> px/s</span><span class="pk-hud__item">Lapangan <b data-pk-surface>Aspal</b></span><span class="pk-hud__item">Waktu <b data-pk-time>0.0</b> s</span></div>
       <div class="pk-nitro"><span>Nitro</span><div class="pk-nitro__track"><i data-pk-nitro></i></div></div>
       <div class="pk-meter" data-pk-meter>FPS —</div>
       <div class="pk-pause" data-pk-pause hidden><strong>Dijeda</strong><span>Tekan P atau tombol Lanjut.</span><button class="btn btn--primary" type="button" data-pk="jeda">Lanjut</button></div></div>
-      <div class="pk-toolbar"><button class="btn btn--ghost" type="button" data-pk="jeda">Jeda (P)</button><button class="btn btn--ghost" type="button" data-pk="reset">Reset (R)</button>${MODE_LENGKAP ? '<button class="btn btn--ghost" type="button" data-pk="debug">Setelan (F2)</button>' : ''}<button class="btn btn--ghost" type="button" data-pk="selesai">${s.latihan ? 'Selesai uji' : 'Hentikan balapan'}</button></div>
+      <div class="pk-toolbar">${adu ? '' : '<button class="btn btn--ghost" type="button" data-pk="jeda">Jeda (P)</button>'}<button class="btn btn--ghost" type="button" data-pk="reset">Reset (R)</button>${MODE_LENGKAP && !adu ? '<button class="btn btn--ghost" type="button" data-pk="debug">Setelan (F2)</button>' : ''}<button class="btn btn--ghost" type="button" data-pk="selesai">${adu ? 'Menyerah' : s.latihan ? 'Selesai uji' : 'Hentikan balapan'}</button></div>
       <div class="pk-controls" aria-label="Tombol kemudi"><div class="pk-controls__side"><button class="pk-btn" type="button" data-pk-input="kiri" aria-label="Belok kiri">◀</button><button class="pk-btn" type="button" data-pk-input="kanan" aria-label="Belok kanan">▶</button></div>
         <div class="pk-controls__side">${gas}<button class="pk-btn" type="button" data-pk-input="rem" aria-label="Rem dan mundur">REM</button><button class="pk-btn" type="button" data-pk-input="drift" aria-label="Rem tangan untuk drift">DRIFT</button><button class="pk-btn pk-btn--nitro" type="button" data-pk-input="nitro" aria-label="Nitro">NITRO</button></div></div>
       <p class="pk-hint muted">Lewati checkpoint berurutan untuk menghitung lap; R mengembalikan mobil ke garis terdekat dengan penalti ${s.cfg.fisika.resetPenalti} detik.</p>
@@ -264,7 +271,8 @@ function mount(c: Ctl): void {
   let gl: Gloom | null = null;
   function hud(): void {
     if (!sesi) return;
-    if (!sesi.latihan) gl?.check(sesi.waktuAkhir * 1000);
+    if (!sesi.latihan && !adu) gl?.check(sesi.waktuAkhir * 1000);
+    if (adu) { duel?.progress(sesi.balapan.lap, sesi.waktuAkhir * 1000); const l = $('[data-pk-lawan]'); const t = duel?.lawanText() ?? ''; if (l && l.textContent !== t) l.textContent = t; }
     const set = (sel: string, v: string): void => { const e = $(sel); if (e && e.textContent !== v) e.textContent = v; };
     set('[data-pk-speed]', String(Math.round(C.kecepatan(sesi.mobil))));
     set('[data-pk-surface]', TEKS_PERMUKAAN[sesi.mobil.permukaan] || 'Aspal');
@@ -275,18 +283,19 @@ function mount(c: Ctl): void {
   }
 
   /* ---------- alur ---------- */
-  function startDrive(id?: string): void {
+  function startDrive(id?: string, startAt?: number): void {
+    adu = startAt !== undefined;
     gl?.stop();
     stopLoop();
-    const p = pikselPrefs(), cfg = activeConfig();
+    const p = pikselPrefs(), cfg = adu ? makeCfg() : activeConfig();
     const trackId = id || p.trackId;
-    gl = gloomWatch(() => fetchBoard('piksel:' + trackId), (r) => r.timeMs ?? 0, true);
-    c.cleanups.add(gl.stop);
+    gl = adu ? null : gloomWatch(() => fetchBoard('piksel:' + trackId), (r) => r.timeMs ?? 0, true);
+    if (gl) c.cleanups.add(gl.stop);
     T.resetCache();
-    sesi = new Sesi({ trackId, cfg, mobilId: p.mobil, tuning: p.tuning, gasManual: p.gasManual, halus: !p.reducedMotion });
+    sesi = new Sesi({ trackId, cfg, mobilId: adu ? 'seimbang' : p.mobil, tuning: adu ? TUNING_BAWAAN : p.tuning, gasManual: p.gasManual, halus: !p.reducedMotion });
     layar = 'drive'; jeda = false; hasil = null; fps = 60; fpsFrame = 0; fpsSejak = 0; fpsRendah = 0;
     paint(driveHtml()); fitCanvas(); guard(true); requestLandscape();
-    const ses = sesi, cd = qoCountdown(); cdCancel?.(); cdCancel = cd.cancel;
+    const ses = sesi, cd = qoCountdown(adu ? { startAt } : {}); cdCancel?.(); cdCancel = cd.cancel;
     void cd.done.then((ok) => {
       if (cdCancel === cd.cancel) cdCancel = null;
       if (!ok || ctl0.dead || sesi !== ses || layar !== 'drive') return;
@@ -299,6 +308,11 @@ function mount(c: Ctl): void {
     stopLoop();
     gl?.stop();
     const s = sesi, waktu = s.waktuAkhir, lat = s.latihan;
+    if (adu) {
+      layar = 'result'; jeda = false; releaseLandscape(); paint('');
+      duel?.finish({ ms: Math.round(waktu * 1000), tabrakan: s.waktu.tabrakan, selesai: tuntas });
+      return;
+    }
     const p = pikselPrefs();
     let baru = false, ditolak = false;
     if (!lat && tuntas) {
@@ -331,7 +345,20 @@ function mount(c: Ctl): void {
       again: () => startDrive(s.track.id), home: gotoHome
     }).then((m) => { endModal = m; if (m) c.cleanups.add(() => m.close()); });
   }
-  function gotoHome(): void { stopLoop(); layar = 'home'; jeda = false; guard(false); releaseLandscape(); paint(homeHtml()); }
+  function duelBaru(): PikselDuel {
+    duel?.destroy();
+    return (duel = new PikselDuel({
+      host, addCleanup: (f) => c.cleanups.add(f),
+      race: (track, startAt) => { if (tundaTimer) clearTimeout(tundaTimer); startDrive(track, startAt); },
+      stop: () => { if (layar === 'drive') { stopLoop(); layar = 'result'; paint(''); } guard(false); },
+      home: () => { duel = null; gotoHome(); }
+    }));
+  }
+  async function masukDuel(run: (d: PikselDuel) => Promise<boolean>): Promise<void> {
+    host.querySelector<HTMLElement>('.lobby-sheet [data-lobby-close]')?.click();
+    if (await run(duelBaru())) guard(true);
+  }
+  function gotoHome(): void { adu = false; stopLoop(); layar = 'home'; jeda = false; guard(false); releaseLandscape(); paint(homeHtml()); }
   function toggleJeda(): void {
     if (!sesi || layar !== 'drive') return;
     jeda = !jeda; const l = $('[data-pk-pause]'); if (l) l.hidden = !jeda; if (jeda) clearInputs();
@@ -407,6 +434,8 @@ function mount(c: Ctl): void {
     const el = t.closest<HTMLElement>('[data-pk]'); if (!el) return;
     switch (el.dataset.pk) {
       case 'drive': startDrive(); break;
+      case 'duel-buat': void masukDuel((d) => d.create(el.dataset.track || '')); break;
+      case 'duel-gabung': { const kode = $<HTMLInputElement>('#pkKode')?.value ?? ''; void masukDuel((d) => d.join(kode)); break; }
       case 'ulang': startDrive(sesi?.track.id); break;
       case 'latihan': startDrive('latihan'); break;
       case 'pilih': { const id = el.dataset.track || ''; if (T.DAFTAR.some((d) => d.id === id)) { putPrefs({ trackId: id }); paint(homeHtml()); } break; }
@@ -457,7 +486,7 @@ function mount(c: Ctl): void {
     const tg = e.target as HTMLElement | null;
     if (tg && /^(INPUT|TEXTAREA)$/.test(tg.tagName)) return;
     if (layar !== 'drive' || !sesi) return;
-    if (e.code === 'KeyP') { e.preventDefault(); toggleJeda(); return; }
+    if (e.code === 'KeyP' && !adu) { e.preventDefault(); toggleJeda(); return; }
     if (e.code === 'KeyR') { e.preventDefault(); sesi.reset(true); return; }
     const a = KEYMAP[e.code];
     if (a && !jeda) { e.preventDefault(); sesi.input[a] = true; }
@@ -467,7 +496,7 @@ function mount(c: Ctl): void {
   on(window, 'resize', () => fitCanvas());
   document.addEventListener('visibilitychange', () => {
     if (layar !== 'drive' || !sesi) return;
-    if (document.hidden) { clearInputs(); if (!jeda) toggleJeda(); } else prevT = 0;
+    if (document.hidden) { clearInputs(); if (!jeda && !adu) toggleJeda(); } else prevT = 0;
   }, { signal });
 
   host.innerHTML = shell(homeHtml());
