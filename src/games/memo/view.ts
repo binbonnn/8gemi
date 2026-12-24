@@ -29,7 +29,7 @@ const MODE_STYLE: Record<string, { glyph: string; color: string }> = {
 };
 const DIFF_NAME: Record<string, string> = { easy: 'Mudah', normal: 'Normal', hard: 'Sulit', expert: 'Ahli' };
 const MOD_GLYPH: Record<string, string> = { reverse: '↺', doubleRecall: '⑂', distraction: '✳', falseFamiliarity: '◐', interference: '≈' };
-const ROUNDS = [10, 20, 30];
+const ROUNDS = [5, 10, 30];
 const modeName = (id: string): string => (Core.MODE_INFO as Record<string, { name: string }>)[id]?.name ?? id.toUpperCase();
 const diffLabel = (d: string): string => `${DIFF_NAME[d] ?? d} ×${Number((Core.DIFF_INFO as Record<string, { mult: number }>)[d]?.mult ?? 1).toFixed(1).replace('.', ',')}`;
 const modInfo = (id: string): { name: string; desc: string } => (Core.MODIFIERS as Record<string, { name: string; desc: string }>)[id] ?? { name: id, desc: '' };
@@ -83,6 +83,7 @@ function lobby(c: Ctl): void {
         ...ROUNDS.map((n) => ({ key: 'rounds:' + n, label: n + ' Ronde', group: 'rounds' }))
       ],
       combo: exact,
+      initial: { rounds: 'rounds:10' },
       groupLabels: { mode: 'Jenis tantangan', diff: 'Kesulitan', rounds: 'Jumlah ronde' },
       duel: { key: '__duel', label: 'Duel', fetch: () => fetchMemoDuelWins() },
       value: (r) => `${formatScore(r.score ?? 0)} poin`, sub: (r) => r.meta?.label ?? ''
@@ -99,7 +100,7 @@ function lobby(c: Ctl): void {
         <div class="seg memo-cfg__seg memo-cfg__seg--3" role="group" aria-label="Jumlah ronde">${ROUNDS.map((n) => `<button type="button" class="seg__b${prefs.rounds === n ? ' is-on' : ''}" data-rounds="${n}" aria-pressed="${prefs.rounds === n}">${n}</button>`).join('')}</div></section>
     </div>
     <div class="row memo-cfg__go">${act === 'start'
-      ? '<button class="btn btn--primary btn--lg" type="button" data-start="standard">Main Solo</button>'
+      ? '<button class="btn btn--primary btn--lg" type="button" data-start="standard">Mulai</button>'
       : `<button class="btn btn--primary btn--lg" type="button" data-duel-create ${cloudEnabled() && !guest ? '' : 'disabled'}>Buat Room</button>`}</div>`;
   const o: LobbyOpts = {
     gameId: 'memo', title: 'Memo Mayhem', desc: 'Ingat polanya, lalu ulangi atau kenali.',
@@ -107,8 +108,8 @@ function lobby(c: Ctl): void {
     lb: memoLb(),
     rules: { title: 'Aturan permainan', html: `<ul><li>Skor ronde: dasar 100 × kesulitan × kombo, ditambah bonus kecepatan dan bonus sempurna.</li><li>Solo: 3 nyawa dan 3 petunjuk.</li><li>Duel 1v1: dua pemain mendapat ronde yang sama, tanpa petunjuk dan tanpa nyawa. Skor tertinggi menang.</li></ul>` },
     help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jenis tantangan, kesulitan, dan jumlah ronde.</li><li>Perhatikan pola yang ditampilkan, lalu ulangi atau kenali sesuai tantangan.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
-    solo: () => ({ title: 'Main Solo', hint: 'Pilih tantangan, kesulitan, dan jumlah ronde.', html: configPanels('start'), wide: true }),
-    duelCreate: () => ({ title: 'Buat Room', hint: 'Lawan mendapat ronde yang sama.', html: configPanels('create'), wide: true }),
+    solo: () => ({ title: 'Pilih Tantangan', html: configPanels('start'), wide: true }),
+    duelCreate: () => ({ title: 'Pilih Tantangan', html: configPanels('create'), wide: true }),
     duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode room dari lawan.', html: `<label class="su-formlabel" for="mmKode">Kode room<input id="mmKode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"${cloudEnabled() && !guest ? '' : ' disabled'}></label><div class="su-actions"><button class="btn btn--primary" type="button" data-duel-join ${cloudEnabled() && !guest ? '' : 'disabled'}>Gabung</button></div>${guest ? '<p class="note" role="note">Buat profil di Beranda dulu untuk bermain duel online.</p>' : ''}` })
   };
   c.host.innerHTML = shell(lobbyHtml(o));
@@ -275,7 +276,7 @@ function play(c: Ctl, run: MemoRun, style: Style, duel?: MemoDuelCtx): void {
       <section class="panel memo-hud" aria-label="Status sesi">
         <div class="row"><span class="badge">${esc(tag)}</span><span class="badge" style="--mc:${ms.color}">${ms.glyph} ${esc(modeName(r.mode))}</span><span class="badge">${esc(diffLabel(r.diff))}</span></div>
         <div class="stats stats--grid">
-          <div class="stat"><span>Ronde</span><strong>${run.roundIndex + 1}${run.finiteRounds ? ` / ${run.totalRounds}` : ''}</strong></div>
+          <div class="stat"><span>Ronde</span><strong>${run.roundIndex + 1}${run.finiteRounds ? `/${run.totalRounds}` : ''}</strong></div>
           <div class="stat"><span>Skor</span><strong data-score>${formatScore(run.score)}</strong></div>
           <div class="stat"><span>Kombo</span><strong data-combo>${run.combo}×</strong></div>
           ${run.lives !== Infinity ? `<div class="stat"><span>Nyawa</span><strong data-lives>${run.lives}</strong></div>` : ''}
@@ -617,7 +618,7 @@ function transitionHtml(r: Round, step: string): string {
 }
 function recallHtml(r: Round, run: MemoRun): string {
   const rc = r.recall; const inp = run.input;
-  const h = `<div class="memo-head"><p class="kicker">Fase jawab · ${esc(r.title ?? modeName(r.mode))}</p><h2>${esc(r.prompt)}</h2><p class="tiny muted">Waktu terus berjalan. Jawab dengan teliti.</p></div>`;
+  const h = `<div class="memo-head"><p class="kicker">Fase jawab · ${esc(r.title ?? modeName(r.mode))}</p><h2>${esc(r.prompt)}</h2></div>`;
   let body = '';
   if (rc.type === 'choice') {
     body = `<div class="memo-choices is-c${Number(rc.cols ?? 2)}">${(rc.options ?? []).map((o, i) => {
@@ -712,6 +713,7 @@ function finishRun(c: Ctl, run: MemoRun, style: Style, status: SessionStatus): v
     extra: s.practice ? '<p class="tiny muted">Latihan tidak masuk papan atau profil.</p>' : '',
     boardKey: 'memo', cand, unit: 'poin', insight: !s.practice, alive: () => !c.dead,
     rows: async () => { const r = await fetchBoard(rkey, BOARD_MAX); return r.ok ? r.rows : []; },
+    quietSave: true,
     save: canSave ? async () => {
       const res = await saveSession(s, { uid: store.profile().uid!, name: store.profile().name, avatar: store.profile().avatar, won: false });
       if (!res.ok) return { ok: false, reason: res.reason };

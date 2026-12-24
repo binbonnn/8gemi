@@ -6,7 +6,7 @@
  */
 import { qoConfetti, qoModal, qoToast, type QoModal } from '../games/quiz/qo';
 import { insightHtml, insightScore, type Insight } from '../games/quiz/insight';
-import { boardConfig, compareEntries, rankFor, type BoardRow } from '../engine/rank';
+import { BOARD_MAX, boardConfig, compareEntries, rankFor, type BoardRow } from '../engine/rank';
 import { fetchBoard, enabled, type SaveResult } from './cloud';
 import { store } from './store';
 import { audio } from './audio';
@@ -26,6 +26,8 @@ export interface EndOpts {
   rows?: () => Promise<BoardRow[]>;
   /** Format selisih nilai untuk insight papan waktu (ms). */
   unit?: 'ms' | 'poin';
+  /** true = bila tombol Simpan disembunyikan (papan penuh), tetap simpan diam-diam (statistik profil). */
+  quietSave?: boolean;
   /** Penyimpan skor. Tanpa ini (atau tanpa profil) tombol Simpan tidak ada. */
   save?: (name: string, avatar: string) => Promise<SaveResult>;
   saveLabel?: string;
@@ -78,7 +80,10 @@ export async function endScreen(o: EndOpts): Promise<QoModal | null> {
   const good = !lost && (o.insight === false || ins.qualifies);
   audio[good ? 'win' : 'lose']();
   if (good) qoConfetti();
-  const canSave = !!o.save && !lost;
+  // Papan penuh dan hasil di bawah peringkat terakhir: tombol simpan tidak ada gunanya.
+  const useless = o.insight !== false && rows.length >= BOARD_MAX && !ins.qualifies;
+  const canSave = !!o.save && !lost && !useless;
+  if (useless && !lost && !guest && o.quietSave) void o.save?.(store.profile().name, store.profile().avatar).catch(() => {});
   const needProfile = guest && canSave && enabled();
   const label = o.saveLabel ?? '💾 Simpan Skor';
   const stats = o.stats.map(([ic, lb, v], i) => `<div class="end-game-stat${i === 0 ? ' end-game-stat-main' : ''}">${ic} ${esc(lb)}: <span>${esc(v)}</span></div>`).join('');

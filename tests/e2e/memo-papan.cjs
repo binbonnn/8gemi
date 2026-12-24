@@ -13,7 +13,7 @@ const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n}
   const row = (n, s) => ({ uid: n, owner: n, name: n, icon: '🦊', score: s, accP: 900, total: 10 });
   await set('memo_boards/std_snapshot_easy_10/entries/a1', row('Ani', 500));
   await set('memo_boards/std_snapshot_easy_10/entries/a2', row('Budi', 300));
-  await set('memo_boards/std_snapshot_easy_20/entries/a3', row('Cici', 700));
+  await set('memo_boards/std_snapshot_easy_30/entries/a3', row('Cici', 700));
   await set('memo_boards/std_sequence_easy_10/entries/a4', row('Dedi', 900));
   await set('memo_boards/std_snapshot_hard_10/entries/a5', row('Euis', 1100));
   await p.goto(URL + '#/memo'); await p.reload(); await p.waitForSelector('.podium .podium-spot');
@@ -23,8 +23,8 @@ const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n}
   const act = async () => p.evaluate(() => [...document.querySelectorAll('[data-lb-tabset] .leaderboard-tabs')].map((r) => r.querySelectorAll('.is-active').length));
   ok('default: tepat 1 aktif per baris', (await act()).join() === '1,1,1', (await act()).join());
   ok('snapshot+Mudah+10 → Ani,Budi', (await names()) === 'Budi,Ani' || (await names()) === 'Ani,Budi', await names());
-  await p.click('[data-lb-tab="rounds:20"]');
-  ok('ganti ronde 20 → Cici saja', (await names()) === 'Cici', await names());
+  await p.click('[data-lb-tab="rounds:30"]');
+  ok('ganti ronde 30 → Cici saja', (await names()) === 'Cici', await names());
   ok('baris lain tetap aktif 1', (await act()).join() === '1,1,1');
   await p.click('[data-lb-tab="rounds:10"]'); await p.click('[data-lb-tab="mode:sequence"]');
   ok('sequence+Mudah+10 → Dedi', (await names()) === 'Dedi', await names());

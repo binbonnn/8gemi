@@ -162,11 +162,11 @@ function mount(c: Ctl): void {
       value: (r) => detik(r.timeMs ?? 0), sub: (r) => (r.mistakes ? `${r.mistakes} tabrakan` : 'tanpa tabrakan')
     };
     const rules = { title: '📋 Aturan Balapan', html: `<ul><li>Selesaikan ${LAP_TOTAL} lap secepat mungkin dan lewati semua checkpoint berurutan.</li><li>Peringkat dihitung dari waktu tercepat per sirkuit. Makin singkat makin bagus.</li><li>Menabrak dinding memperlambat mobil dan tercatat sebagai tabrakan.</li></ul>` };
-    const help = { title: 'Cara Bermain', html: `<ol><li>Tekan Main Solo, pilih sirkuit, lalu Mulai balapan.</li><li>Keyboard: W/↑ gas, S/↓ rem, A/D belok, Spasi drift, Shift nitro.</li><li>Layar sentuh: belok di kiri, Rem/Drift/Nitro di kanan.</li></ol>` };
+    const help = { title: 'Cara Bermain', html: `<ol><li>Tekan Main Solo, pilih sirkuit, lalu Mulai.</li><li>Keyboard: W/↑ gas, S/↓ rem, A/D belok, Spasi drift, Shift nitro.</li><li>Layar sentuh: belok di kiri, Rem/Drift/Nitro di kanan.</li></ol>` };
     lobbyOpts = {
       gameId: 'piksel', title: 'Piksel Prix', desc: `Selesaikan ${LAP_TOTAL} lap secepat mungkin.`, lb, rules, help,
-      solo: () => ({ title: 'Main Solo', hint: 'Pilih sirkuit, lalu mulai.', html: `<div class="pk-track-list">${kartu}</div>
-        <div class="row pk-hero__actions"><button class="btn btn--primary btn--lg" type="button" data-pk="drive">${L ? 'Mulai balapan' : 'Main solo'}</button>${L ? '<button class="btn" type="button" data-pk="latihan">Latihan A1</button>' : ''}</div>` }),
+      solo: () => ({ title: 'Pilih Sirkuit', html: `<div class="pk-track-list">${kartu}</div>
+        <div class="row pk-hero__actions"><button class="btn btn--primary btn--lg" type="button" data-pk="drive">${L ? 'Mulai balapan' : 'Mulai'}</button>${L ? '<button class="btn" type="button" data-pk="latihan">Latihan A1</button>' : ''}</div>` }),
       settings: () => { const q = pikselPrefs(); return { title: 'Setting', html: `<button class="btn btn--ghost" type="button" data-pk="gas-manual" aria-pressed="${q.gasManual}">Gas Manual: ${q.gasManual ? 'aktif' : 'mati'}</button>
         ${L ? `<button class="btn" type="button" data-pk="debug">Setelan F2</button>
         <p class="tiny muted"><b>W/↑</b> gas · <b>S/↓</b> rem · <b>A/D</b> belok · <b>Spasi</b> drift · <b>Shift</b> nitro · <b>R</b> reset · <b>P</b> jeda. Di layar sentuh: belok di kiri, Rem/Drift/Nitro di kanan. Gas otomatis <span data-pk-gas-info>${q.gasManual ? 'mati (Gas Manual aktif)' : 'aktif'}</span>.</p>

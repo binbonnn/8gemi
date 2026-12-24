@@ -58,9 +58,9 @@ export function openDuelMenu(cfg: QuizConfig, c: DuelHost, deps: DuelDeps, count
 
 function createPicker(cfg: QuizConfig, c: DuelHost, deps: DuelDeps, count: number, track: Track): void {
   const m = track(qoModal({
-    title: '🆕 Buat Room Duel',
-    body: `<label class="save-record-label">Jumlah Soal</label><div class="count-option-list">${cfg.counts.map((n) =>
-      `<button type="button" class="count-option-button${n === count ? ' is-selected' : ''}" data-count="${n}"><span class="count-option-text"><strong>${n} Soal</strong></span></button>`).join('')}</div>`
+    title: 'Pilih Jumlah', bodyCls: 'count-option-list',
+    body: cfg.counts.map((n) =>
+      `<button type="button" class="count-option-button${n === count ? ' is-selected' : ''}" data-count="${n}"><span class="count-option-text"><strong>${n} Soal</strong></span></button>`).join('')
   }));
   m.el.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-count]'); if (!b) return;

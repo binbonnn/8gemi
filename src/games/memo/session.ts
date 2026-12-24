@@ -4,6 +4,7 @@ import type { Input, Player, Round, RoundResult, RunCfg, Session, SessionStatus,
 /* Mesin sesi Memo Mayhem: murni (tanpa DOM, tanpa timer). View mengatur fase & waktu,
    mesin ini memegang nyawa, kombo, skor, hint, dan ringkasan sesi. Aturan = game-memo.js asli. */
 
+export const RECALL_SCALE = 0.6;
 export type Style = 'practice' | 'standard' | 'daily' | 'endless' | 'boss' | 'duel';
 export interface CfgOpts { mode?: string; diff?: string; rounds?: number; seed?: string; mods?: string[] }
 
@@ -72,6 +73,8 @@ export class MemoRun {
       round = Core.generateRound({ ...plan, recent: this.recent }) as Round;
       round.phase = plan.phase;
       round.phaseTitle = plan.phaseTitle;
+      // Waktu menjawab dipangkas; ronde preset (duel) sudah dipangkas saat dibuat.
+      round.recallMs = Math.round(round.recallMs * RECALL_SCALE);
     }
     this.recent.push(round.kind);
     if (this.recent.length > 4) this.recent.shift();

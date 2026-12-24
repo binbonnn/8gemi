@@ -1,3 +1,4 @@
+import { BOARD_MAX } from '../../engine/rank';
 import { gloomWatch, LATE_FRACTION } from '../../core/gloom';
 import { gameLogo } from '../../core/gamelogo';
 import { router, type Route } from '../../core/router';
@@ -255,7 +256,7 @@ function dashboard(cfg: QuizConfig, c: Ctl, count: number): void {
     if (t.closest('[data-solo]')) {
       if (cfg.counts.length === 1) { void start(cfg, c, 1); return; }
       const m2 = layer(c, qoModal({
-        title: '🎯 Pilih Jumlah Soal', bodyCls: 'count-option-list',
+        title: 'Pilih Jumlah', bodyCls: 'count-option-list',
         body: cfg.counts.map((n) => `<button type="button" class="count-option-button" data-pick="${n}"><span class="count-option-text"><strong>${n} Soal</strong></span></button>`).join('')
       }));
       m2.el.addEventListener('click', (ev) => {
@@ -814,11 +815,13 @@ async function endModal(cfg: QuizConfig, c: Ctl, count: number, cand: BoardRow, 
   if (guest) ins.details = ins.details.filter((d) => d.icon !== '💾');
   audio[ins.qualifies ? 'win' : 'lose']();
   if (ins.qualifies) qoConfetti();
+  // Papan penuh dan hasil di bawah peringkat terakhir: menyimpan tidak ada gunanya.
+  const useless = rows.length >= BOARD_MAX && !ins.qualifies;
   let saved = false;
   const m = layer(c, qoModal({
     title: o.title, static: true, closeButton: false, bodyCls: 'text-center', footerCls: 'flex-wrap justify-content-center gap-2',
-    body: `${o.stats}${insightHtml(ins)}${guest && enabled() ? '<p class="tiny muted" data-profile-note>Belum punya profil. Buat profil dulu supaya skormu bisa disimpan ke papan global.</p>' : ''}`,
-    footer: `${guest ? (enabled() ? '<button type="button" class="btn-playful btn-playful-success" data-profile>👤 Buat Profil &amp; Simpan Skor</button>' : '') : `<button type="button" class="btn-playful btn-playful-success" data-save>${o.saveLabel}</button>`}
+    body: `${o.stats}${insightHtml(ins)}${guest && enabled() && !useless ? '<p class="tiny muted" data-profile-note>Belum punya profil. Buat profil dulu supaya skormu bisa disimpan ke papan global.</p>' : ''}`,
+    footer: `${useless ? '' : guest ? (enabled() ? '<button type="button" class="btn-playful btn-playful-success" data-profile>👤 Buat Profil &amp; Simpan Skor</button>' : '') : `<button type="button" class="btn-playful btn-playful-success" data-save>${o.saveLabel}</button>`}
       <button type="button" class="btn-playful btn-playful-secondary" data-again>🔁 Main Lagi</button>
       <button type="button" class="btn-playful btn-playful-outline" data-dash>🏠 Dashboard</button>`
   }));

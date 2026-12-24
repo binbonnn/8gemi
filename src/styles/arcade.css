@@ -627,3 +627,76 @@ html.is-gloom[data-theme="piksel"] body::after { -webkit-backdrop-filter: none; 
 .qo.qo-layer .modal-header { gap: .75rem; align-items: center; }
 .qo.qo-layer .modal-header .modal-title { flex: 1 1 auto; min-width: 0; }
 .qo.qo-layer .modal-header .btn-close { flex: 0 0 auto; margin: 0 0 0 auto; }
+
+/* ===== Memo: layar bermain selalu satu layar ===== */
+.game-shell.memo-shell:has(.memo-stage) { box-sizing: border-box; height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: .375rem; padding-block: .375rem calc(.375rem + var(--safe-b)); }
+.memo-shell:has(.memo-stage) > * { flex: 0 0 auto; min-width: 0; margin: 0; }
+.memo-shell:has(.memo-stage) .game-bar h1 small { display: none; }
+.memo-shell:has(.memo-stage) .memo-hud { display: grid; gap: .375rem; padding: .5rem; }
+.memo-shell:has(.memo-stage) .memo-hud .row { display: flex; flex-wrap: nowrap; justify-content: center; gap: .25rem; min-width: 0; }
+.memo-shell:has(.memo-stage) .memo-hud .badge { font-size: .6875rem; padding: .15rem .5rem; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.memo-shell:has(.memo-stage) .memo-hud .stats { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .25rem; }
+.memo-shell:has(.memo-stage) .memo-hud .stat { display: grid; justify-items: center; gap: 0; padding: .2rem .125rem; min-width: 0; text-align: center; }
+.memo-shell:has(.memo-stage) .memo-hud .stat span { font-size: .625rem; line-height: 1.2; }
+.memo-shell:has(.memo-stage) .memo-hud .stat strong { font-size: .9375rem; line-height: 1.2; white-space: nowrap; }
+.memo-shell:has(.memo-stage) .memo-hud .bar { height: .3125rem; }
+.memo-shell:has(.memo-stage) .memo-stage { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; gap: .5rem; padding: .625rem; overflow: hidden auto; }
+.memo-shell .memo-stage > * { flex: 0 0 auto; min-width: 0; }
+.memo-shell .memo-stage :is(h2, p) { margin: 0; }
+.memo-shell .memo-head { gap: .125rem; text-align: center; }
+.memo-shell .memo-head h2 { font-size: 1rem; line-height: 1.25; }
+.memo-shell .memo-head .kicker { font-size: .6875rem; margin: 0; }
+.memo-shell .memo-brief, .memo-shell .memo-going, .memo-shell .memo-scan { min-height: 0; }
+/* Grid sel mengisi sisa tinggi, bukan memaksa kotak persegi */
+.memo-shell .memo-stage > .memo-pick { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: .375rem; }
+.memo-shell .memo-stage > .memo-grid, .memo-shell .memo-pick > .memo-grid { flex: 1 1 0; min-height: 0; max-height: 28rem; width: min(100%, 28rem); grid-auto-rows: minmax(0, 1fr); gap: .375rem; }
+.memo-shell .memo-cell { aspect-ratio: auto; min-height: 0; min-width: 0; padding: .125rem; overflow: hidden; }
+.memo-shell .memo-cell .memo-obj b { font-size: clamp(1rem, 5vmin, 2rem); }
+.memo-shell .memo-cell .memo-obj small { font-size: .625rem; line-height: 1.05; }
+.memo-shell .memo-bar { flex: 0 0 auto; flex-wrap: nowrap; justify-content: center; align-items: center; gap: .375rem; }
+.memo-shell .memo-bar .btn { min-height: 2.75rem; padding-block: .25em; }
+.memo-shell .memo-choices { gap: .375rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.memo-shell .memo-choice { min-height: 2.75rem; grid-template-columns: 1rem minmax(0, 1fr); gap: .375rem; padding: .25rem .5rem; font-size: .8125rem; line-height: 1.2; }
+.memo-shell .memo-slots { gap: .25rem; }
+.memo-shell .memo-slot { inline-size: 2.25rem; block-size: 2.25rem; font-size: 1.125rem; }
+.memo-shell .memo-palette { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .375rem; }
+.memo-shell .memo-sym { min-height: 2.75rem; padding: .2rem; align-content: center; }
+.memo-shell .memo-sym span { font-size: 1.25rem; }
+.memo-shell .memo-sym small { font-size: .625rem; line-height: 1.1; }
+.memo-shell .memo-stage .note { font-size: .6875rem; padding: .25rem .5rem; margin: 0; text-align: center; }
+.memo-shell .memo-big { min-height: 6rem; }
+.memo-shell .memo-pads { grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: .375rem; }
+.memo-shell .memo-pad { padding: .375rem .25rem; }
+.memo-shell .memo-pad span { font-size: 1.5rem; }
+.memo-shell .memo-rhythm { gap: .5rem; }
+.memo-shell .memo-pad-big { inline-size: min(55%, 9rem, 24dvh); min-inline-size: 5rem; }
+.memo-shell .memo-facts { gap: .25rem; }
+.memo-shell .memo-fact { padding: .25rem .5rem; gap: 0 .5rem; font-size: .8125rem; line-height: 1.2; }
+.memo-shell .memo-fact small { font-size: .6875rem; }
+.memo-shell .memo-feedback { gap: .25rem; padding-block: 0; }
+.memo-shell .memo-feedback__g { font-size: 2rem; }
+.memo-shell .memo-feedback p { font-size: .8125rem; line-height: 1.35; }
+.memo-shell:has(.memo-stage) .memo-tools { display: flex; justify-content: center; gap: .5rem; }
+.memo-shell:has(.memo-stage) .memo-tools .btn { min-height: 2.75rem; padding-block: .25em; }
+/* HP landscape: status di kiri, arena di kanan */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .game-shell.memo-shell:has(.memo-stage) { display: grid; grid-template-columns: 13rem minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); column-gap: .5rem; }
+  .memo-shell:has(.memo-stage) .game-bar { grid-column: 1; grid-row: 1; }
+  .memo-shell:has(.memo-stage) .memo-hud { grid-column: 1; grid-row: 2; }
+  .memo-shell:has(.memo-stage) .memo-hud .row, .memo-shell:has(.memo-stage) .memo-hud .bar { display: none; }
+  .memo-shell:has(.memo-stage) .memo-hud .stats { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .memo-shell:has(.memo-stage) .memo-tools { grid-column: 1; grid-row: 3; align-self: end; }
+  .memo-shell:has(.memo-stage) .memo-stage { grid-column: 2; grid-row: 1 / span 3; }
+  .memo-shell .memo-palette { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+.memo-shell .memo-facts h3 { margin: 0; font-size: .9375rem; grid-column: 1 / -1; text-align: center; }
+.memo-shell .memo-facts:has(> .memo-fact ~ .memo-fact ~ .memo-fact ~ .memo-fact ~ .memo-fact) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.memo-shell .memo-facts:has(> .memo-fact ~ .memo-fact ~ .memo-fact ~ .memo-fact ~ .memo-fact) > .memo-fact { grid-template-columns: minmax(0, 1fr); align-content: start; overflow-wrap: anywhere; }
+.memo-shell .memo-facts:has(> .memo-fact ~ .memo-fact ~ .memo-fact ~ .memo-fact ~ .memo-fact) > .memo-fact > small { grid-column: 1; }
+.memo-shell .memo-facts > .is-update { grid-column: 1 / -1; }
+.memo-shell .memo-beats i:not(.is-on) { background: rgba(var(--primary-rgb, 80, 30, 80), .25); }
+/* Semua wadah pilihan sebelum bermain: lebar, judul, dan tombol yang sama */
+.qo.qo-layer .modal-dialog:has(.count-option-list), .qo.qo-layer.lobby-sheet .modal-dialog { width: min(calc(100% - 2rem), 22rem); max-width: 22rem; margin-inline: auto; }
+.qo.qo-layer .modal-content:has(.count-option-list) { width: 100%; }
+.qo.qo-layer .modal-body.count-option-list { display: flex; flex-direction: column; gap: .75rem; }
+.qo.qo-layer .count-option-list .count-option-button { min-height: 4rem; width: 100%; margin: 0; }

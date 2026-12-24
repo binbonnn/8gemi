@@ -42,6 +42,8 @@ export interface LbOpts {
   onDetail?: (r: BoardRow) => void;
   /** Mode kombinasi: tiap baris tab (group) dipilih satu-satu; papan = gabungan pilihan semua baris. group → key tab terpilih. */
   combo?: (sel: Record<string, string>) => Promise<BoardRow[]>;
+  /** Pilihan awal per grup untuk papan combo; tanpa ini tab pertama tiap grup. */
+  initial?: Record<string, string>;
   /** Label aksesibilitas per baris tab (group → label). */
   groupLabels?: Record<string, string>;
 }
@@ -50,7 +52,7 @@ const tabBtn = (t: LbTab, on: boolean): string => `<button class="leaderboard-ta
 function tabRows(o: LbOpts): string {
   const groups: LbTab[][] = [];
   for (const t of o.tabs) { const g = groups.find((x) => x[0]!.group === t.group); if (g) g.push(t); else groups.push([t]); }
-  return `<div data-lb-tabset>${groups.map((g) => `<div class="leaderboard-tabs" role="tablist" aria-label="${esc(o.groupLabels?.[g[0]!.group ?? ''] ?? 'Pilih papan')}">${g.map((t) => tabBtn(t, o.combo ? t === g[0] : t === o.tabs[0])).join('')}</div>`).join('')}</div>`;
+  return `<div data-lb-tabset>${groups.map((g) => `<div class="leaderboard-tabs" role="tablist" aria-label="${esc(o.groupLabels?.[g[0]!.group ?? ''] ?? 'Pilih papan')}">${g.map((t) => tabBtn(t, o.combo ? t.key === (o.initial?.[t.group ?? ''] ?? g[0]!.key) : t === o.tabs[0])).join('')}</div>`).join('')}</div>`;
 }
 
 export const lbHtml = (o: LbOpts): string => `<div class="leaderboard-panel" data-lb>
@@ -76,7 +78,7 @@ export function lbBind(host: HTMLElement, o: LbOpts, alive: () => boolean = () =
   const src = root.querySelector<HTMLElement>('[data-lb-src]')!;
   let token = 0, cur: BoardRow[] = [];
   const sel: Record<string, string> = {};
-  if (o.combo) for (const t of o.tabs) if (t.group && !(t.group in sel)) sel[t.group] = t.key;
+  if (o.combo) for (const t of o.tabs) if (t.group && !(t.group in sel)) sel[t.group] = o.initial?.[t.group] ?? t.key;
   const comboTab = (): LbTab => ({ key: 'combo:' + Object.values(sel).join('|'), label: '', fetch: () => o.combo!({ ...sel }) });
   const load = async (key: string): Promise<void> => {
     const my = ++token;
