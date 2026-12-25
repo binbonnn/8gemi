@@ -142,6 +142,39 @@ function checkSusun(path: string, d: Obj, existed: Obj | undefined): void {
   }
 }
 
+/* Tiruan aturan username/akun (BUKAN pengganti Firestore Rules asli). `after` = isi setelah batch. */
+function checkAccount(path: string, d: Obj | undefined, existed: Obj | undefined, after: (p: string) => Obj | undefined): void {
+  const [coll, id] = path.split('/');
+  const me = authUid();
+  if (coll === 'usernames') {
+    if (!d) { if (existed?.uid !== me || after('accounts/' + me)?.usernameLower === id) throw deny(); return; }
+    if (existed || d.uid !== me || !/^[a-z0-9]{3,16}$/.test(id!) || !hasOnly(d, ['uid', 'email', 'createdAt']) || after('accounts/' + me)?.usernameLower !== id) throw deny();
+  } else if (coll === 'accounts') {
+    if (!d || id !== me || !/^[A-Za-z0-9]{3,16}$/.test(d.username) || d.usernameLower !== String(d.username).toLowerCase() || !isStr(d.avatar, 1, 16)) throw deny();
+    if (!hasOnly(d, ['username', 'usernameLower', 'avatar', 'changedAt', 'updatedAt']) || after('usernames/' + d.usernameLower)?.uid !== me) throw deny();
+    if (!existed) { if (d.changedAt !== null) throw deny(); return; }
+    if (d.username === existed.username) { if (d.changedAt !== existed.changedAt) throw deny(); return; }
+    if (existed.changedAt && Date.now() < existed.changedAt + 259200000) throw deny();
+    if (!(Math.abs(Date.now() - d.changedAt) < 10000)) throw deny();
+    if (existed.usernameLower !== d.usernameLower && after('usernames/' + existed.usernameLower)) throw deny();
+  }
+}
+export function writeBatch(_db: unknown) {
+  const ops: Array<{ path: string; kind: 'set' | 'update' | 'delete'; data?: Obj }> = [];
+  return {
+    set(ref: { path: string }, data: Obj) { ops.push({ path: ref.path, kind: 'set', data }); },
+    update(ref: { path: string }, data: Obj) { ops.push({ path: ref.path, kind: 'update', data }); },
+    delete(ref: { path: string }) { ops.push({ path: ref.path, kind: 'delete' }); },
+    commit: () => locked(async () => {
+      const next = new Map<string, Obj | undefined>();
+      for (const o of ops) next.set(o.path, o.kind === 'delete' ? undefined : JSON.parse(JSON.stringify(o.kind === 'update' ? { ...read(o.path), ...o.data } : o.data)));
+      const after = (p: string) => (next.has(p) ? next.get(p) : read(p));
+      for (const [p, d] of next) checkAccount(p, d, read(p), after);
+      for (const [p, d] of next) { if (d) localStorage.setItem(P + p, JSON.stringify(d)); else localStorage.removeItem(P + p); fire(p); }
+    })
+  };
+}
+
 export const getFirestore = (_a: unknown) => ({ fake: true });
 export const collection = (_db: unknown, ...segs: string[]) => ({ path: segs.join('/'), isColl: true });
 export const serverTimestamp = () => Date.now();

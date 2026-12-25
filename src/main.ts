@@ -5,6 +5,7 @@ import { router, ROUTE_LOADERS } from './core/router';
 import { store } from './core/store';
 import { audio } from './core/audio';
 import { loadProfile, restoreAuth } from './core/cloud';
+import { loadAccount, setLegacy } from './core/account';
 import { hubRoute } from './hub';
 import type { GameId } from './games/quiz/config';
 
@@ -51,8 +52,16 @@ void router.start();
 void (async () => {
   try {
     if (!(await restoreAuth())) return;
-    const p = await loadProfile();
-    if (p) { await store.adopt(p); audio.setEnabled(store.settings().sound); }
+    // Rules akun belum terpasang: pertahankan perilaku profil lama agar skor tetap tersimpan.
+    const a = await loadAccount().catch(() => undefined);
+    if (a === undefined) { const p = await loadProfile(); if (p) { await store.adopt(p); audio.setEnabled(store.settings().sound); } return; }
+    if (a) { await store.adopt({ uid: a.uid, name: a.username, avatar: a.avatar, createdAt: Date.now() }); audio.setEnabled(store.settings().sound); return; }
+    const old = await loadProfile();
+    if (old) {
+      setLegacy({ name: old.name, avatar: old.avatar });
+      const { openProfile } = await import('./hub');
+      await openProfile();
+    }
   } catch (e) { console.warn('[boot] pemulihan profil gagal', e); }
 })();
 

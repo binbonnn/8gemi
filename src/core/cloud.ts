@@ -6,6 +6,7 @@ import {
   type Firestore
 } from 'firebase/firestore';
 import { cleanName, errText, withTimeout } from './util';
+import { sumByUid, withCurrentNames } from './names';
 import type { BoardRow } from '../engine/rank';
 
 /* Skema & nama koleksi identik dengan Firestore Rules yang sudah terbit. */
@@ -63,19 +64,22 @@ function mark(ok: boolean, err?: unknown): void {
 
 /* ---------------- Auth ---------------- */
 let authReady: Promise<User | null> | null = null;
+export const getAuthInstance = (): Auth | null => (init() ? auth : null);
+export const authUser = (): User | null => auth?.currentUser ?? null;
+
 export function restoreAuth(): Promise<User | null> {
   if (!init() || !auth) return Promise.resolve(null);
   authReady ??= new Promise<User | null>((resolve) => {
     const off = onAuthStateChanged(auth!, (u) => { off(); resolve(u); }, () => resolve(null));
   });
-  return authReady;
+  // Setelah siap, ikuti pengguna terkini (bisa berganti lewat Masuk/Keluar).
+  return authReady.then(() => auth?.currentUser ?? null);
 }
 export async function ensureAuth(): Promise<User> {
   if (!init() || !auth) throw new Error('Firebase tidak aktif.');
   const existing = await restoreAuth();
   if (existing) return existing;
   const cred = await withTimeout(signInAnonymously(auth), 15000, 'Masuk anonim melebihi 15 detik.');
-  authReady = Promise.resolve(cred.user);
   return cred.user;
 }
 
@@ -232,7 +236,7 @@ async function fetchCat(key: string): Promise<BoardRow[]> {
     const snap = await withTimeout(getDocs(query(collection(db, 'category_boards', key.replace(/:/g, '_'), 'entries'), byScore ? orderBy('score', 'desc') : orderBy('v', 'asc'), limit(byScore ? 100 : BOARD_MAX))), 12000, 'Memuat papan melebihi 12 detik.');
     mark(true);
     const out = snap.docs.map((d) => { const x = d.data(); return { id: d.id, uid: x.uid, name: x.name, avatar: x.avatar, score: x.score ?? 0, timeMs: catTime(key) ? Number(x.timeMs) || 0 : null, kata: x.detail, mistakes: x.detail, date: x.ts ? new Date(Number(x.ts)).toISOString() : undefined } satisfies BoardRow; });
-    return byScore ? out.sort((a, b) => compareEntries(key, a, b)).slice(0, BOARD_MAX) : out;
+    return withCurrentNames(db, byScore ? out.sort((a, b) => compareEntries(key, a, b)).slice(0, BOARD_MAX) : out);
   } catch (e) { mark(false, e); return []; }
 }
 
@@ -276,7 +280,7 @@ export async function fetchBoard(key: string): Promise<BoardRow[]> {
     await ensureAuth();
     const snap = await withTimeout(getDocs(query(collection(db, m.coll), orderBy(q.field, q.dir), limit(q.max))), 12000, 'Memuat papan melebihi 12 detik.');
     mark(true);
-    return snap.docs.map((d) => {
+    return withCurrentNames(db, snap.docs.map((d) => {
       const x = d.data();
       return {
         id: d.id, uid: x.uid, name: x.name, avatar: x.avatar,
@@ -284,7 +288,7 @@ export async function fetchBoard(key: string): Promise<BoardRow[]> {
         mistakes: x.mistakes, hints: x.hints, burned: x.burned, correct: x.correct,
         avg: x.avg, consistency: x.consistency, mode: x.mode, percobaan: x.percobaan, panjang: x.panjang, kata: x.kata, bintang: x.bintang, date: x.ts ? new Date(Number(x.ts)).toISOString() : undefined
       } satisfies BoardRow;
-    });
+    }));
   } catch (e) {
     mark(false, e);
     return [];
@@ -373,8 +377,9 @@ export async function fetchDuelWins(game: string, max = BOARD_MAX): Promise<Boar
   if (!coll || !init() || !db) return [];
   try {
     await ensureAuth();
-    const snap = await withTimeout(getDocs(query(collection(db, coll), orderBy('wins', 'desc'), limit(max))), 12000, 'Memuat papan duel melebihi 12 detik.');
+    const snap = await withTimeout(getDocs(query(collection(db, coll), orderBy('wins', 'desc'), limit(Math.max(max, 50)))), 12000, 'Memuat papan duel melebihi 12 detik.');
     mark(true);
-    return snap.docs.map((d) => { const x = d.data(); return { id: d.id, uid: x.uid, name: x.name, avatar: x.avatar, score: Math.floor(Number(x.wins) || 0) } satisfies BoardRow; });
+    const rows = snap.docs.map((d) => { const x = d.data(); return { id: d.id, uid: x.uid, name: x.name, avatar: x.avatar, score: Math.floor(Number(x.wins) || 0) } satisfies BoardRow; });
+    return withCurrentNames(db, sumByUid(rows, max));
   } catch (e) { mark(false, e); return []; }
 }

@@ -95,6 +95,8 @@ export const store = {
     emit();
     const data = await cloud.loadUserData();
     if (data && state.profile.uid === p.uid) apply(data);
+    // Papan pribadi lama mengikuti nama & avatar terkini.
+    for (const rows of Object.values(state.boards)) for (const r of rows as Array<BoardRow & { uid?: string }>) if (r.uid === p.uid) { r.name = p.name; r.avatar = p.avatar; }
     emit();
   },
 

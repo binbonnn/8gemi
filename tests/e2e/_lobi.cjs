@@ -50,7 +50,18 @@ chromium.launch = async (...a) => {
         };
         for (const m of ['click', 'fill', 'check', 'press']) {
           const o = proto[m];
-          proto[m] = async function (sel, ...r) { await ensure(this, sel); return o.call(this, sel, ...r); };
+          proto[m] = async function (sel, ...r) {
+            await ensure(this, sel);
+            const out = await o.call(this, sel, ...r);
+            // Tes lama hanya mengisi nama: lengkapi password akun baru bila kolomnya ada.
+            if (m === 'fill' && /input\[name="?name"?\]|\.modal input$|\.field input/.test(sel)) {
+              for (const n of ['password', 'password2']) {
+                const pw = this.locator(`.modal input[name="${n}"]`);
+                if ((await pw.count()) && (await pw.isVisible())) await o.call(this, `.modal input[name="${n}"]`, 'rahasia1');
+              }
+            }
+            return out;
+          };
         }
       }
       return p;

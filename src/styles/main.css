@@ -842,3 +842,12 @@ a.card:hover .card__glyph { animation-play-state: paused; }
   #app.is-entering, #app.is-entering .cards > .card { animation: soft-in var(--motion-fast) var(--ease-out) backwards !important; }
   .btn:hover, .opt:hover, a.card:hover { transform: none; }
 }
+
+/* Akun: pilih Buat akun / Masuk, tampilkan password. */
+.acct-modes { display: flex; gap: 0.5rem; }
+.acct-modes .btn { flex: 1; white-space: nowrap; padding-inline: 0.75em; }
+.acct-modes .btn.is-on { outline: 2px solid currentColor; font-weight: 700; }
+.acct-show { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
+.acct-show input { width: 1.25rem; height: 1.25rem; }
+.field[hidden], .avatars[hidden], [data-warn][hidden] { display: none; }
+.field input[readonly] { opacity: 0.6; }

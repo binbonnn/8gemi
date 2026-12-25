@@ -2,6 +2,7 @@ import { BOARD_MAX } from '../../engine/rank';
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { describeError, ensureAuth, getDb } from '../../core/cloud';
 import { withTimeout } from '../../core/util';
+import { withCurrentNames } from '../../core/names';
 import type { BoardRow } from '../../engine/rank';
 import { evalAch, fallbackName, normName, sessionPayload } from './data';
 import type { Session } from './types';
@@ -117,14 +118,14 @@ export async function fetchBoard(bk: string, max = 5): Promise<{ ok: true; rows:
     const snap = await withTimeout(getDocs(query(collection(db, 'memo_boards', bk, 'entries'), orderBy('score', 'desc'), limit(max))), 12000, 'Memuat papan Memo melebihi 12 detik.');
     return {
       ok: true,
-      rows: snap.docs.map((d) => {
+      rows: await withCurrentNames(db, snap.docs.map((d) => {
         const x = d.data() as Record<string, unknown>;
         return {
           id: d.id, uid: String(x.uid ?? ''), name: String(x.name ?? 'Pemain'), avatar: String(x.icon ?? '🦊'),
           score: Number(x.score) || 0, correct: undefined,
           meta: { label: `${Math.round((Number(x.accP) || 0) / 10)}% akurasi` }
         } satisfies BoardRow;
-      })
+      }))
     };
   } catch (e) {
     return { ok: false, reason: describeError(e) };
@@ -198,6 +199,6 @@ export async function fetchMemoDuelWins(max = BOARD_MAX): Promise<BoardRow[]> {
   try {
     await ensureAuth();
     const snap = await withTimeout(getDocs(query(collection(db, 'memo_profiles'), orderBy('st.duelWins', 'desc'), limit(max))), 12000, 'Memuat papan duel Memo melebihi 12 detik.');
-    return snap.docs.map((d) => { const x = d.data() as Record<string, unknown>; const st = (x.st ?? {}) as Record<string, unknown>; return { id: d.id, uid: String(x.uid ?? d.id), name: String(x.name ?? 'Pemain'), avatar: String(x.icon ?? '🦊'), score: Number(st.duelWins) || 0 } satisfies BoardRow; }).filter((r) => (r.score ?? 0) > 0);
+    return withCurrentNames(db, snap.docs.map((d) => { const x = d.data() as Record<string, unknown>; const st = (x.st ?? {}) as Record<string, unknown>; return { id: d.id, uid: String(x.uid ?? d.id), name: String(x.name ?? 'Pemain'), avatar: String(x.icon ?? '🦊'), score: Number(st.duelWins) || 0 } satisfies BoardRow; }).filter((r) => (r.score ?? 0) > 0));
   } catch { return []; }
 }
