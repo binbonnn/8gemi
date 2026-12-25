@@ -418,6 +418,10 @@ button.memo-cell { cursor: pointer; }
 .ka-result, .ka-stats { display: grid; gap: .75rem; }
 .ka-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .ka-actions .btn { min-height: 2.75rem; }
+.ka-rincian { display: grid; gap: .125rem; margin: .75rem 0; text-align: left; font-size: .875rem; }
+.ka-rincian > div { display: flex; justify-content: space-between; gap: .75rem; }
+.ka-rincian dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ka-rincian__total { border-top: 1px solid var(--line, rgba(23,32,54,.16)); padding-top: .25rem; font-weight: 800; }
 .ka-tinjauan__list { display: grid; gap: .375rem; padding-left: 1.25rem; }
 .ka-efisiensi { font-size: .75rem; border: 1px solid currentColor; border-radius: 999px; padding: .0625em .5em; margin-left: .25rem; }
 .ka-hist { display: grid; gap: .375rem; }

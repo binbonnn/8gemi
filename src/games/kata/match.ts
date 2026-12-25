@@ -20,6 +20,8 @@ export interface KFx {
 export interface KDeps {
   bus: Bus; fx: KFx; after(ms: number, fn: () => void): () => void; now(): number;
   pickWords(n: number, salt: string): string[];
+  /** Nilai ronde yang dimenangkan; tanpa ini memakai rumus lama. */
+  skorRonde?(rows: K.Row[], maks: number, ms: number): number;
 }
 export interface KInit { mode: KMode; seat: Seat; epoch: number; code: string; diam: boolean }
 
@@ -145,7 +147,7 @@ export class KataMatch {
     this.playing = false;
     const detik = Math.min(SANDI_MS / 1000, (this.d.now() - this.mulai) / 1000);
     const sisa = Math.max(0, this.maks - this.rows.length);
-    const skor = won ? K.scoreRound(sisa, detik) : 0;
+    const skor = !won ? 0 : this.d.skorRonde ? this.d.skorRonde(this.rows, this.maks, detik * 1000) : K.scoreRound(sisa, detik);
     this.selesai[this.seat] = { skor, detik };
     this.layar = 'wait'; this.cancel?.(); this.cancel = null;
     void this.d.bus.send('selesai', { epoch: this.epoch, ronde: this.ronde, fromSeat: this.seat, skor, detik, menang: won }).catch(() => {});

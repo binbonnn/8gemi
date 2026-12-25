@@ -9,7 +9,8 @@ import { audio } from '../../core/audio';
 import { toast, modal } from '../../core/ui';
 import { copyText, esc } from '../../core/util';
 import * as K from './core';
-import { clockUp } from './render';
+import { clockUp, rincianHTML } from './render';
+import { hitungSkor, skorProyeksi, tinjau } from './skor';
 import * as S from './solo';
 import { loadWords } from './words';
 import { KEY_ROWS, clock, entryHTML, liveHTML, noticeText, gridHTML, kataPrefs, keyboardHTML, progressHTML, putKata, putStats, reviewHTML, shareGrid } from './render';
@@ -84,7 +85,7 @@ function mount(c: Ctl, code?: string): void {
     const o: LobbyOpts = {
       gameId: 'kata', title: 'Katakunci', desc: 'Tebak kata rahasia dari petunjuk warna.',
       note: store.isRegistered() ? undefined : GUEST_NOTE, lb,
-      rules: { title: 'Aturan permainan', html: `<ul><li>Percobaan: 5, 6, atau 7 untuk 4, 5, atau 6 huruf.</li><li>Hijau: huruf benar di tempat benar. Kuning: huruf ada tapi salah tempat. Abu-abu: tidak ada.</li><li>Tebakan harus kata yang ada di daftar. Tebakan tidak valid tidak memakai percobaan.</li><li>Skor solo: 100 + 20 per percobaan tersisa − 1 per detik (0 sampai 200; gagal = 0).</li><li>Peringkat: skor tertinggi per jumlah huruf; skor sama ditentukan waktu tercepat.</li><li>Duel 1v1: tiga ronde.</li></ul>` },
+      rules: { title: 'Aturan permainan', html: `<ul><li>Percobaan: 5, 6, atau 7 untuk 4, 5, atau 6 huruf.</li><li>Hijau: huruf benar di tempat benar. Kuning: huruf ada tapi salah tempat. Abu-abu: tidak ada.</li><li>Tebakan harus kata yang ada di daftar. Tebakan tidak valid tidak memakai percobaan.</li><li>Skor hanya untuk kata yang tertebak: dasar 200, +100 per percobaan tersisa, kecepatan 300 (−2 per detik).</li><li>Ketajaman tebakan (rata-rata): Tajam 200, Cukup 100, Boros 0. Tajam = memangkas minimal 70% kandidat, Boros = di bawah 30%.</li><li>Bonus Konsisten +50: semua petunjuk selalu dipakai. Bonus Bersih +50: tanpa kata di luar daftar.</li><li>Peringkat: skor tertinggi per jumlah huruf; skor sama ditentukan waktu tercepat.</li><li>Duel 1v1: tiga ronde, rumus skor yang sama.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jumlah huruf.</li><li>Ketik tebakan dengan keyboard layar atau keyboard perangkat, lalu Enter.</li><li>Pakai petunjuk warna untuk menebak kata berikutnya.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
       solo: () => ({ title: 'Pilih Jumlah', list: true, html: [4, 5, 6].map((n) => lenBtn('mulai', n)).join('') }),
       duelCreate: () => ({ title: 'Pilih Jumlah', list: true, html: [4, 5, 6].map((n) => lenBtn('buat', n)).join('') }),
@@ -116,12 +117,8 @@ function mount(c: Ctl, code?: string): void {
   }
   /* Skor langsung = nilai yang didapat bila tebakan berikutnya benar; setelah selesai = skor akhir. */
   const waktuKini = (): number => (!g ? 0 : g.playing ? Date.now() - g.mulai : g.lamaMs);
-  function skorKini(): number {
-    if (!g) return 0;
-    const menang = !!g.rows.at(-1)?.status.every((s) => s === 'H'), habis = g.rows.length >= g.maks;
-    if (menang) return K.soloScore(true, g.rows.length, g.maks, g.lamaMs);
-    return habis ? 0 : K.soloScore(true, g.rows.length + 1, g.maks, waktuKini());
-  }
+  const jawaban = (): string[] => W?.jawaban[g?.panjang ?? 5] ?? [];
+  const skorKini = (): number => (g ? skorProyeksi(g.rows, jawaban(), g.maks, waktuKini(), !g.invalid) : 0);
   function tickLive(): void {
     const w = c.host.querySelector('[data-ka-time]'); if (w) w.textContent = clockUp(waktuKini());
     const s = c.host.querySelector('[data-ka-score]'); if (s) s.textContent = String(skorKini());
@@ -215,7 +212,8 @@ function mount(c: Ctl, code?: string): void {
     g.recorded = true; stopTimers(); guard(false);
     setGloom(false);
     const tries = g.rows.length, ms = g.lamaMs;
-    g.review = K.reviewCandidates(g.rows, W.jawaban[g.panjang] ?? []);
+    g.review = tinjau(g.rows, W.jawaban[g.panjang] ?? []);
+    const nilai = hitungSkor(g.rows, W.jawaban[g.panjang] ?? [], g.maks, ms, !g.invalid), skor = nilai.total;
     const today = K.wibDateKey(new Date());
     const r = S.applySolo(kataPrefs().stats, {
       won, tries, maks: g.maks, panjang: g.panjang, ms, today, firstRowAllH: !!g.rows[0]?.status.every((s) => s === 'H'),
@@ -223,16 +221,16 @@ function mount(c: Ctl, code?: string): void {
     });
     putStats(r.stats);
     const label = g.mode === 'harian' ? 'Misi harian' : 'Latihan bebas';
-    store.addScore(g.mode === 'harian' ? 'kata:daily' : 'kata:solo', { score: r.score, percobaan: tries, panjang: g.panjang, menang: won, meta: { label } });
+    store.addScore(g.mode === 'harian' ? 'kata:daily' : 'kata:solo', { score: skor, percobaan: tries, panjang: g.panjang, menang: won, meta: { label } });
     store.recordActivity({ game: 'kata', label: g.mode === 'harian' ? 'Misi Harian' : 'Latihan Bebas', value: `${won ? 'Selesai' : 'Gagal'} · ${tries} percobaan` });
-    if (g.mode === 'harian' && today === g.harianKey) store.markDaily('kata-' + g.harianKey, r.score);
+    if (g.mode === 'harian' && today === g.harianKey) store.markDaily('kata-' + g.harianKey, skor);
     const gg = g, bKey = 'kata:t:' + gg.panjang;
-    const cand = { timeMs: ms, score: r.score, percobaan: tries, panjang: gg.panjang, meta: { label } };
+    const cand = { timeMs: ms, score: skor, percobaan: tries, panjang: gg.panjang, meta: { label } };
     paint('');
     void endScreen({
       title: won ? '🏁 Selesai!' : '💥 Bahan bakar habis',
-      stats: [['🏆', 'Skor', String(r.score)], ['⏱️', 'Waktu', Math.round(ms / 1000) + ' dtk'], ['🎯', 'Percobaan', tries + '/' + gg.maks]],
-      extra: `<p class="ka-answer">${esc(gg.kata.toUpperCase())}</p><div class="ka-tinjauan">${reviewHTML(gg.review)}</div>`,
+      stats: [['🏆', 'Skor', String(skor)], ['⏱️', 'Waktu', Math.round(ms / 1000) + ' dtk'], ['🎯', 'Percobaan', tries + '/' + gg.maks]],
+      extra: `<p class="ka-answer">${esc(gg.kata.toUpperCase())}</p>${won ? rincianHTML(nilai) : ''}<div class="ka-tinjauan">${reviewHTML(gg.review)}</div>`,
       boardKey: bKey, cand, unit: 'poin', won, alive: () => !c.dead,
       save: won && gg.mode === 'latihan' ? (name, avatar) => store.addScore(bKey, { ...cand, name, avatar }).saved : undefined,
       again: () => startSolo(gg.mode === 'harian' ? 'harian' : 'latihan'), home

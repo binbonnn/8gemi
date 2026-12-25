@@ -63,7 +63,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await p.waitForTimeout(700);
   const rk = await keys(p, 'kata_records/');
   ok('solo: 1 dokumen kata_records', rk.length === 1, String(rk.length));
-  if (rk.length) { const d = await doc(p, rk[0].slice(7)); ok('solo: field & mode sah', d.mode === 'Latihan bebas' && d.panjang === 5 && d.score >= 0 && d.score <= 200 && typeof d.menang === 'boolean', JSON.stringify(d)); }
+  if (rk.length) { const d = await doc(p, rk[0].slice(7)); ok('solo: field & mode sah', d.mode === 'Latihan bebas' && d.panjang === 5 && d.score === 0 && typeof d.menang === 'boolean', JSON.stringify(d)); }
   ok('tanpa penyimpanan data game di localStorage asli aplikasi', await p.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith('fakefs:')).length === 0), await p.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith('fakefs:')).join(',')));
   await p.click('.modal [data-dash]'); await p.waitForSelector('[data-lobby-root]');
   ok('hasil → tombol kembali ke lobi', (await p.locator('.cards').count()) === 0);

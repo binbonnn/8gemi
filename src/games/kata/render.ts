@@ -2,6 +2,7 @@ import { store } from '../../core/store';
 import { esc } from '../../core/util';
 import * as K from './core';
 import { normalizeStats, type Stats } from './solo';
+import { POIN, type Rincian } from './skor';
 
 /* Pembangun HTML bersama (solo + duel). Murni: input → string. */
 
@@ -81,9 +82,14 @@ export const clockUp = (ms: number): string => { const s = Math.max(0, Math.floo
 export const liveHTML = (skor: number, ms: number | null): string =>
   `${ms === null ? '' : `<span class="ka-live"><small>Waktu</small><strong data-ka-time>${clockUp(ms)}</strong></span>`}<span class="ka-live"><small>Skor</small><strong data-ka-score>${skor}</strong></span>`;
 
+export function rincianHTML(r: Rincian): string {
+  const baris: [string, number][] = [['Kata tertebak', r.dasar], ['Sisa percobaan', r.sisa], ['Ketajaman tebakan', r.tajam], ['Kecepatan', r.cepat], ['Bonus Konsisten', r.konsisten], ['Bonus Bersih', r.bersih]];
+  return `<dl class="ka-rincian">${baris.map(([n, v]) => `<div><dt>${n}</dt><dd>+${v}</dd></div>`).join('')}<div class="ka-rincian__total"><dt>Total skor</dt><dd>${r.total}</dd></div></dl>`;
+}
+
 export function reviewHTML(rv: K.Review | null): string {
   if (!rv || !rv.langkah.length) return '<h3>Tinjauan Informasi</h3><p class="tiny muted">Belum ada tebakan untuk ditinjau.</p>';
-  return `<h3>Tinjauan Informasi</h3><p class="tiny muted">Jumlah kata kandidat yang masih mungkin sebelum dan sesudah tiap tebakan.</p><ol class="ka-tinjauan__list">${rv.langkah.map((r) =>
+  return `<h3>Tinjauan Informasi</h3><p class="tiny muted">Jumlah kata kandidat yang masih mungkin sebelum dan sesudah tiap tebakan. Nilai: Tajam ${POIN.tajam.Tajam}, Cukup ${POIN.tajam.Cukup}, Boros ${POIN.tajam.Boros}; dirata-rata saat kata tertebak.</p><ol class="ka-tinjauan__list">${rv.langkah.map((r) =>
     `<li><strong>${esc(r.kata.toUpperCase())}</strong> · ${r.sebelum} → ${r.sesudah} kandidat <span class="ka-efisiensi ka-efisiensi--${r.efisiensi.toLowerCase()}">${r.efisiensi}</span></li>`).join('')}</ol>`;
 }
 

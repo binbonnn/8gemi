@@ -8,6 +8,7 @@ import * as K from './core';
 import * as S from './solo';
 import { EMOJI, clock, entryHTML, liveHTML, noticeText, gridHTML, kataPrefs, keyboardHTML, putKata, putStats } from './render';
 import { KataMatch, type KMode } from './match';
+import { hitungSkor, skorProyeksi } from './skor';
 import type { KataHost } from './host';
 
 /* Duel online Tebak Kata: tampilan + pengendali jaringan di atas KataMatch (match.ts) dan MsgRoom (engine/net.ts). */
@@ -39,7 +40,7 @@ class DuelCtl {
   private left = false; private rematching = false; private pendingSeat: Seat | null = null;
   private iv: ReturnType<typeof setInterval> | null = null;
   private dm: DuelModals;
-  private pesan = ''; private sig = ''; private quiet = false; private unType: (() => void) | null = null;
+  private pesan = ''; private salahRonde = 0; private sig = ''; private quiet = false; private unType: (() => void) | null = null;
 
   constructor(private h: KataHost, private mode: KMode, private panjang = 5) {
     this.dm = new DuelModals(h.host);
@@ -87,11 +88,12 @@ class DuelCtl {
     return out;
   }
   private enter(room: MsgRoom, doc: NetDoc): void {
-    this.destroy(false); this.left = false; this.rematching = false; this.sig = ''; this.quiet = false;
+    this.destroy(false); this.left = false; this.rematching = false; this.sig = ''; this.quiet = false; this.salahRonde = 0; this.pesan = '';
     this.room = room;
     if (doc.mode === 'sandi' || doc.mode === 'coop') this.mode = doc.mode;
     const d = doc as NetDoc & { epoch?: number; diam?: boolean };
     const m = new KataMatch({
+      skorRonde: (rows, maks, ms) => hitungSkor(rows, this.jawaban(rows[0]!.kata.length), maks, ms, this.salahRonde !== this.m?.ronde).total,
       bus: room, after: (ms, fn) => this.h.later(ms, fn), now: () => Date.now(), pickWords: (n, salt) => this.words(n, salt),
       fx: {
         changed: () => this.render(), toast: (k, msg) => toast({ type: k, title: 'Duel', msg }), reaction: (e) => this.float(e), sfx: (n) => this.h.sfx(n),
@@ -119,7 +121,7 @@ class DuelCtl {
     const m = this.m; if (!m || m.layar !== 'play' || !m.isMyTurn) return;
     const w = m.input.toLowerCase();
     const salah = w.length !== m.panjang ? `Belum lengkap: isi ${m.panjang} huruf.` : !K.isValidGuess(w, m.panjang, this.h.words) ? 'Kata tidak ada di daftar.' : '';
-    if (salah) { this.pesan = salah; noticeText(this.h.host, m.input, m.panjang, salah); this.h.sfx('wrong'); return; }
+    if (salah) { if (w.length === m.panjang) this.salahRonde = m.ronde; this.pesan = salah; noticeText(this.h.host, m.input, m.panjang, salah); this.h.sfx('wrong'); return; }
     this.pesan = '';
     this.sig = ''; m.guess(w);
   }
@@ -194,9 +196,10 @@ class DuelCtl {
     const selesai = m.selesai[m.seat];
     if (m.sandiRes) return m.skor[m.seat];
     if (selesai) return m.skor[m.seat] + selesai.skor;
-    const ronde = m.playing && m.rows.length < m.maks ? K.scoreRound(m.maks - m.rows.length - 1, (Date.now() - m.mulai) / 1000) : 0;
+    const ronde = m.playing ? skorProyeksi(m.rows, this.jawaban(m.panjang), m.maks, Date.now() - m.mulai, this.salahRonde !== m.ronde) : 0;
     return m.skor[m.seat] + ronde;
   }
+  private jawaban(n: number): string[] { return this.h.words.jawaban[n] ?? []; }
   private typed(): void {
     const m = this.m; if (!m) return;
     const row = this.h.host.querySelectorAll('.ka-board--main .ka-row')[m.rows.length];
