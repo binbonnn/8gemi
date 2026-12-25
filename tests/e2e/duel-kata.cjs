@@ -64,7 +64,7 @@ const WRONG = ['abadi', 'abaka', 'abang', 'abdul', 'abjad', 'abses'];
   await A.waitForTimeout(800);
   const wins = await keys(A, 'kata_duel_wins/');
   ok('hanya pemenang mencatat kata_duel_wins', wins.length === 1 && (await keys(B, 'kata_duel_wins/')).length === 1, String(wins.length));
-  const w = await ls(A, wins[0].slice(7)); ok('kata_duel_wins: wins=1, nama lawan', w.wins === 1 && w.name === 'Budi', JSON.stringify(w));
+  const w = await ls(A, wins[0].slice(7)); ok('kata_duel_wins: wins=1, atas nama pemenang', w.wins === 1 && w.name === 'Anto', JSON.stringify(w));
   ok('hasil Sandi tanpa overflow', !(await overflow(A)) && !(await overflow(B)));
   // rematch
   await A.click('[data-ka="rematch"]');

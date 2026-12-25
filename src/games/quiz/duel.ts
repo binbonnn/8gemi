@@ -1,3 +1,4 @@
+import { recordDuelWin } from '../../core/duelwin';
 import { router } from '../../core/router';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
@@ -304,7 +305,7 @@ class Duel {
     store.recordActivity({ game: this.cfg.id, label: `Duel online · ${a.name} vs ${b.name}`, value: dnf ? 'Lawan terputus' : win ? `${win.name} menang` : 'Seri' });
     const iWon = side === this.side;
     audio.finish(!side ? 'draw' : iWon ? 'win' : 'lose');
-    if (side && iWon) qoConfetti();
+    if (side && iWon) { qoConfetti(); void recordDuelWin(this.cfg.id); }
     this.result();
   }
 

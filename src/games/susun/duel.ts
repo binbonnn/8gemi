@@ -1,3 +1,4 @@
+import { recordDuelWin } from '../../core/duelwin';
 import { enabled as cloudEnabled } from '../../core/cloud';
 import { store } from '../../core/store';
 import { DuelModals, btn, resultBody, resultCard, roomCodeBlock, spinner } from '../../core/duelui';
@@ -176,7 +177,7 @@ class DuelCtl {
     if (win) r.stats.raceWins += 1;
     putStats(r.stats); this.badges(r.newBadges);
     store.addScore('susun:race', { score: aku, kata, bintang: 0, meta: { label: 'Race Unik' } });
-    if (win) { const doc = this.room?.snapshot(), o = doc ? (m.seat === 'host' ? doc.guest : doc.host) : null; void store.addDuelWin('susun', o?.name || 'Pemain', o?.avatar || '🦊'); }
+    if (win) void recordDuelWin('susun');
     store.recordActivity({ game: 'susun', label: 'Race Unik', value: `${aku}–${lawan}` });
   }
   private endCoop(res: CoopRes, kon: number, kata: number): void {

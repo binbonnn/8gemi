@@ -305,9 +305,11 @@ export async function saveDuelWin(game: string, name: string, avatar: string, ui
   try {
     const user = await ensureAuth();
     if (user.uid !== uid) return { ok: false, reason: 'Identitas pemain tidak cocok dengan sesi login yang aktif.' };
-    const ref = doc(database, coll, winDocId(name));
+    const utama = doc(database, coll, winDocId(name));
     await withTimeout(runTransaction(database, async (tx) => {
-      const s = await tx.get(ref);
+      let ref = utama, s = await tx.get(ref);
+      // Dokumen bernama sama milik uid lain (profil dibuat ulang, atau data lama): pakai dokumen sendiri, rules menolak mengubah milik orang.
+      if (s.exists() && (s.data() as Record<string, unknown>).uid !== uid) { ref = doc(database, coll, winDocId(name) + '_' + uid.slice(-8)); s = await tx.get(ref); }
       const old = s.exists() ? (s.data() as Record<string, unknown>) : null;
       tx.set(ref, {
         name: old ? String(old.name) : cleanName(name, 24) || 'Pemain', avatar: old ? String(old.avatar ?? '') : String(avatar ?? '🦊').slice(0, 16),

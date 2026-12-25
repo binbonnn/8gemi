@@ -1,3 +1,4 @@
+import { invalidateChampions } from '../../core/hubboard';
 import { router } from '../../core/router';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
@@ -239,7 +240,7 @@ class MemoDuel {
       if (!this.mine) { box.innerHTML = '<p class="tiny muted">Sesi tidak tersedia untuk disimpan.</p>'; return; }
       box.innerHTML = '<p class="tiny muted">Menyimpan sesi ke profil Memo…</p>';
       const p = store.profile();
-      void saveSession(this.mine, { uid: p.uid!, name: p.name, avatar: p.avatar, won: iWon }).then((res) => { if (box.isConnected) box.innerHTML = saveHtml(res); });
+      void saveSession(this.mine, { uid: p.uid!, name: p.name, avatar: p.avatar, won: iWon }).then((res) => { if (res.ok && iWon) invalidateChampions(); if (box.isConnected) box.innerHTML = saveHtml(res); });
     };
     upload();
     this.bind((t) => { if (t.closest('[data-exit]')) { this.hideModal(); void router.go('hub'); } });

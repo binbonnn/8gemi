@@ -1,7 +1,6 @@
 /** Duel 1v1 Piksel Prix: sirkuit sama, mobil & setelan bawaan, balapan serentak. Progres lawan tampil di HUD. */
 import { MsgRoom, normalizeCode, CODE_RE, type NetDoc, type Seat } from '../../engine/net';
-import { saveDuelWin } from '../../core/cloud';
-import { store } from '../../core/store';
+import { recordDuelWin } from '../../core/duelwin';
 import { toast } from '../../core/ui';
 import { esc } from '../../core/util';
 import { DuelModals, btn, resultBody, resultCard, roomCodeBlock, spinner } from '../../core/duelui';
@@ -112,8 +111,7 @@ export class PikselDuel {
   private saveWin(): void {
     if (this.won) return;
     this.won = true;
-    const p = store.profile();
-    void saveDuelWin('piksel', p.name, p.avatar, p.uid ?? '').then((r) => { if (!r.ok && !r.skipped) toast({ type: 'warning', title: 'Kemenangan tidak tersimpan', msg: r.reason ?? '' }); });
+    void recordDuelWin('piksel');
   }
 
   private render(): void {

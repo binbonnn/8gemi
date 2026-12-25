@@ -1,4 +1,4 @@
-    // ===== Duel 1v1 game 4–8: TEMPEL di dalam "match /databases/{database}/documents { ... }" =====
+    // ===== Duel 1v1 (room game 4–8 + papan kemenangan game 1–3 dan 5–8): TEMPEL di dalam "match /databases/{database}/documents { ... }" =====
     // Hanya MENAMBAH izin (rules Firestore digabung dengan OR); aturan lama tidak perlu diubah.
     // Room duel: memo_duels, refleks_duels, kata_duels, susun_duels, piksel_duels.
     match /{coll}/{code} {
@@ -7,10 +7,10 @@
     }
     // Kemenangan duel (satu dokumen per nama; wins hanya boleh naik 1). Dibaca papan "Duel" dan "Juara Duel".
     match /{coll}/{name} {
-      allow read: if coll in ['refleks_duel_wins', 'kata_duel_wins', 'susun_duel_wins', 'piksel_duel_wins'];
-      allow create: if coll in ['refleks_duel_wins', 'kata_duel_wins', 'susun_duel_wins', 'piksel_duel_wins']
+      allow read: if coll in ['multiply_duel_wins', 'knowledge_duel_wins', 'advmath_duel_wins', 'refleks_duel_wins', 'kata_duel_wins', 'susun_duel_wins', 'piksel_duel_wins'];
+      allow create: if coll in ['multiply_duel_wins', 'knowledge_duel_wins', 'advmath_duel_wins', 'refleks_duel_wins', 'kata_duel_wins', 'susun_duel_wins', 'piksel_duel_wins']
         && request.auth != null && request.resource.data.uid == request.auth.uid && request.resource.data.wins == 1;
-      allow update: if coll in ['refleks_duel_wins', 'kata_duel_wins', 'susun_duel_wins', 'piksel_duel_wins']
+      allow update: if coll in ['multiply_duel_wins', 'knowledge_duel_wins', 'advmath_duel_wins', 'refleks_duel_wins', 'kata_duel_wins', 'susun_duel_wins', 'piksel_duel_wins']
         && request.auth != null && resource.data.uid == request.auth.uid && request.resource.data.uid == resource.data.uid
         && request.resource.data.name == resource.data.name && request.resource.data.wins == resource.data.wins + 1;
     }

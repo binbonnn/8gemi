@@ -1,3 +1,4 @@
+import { recordDuelWin } from '../../core/duelwin';
 import { audio } from '../../core/audio';
 import { enabled as cloudEnabled } from '../../core/cloud';
 import { store } from '../../core/store';
@@ -53,7 +54,6 @@ class DuelCtl {
   private rematching = false;
   private left = false;
   private tickIv: ReturnType<typeof setInterval> | null = null;
-  private winNote = '';
   private dm: DuelModals;
 
   constructor(private h: DuelHost) {
@@ -110,7 +110,7 @@ class DuelCtl {
   }
 
   private enter(room: MsgRoom, doc: NetDoc): void {
-    this.destroy(false); this.left = false; this.rematching = false; this.winNote = '';
+    this.destroy(false); this.left = false; this.rematching = false;
     this.room = room;
     const seat = room.seat() as Seat;
     try { history.replaceState(history.state, '', '#/refleks?code=' + doc.code); } catch { /* abaikan */ }
@@ -239,7 +239,7 @@ class DuelCtl {
         const won = winner === m.seat;
         const me = store.profile();
         if (won) {
-          void store.addDuelWin('refleks', me.name, me.avatar).then((s) => { self.winNote = s.ok ? 'Kemenangan tercatat di papan duel.' : s.skipped ? '' : `Kemenangan tersimpan lokal. Papan global gagal: ${s.reason}`; const n = document.querySelector('[data-rf-winnote]'); if (n) n.textContent = self.winNote; });
+          void recordDuelWin('refleks');
         }
         const mine = m.seat === 'host' ? m.scores.host : m.scores.guest, theirs = m.seat === 'host' ? m.scores.guest : m.scores.host;
         store.recordActivity({ game: 'refleks', label: 'Duel ' + MODE_INFO[m.mode].name, value: `${mine} – ${theirs}` });
@@ -248,7 +248,7 @@ class DuelCtl {
         const banner = info.wo ? '🏆 Lawan terputus, kamu menang' : winner === 'draw' ? '🤝 Seri' : iw ? '🏆 GG, kamu menang' : `😅 ${self.oppName()} Menang`;
         self.dm.show({
           sig: `final:${m.code}`, title: '⚔️ Hasil Duel', finish: info.wo || iw ? 'win' : winner === 'draw' ? 'draw' : 'lose',
-          body: resultBody(banner, iw, resultCard(me.avatar, me.name, 'Kamu', `${mine} ronde`, iw), resultCard('👤', self.oppName(), 'Lawan', `${theirs} ronde`, !iw && winner !== 'draw')) + '<p class="duel-waiting-text" data-rf-winnote role="status"></p>',
+          body: resultBody(banner, iw, resultCard(me.avatar, me.name, 'Kamu', `${mine} ronde`, iw), resultCard('👤', self.oppName(), 'Lawan', `${theirs} ronde`, !iw && winner !== 'draw')),
           footer: `${btn('🔁 Main Lagi', `data-rf-rematch${info.wo ? ' disabled' : ''}`, 'secondary')}${btn('🏠 Lobi', 'data-rf-leave')}`
         });
       },

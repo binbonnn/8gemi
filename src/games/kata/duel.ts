@@ -1,3 +1,4 @@
+import { recordDuelWin } from '../../core/duelwin';
 import { enabled as cloudEnabled } from '../../core/cloud';
 import { store } from '../../core/store';
 import { DuelModals, btn, resultBody, resultCard, roomCodeBlock, spinner } from '../../core/duelui';
@@ -165,8 +166,7 @@ class DuelCtl {
   private endSandi(win: boolean, skor: Record<Seat, number>): void {
     const st = { ...kataPrefs().stats, badges: [...kataPrefs().stats.badges] }, out: S.BadgeId[] = [];
     if (win) {
-      const doc = this.room?.snapshot(), m = this.m, o = doc && m ? (m.seat === 'host' ? doc.guest : doc.host) : null;
-      void store.addDuelWin('kata', o?.name || 'Pemain', o?.avatar || '🦊');
+      void recordDuelWin('kata');
       st.sandiWins += 1; st.xp += 60;
       if (st.sandiWins >= 3) S.grant(st, 'komandan', out);
       if (K.rankPilot(st.xp) === 'Laksamana Angkasa') S.grant(st, 'laksamana', out);

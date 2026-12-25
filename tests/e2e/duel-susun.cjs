@@ -78,7 +78,7 @@ const typeWord = async (p, w) => { await p.keyboard.type(w); await p.keyboard.pr
   ok('susun_records: 2 dokumen Race Unik (A dan B)', docs.filter((d) => d.mode === 'Race Unik').length === 2 && docs.every((d) => d.score <= 10000), JSON.stringify(docs.map((d) => [d.name, d.score, d.mode])));
   const wins = await keys(A, 'susun_duel_wins/');
   ok('hanya pemenang mencatat susun_duel_wins', wins.length === 1, String(wins.length));
-  const wd = wins.length ? await ls(A, wins[0].slice(7)) : null; ok('susun_duel_wins: wins=1 nama lawan', !!wd && wd.wins === 1 && wd.name === 'Budi', JSON.stringify(wd));
+  const wd = wins.length ? await ls(A, wins[0].slice(7)) : null; ok('susun_duel_wins: wins=1 atas nama pemenang', !!wd && wd.wins === 1 && wd.name === 'Anto', JSON.stringify(wd));
   ok('final tanpa overflow', !(await overflow(A)) && !(await overflow(B)));
   await A.click('[data-su="net-rematch"]');
   await A.waitForSelector('#duelRoomCodeDisplay'); await B.waitForFunction((c) => { const t = document.querySelector('.modal .modal-title')?.textContent || ''; return /Room [A-Z0-9]{5}/.test(t) && !t.includes(c); }, code, { timeout: 10000 });

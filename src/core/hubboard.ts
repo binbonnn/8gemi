@@ -35,6 +35,7 @@ export function mergeWins(byGame: Record<string, BoardRow[]>): Champ[] {
 }
 
 let memo: { t: number; rows: Champ[] } | null = null, inflight: Promise<Champ[]> | null = null;
+export function invalidateChampions(): void { memo = null; }
 /** Dipakai ulang 60 dtk dan dibagi antar-render agar status Firebase tidak memicu pengambilan berulang. */
 export function fetchChampions(): Promise<Champ[]> {
   if (memo && Date.now() - memo.t < 60000) return Promise.resolve(memo.rows);

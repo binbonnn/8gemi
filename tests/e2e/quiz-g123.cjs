@@ -4,6 +4,7 @@ const URL = process.env.URL || 'http://localhost:4181/';
 const log = [], fails = [];
 const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n} ${x}`);
 const room = (p, coll, code) => p.evaluate(([c, k]) => JSON.parse(localStorage.getItem('fakefs:' + c + '/' + k) || 'null'), [coll, code]);
+const wins = (p, coll) => p.evaluate((c) => Object.keys(localStorage).filter((k) => k.startsWith('fakefs:' + c + '/')).map((k) => ({ id: k.split('/')[1], ...JSON.parse(localStorage.getItem(k)) })), coll);
 async function profile(p, name) {
   await p.click('[data-profile].chip'); await p.waitForSelector('.modal input'); await p.fill('.modal input', name);
   await p.click('.modal [data-i="1"]'); await p.waitForFunction((n) => document.querySelector('.chip')?.textContent.includes(n), name);
@@ -116,6 +117,9 @@ async function profile(p, name) {
     const ta = await A.locator('.duel-winner-banner').innerText(), tb = await B.locator('.duel-winner-banner').innerText();
     ok('G1 duel: A (selesai lebih dulu) menang', /kamu menang/.test(ta) && /Anto Menang/i.test(tb), `${ta} | ${tb}`);
     ok('G1 duel: status finished', (await room(A, 'duels', code)).status === 'finished');
+    await A.waitForTimeout(600);
+    const w1 = await wins(A, 'multiply_duel_wins');
+    ok('G1 duel: hanya pemenang tercatat di papan duel', w1.length === 1 && w1[0].name === 'Anto' && w1[0].wins === 1 && (await wins(B, 'multiply_duel_wins')).length === 1, JSON.stringify(w1));
     await A.click('[data-rematch]'); await B.waitForSelector('[data-yes]', { timeout: 8000 });
     ok('rematch: lawan menerima ajakan', /Diajak main lagi/.test(await B.locator('.modal-title').innerText()));
     await B.click('[data-yes]');
@@ -127,7 +131,18 @@ async function profile(p, name) {
     ok('keluar lewat ← memberi konfirmasi lalu ke dashboard', true);
     await B.waitForSelector('[data-opp-banner], .toast-alert, [data-solo]', { timeout: 8000 });
 
-    /* ---- G3 duel */
+    /* ---- G2 duel: A menjawab satu soal benar, B diam; tunggu waktu habis */
+    const c2 = await lobby('knowledge', 'knowledge_duels');
+    await A.waitForSelector('.knowledge-option-btn:not([disabled])', { timeout: 9000 });
+    for (let i = 0; i < 4; i++) { const o = A.locator('.knowledge-option-btn:not([disabled]):not(.is-wrong)').first(); await o.click().catch(() => {}); await A.waitForTimeout(80); if (await A.locator('.knowledge-option-btn.is-correct').count()) break; }
+    await A.waitForSelector('.duel-winner-banner', { timeout: 90000 }); await A.waitForTimeout(800);
+    const w2 = await wins(A, 'knowledge_duel_wins');
+    const juara = (await room(A, 'knowledge_duels', c2)).winner === 'host' ? 'Anto' : 'Budi';
+    ok('G2 duel: pemenang tercatat', w2.length === 1 && w2[0].name === juara && w2[0].wins === 1, juara + ' ' + JSON.stringify(w2));
+    await A.click('[data-dash]'); await B.click('[data-dash]'); await A.waitForSelector('[data-solo]'); await B.waitForSelector('[data-solo]');
+
+    /* ---- G3 duel (dokumen nama yang sama milik uid lain sudah ada) */
+    await A.evaluate(() => localStorage.setItem('fakefs:advmath_duel_wins/anto', JSON.stringify({ name: 'Anto', avatar: '🦊', wins: 4, updatedAt: 1, uid: 'orang-lain' })));
     const c3 = await lobby('advmath', 'advmath_duels', 10);
     await A.waitForSelector('.advmath-option-btn:not([disabled])', { timeout: 9000 }); await B.waitForSelector('.advmath-option-btn:not([disabled])', { timeout: 9000 });
     const q3 = (await room(A, 'advmath_duels', c3)).questions;
@@ -139,7 +154,13 @@ async function profile(p, name) {
     await A.waitForSelector('.duel-winner-banner', { timeout: 12000 });
     const f3 = await room(A, 'advmath_duels', c3);
     ok('G3 duel: A menang (B kena penalti hint)', /kamu menang/.test(await A.locator('.duel-winner-banner').innerText()) && f3.winner === 'host' && f3.guest.penaltySec === 100, `winner=${f3.winner} pen=${f3.guest.penaltySec}`);
+    await A.waitForTimeout(800);
+    const w3 = await wins(A, 'advmath_duel_wins'), lama = w3.find((x) => x.id === 'anto'), baru = w3.find((x) => x.id !== 'anto');
+    ok('G3 duel: dokumen orang lain utuh, pemenang dapat dokumen sendiri', w3.length === 2 && lama.wins === 4 && lama.uid === 'orang-lain' && baru.name === 'Anto' && baru.wins === 1, JSON.stringify(w3));
     await A.click('[data-dash]'); await B.click('[data-dash]'); await A.waitForSelector('[data-solo]'); await B.waitForSelector('[data-solo]');
+    await A.goto(URL); await A.waitForSelector('.hub-champs'); await A.waitForTimeout(1200);
+    ok('lobi utama: Juara Duel memuat pemenang', /Anto/.test(await A.locator('.hub-champs').innerText()));
+    await A.goto(URL + '#/advmath'); await A.waitForSelector('[data-duel]'); await B.goto(URL + '#/advmath'); await B.waitForSelector('[data-duel]');
 
     /* ---- Host batal sebelum lawan masuk */
     await A.click('[data-duel]'); await A.click('[data-duel-create]'); await A.click('.qo-layer [data-count="10"]'); await A.waitForSelector('#duelRoomCodeDisplay');
