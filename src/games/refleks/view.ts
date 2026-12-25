@@ -78,7 +78,7 @@ function mount(c: Ctl, code?: string): void {
     const o: LobbyOpts = {
       gameId: 'refleks', title: 'Reaksi', desc: 'Tekan secepat mungkin. Rata-rata waktu terkecil menang.',
       note: store.isRegistered() ? undefined : GUEST_NOTE, lb,
-      rules: { title: 'Aturan permainan', html: `<ul><li>Soal berjalan otomatis: Sinyal, Bidik, Pilih, Kotak, lalu kembali ke Sinyal sampai semua soal selesai.</li><li>Skor = rata-rata waktu refleks seluruh soal (total waktu dibagi jumlah soal). False start dan tidak menekan mendapat penalti waktu.</li><li>Duel 1v1: lawan memainkan soal yang sama; pemain yang lebih cepat memenangkan soal itu.</li></ul>` },
+      rules: { title: 'Aturan permainan', goal: 'REFLEKS LEBIH CEPAT LEBIH BAIK', html: `<ul><li>Soal berjalan otomatis: Sinyal, Bidik, Pilih, Kotak, lalu kembali ke Sinyal sampai semua soal selesai.</li><li>Skor = rata-rata waktu refleks seluruh soal (total waktu dibagi jumlah soal). False start dan tidak menekan mendapat penalti waktu.</li><li>Duel 1v1: lawan memainkan soal yang sama; pemain yang lebih cepat memenangkan soal itu.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih 8, 16, atau 24 soal.</li><li>Setiap soal menampilkan jenisnya, misalnya REFLEKS SINYAL. Ikuti petunjuk di layar dan tekan secepat mungkin.</li><li>Jangan menekan sebelum waktunya (false start).</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
       solo: () => ({ title: 'Pilih Jumlah', list: true, html: [8, 16, 24].map((n) => nBtn('data-rf-n', n)).join('') }),
       duelCreate: () => ({ title: 'Pilih Jumlah', list: true, html: [8, 16, 24].map((n) => nBtn('data-rf-buat', n)).join('') }),

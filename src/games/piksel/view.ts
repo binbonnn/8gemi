@@ -166,7 +166,7 @@ function mount(c: Ctl): void {
       duel: { key: '__duel', label: 'Duel', fetch: () => fetchDuelWins('piksel') },
       value: (r) => detik(r.timeMs ?? 0), sub: (r) => (r.mistakes ? `${r.mistakes} tabrakan` : 'tanpa tabrakan')
     };
-    const rules = { title: '📋 Aturan Balapan', html: `<ul><li>Selesaikan ${LAP_TOTAL} lap secepat mungkin dan lewati semua checkpoint berurutan.</li><li>Peringkat dihitung dari waktu tercepat per sirkuit. Makin singkat makin bagus.</li><li>Menabrak dinding memperlambat mobil dan tercatat sebagai tabrakan.</li></ul>` };
+    const rules = { title: '📋 Aturan Balapan', goal: 'WAKTU BALAPAN LEBIH SINGKAT LEBIH BAIK', html: `<ul><li>Selesaikan ${LAP_TOTAL} lap secepat mungkin dan lewati semua checkpoint berurutan.</li><li>Peringkat dihitung dari waktu tercepat per sirkuit. Makin singkat makin bagus.</li><li>Menabrak dinding memperlambat mobil dan tercatat sebagai tabrakan.</li></ul>` };
     const help = { title: 'Cara Bermain', html: `<ol><li>Tekan Main Solo, pilih sirkuit, lalu Mulai.</li><li>Keyboard: W/↑ gas, S/↓ rem, A/D belok, Spasi drift, Shift nitro.</li><li>Layar sentuh: belok di kiri, Rem/Drift/Nitro di kanan.</li></ol>` };
     lobbyOpts = {
       duelCreate: () => ({ title: 'Pilih Sirkuit', list: true, html: T.DAFTAR.filter((d) => d.id !== 'latihan').map((d) => `<button type="button" class="count-option-button" data-pk="duel-buat" data-track="${esc(d.id)}"><span class="count-option-text"><strong>${esc(d.nama)}</strong><small>${LAP_TOTAL} lap</small></span></button>`).join('') }),

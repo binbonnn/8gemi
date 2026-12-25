@@ -21,6 +21,8 @@ export interface Sheet { title: string; html: string; hint?: string; /** isi ber
 /** Tombol pilihan gaya Game 3 (count-option-button). `attrs` = atribut data-* untuk penangan game. */
 export const optBtn = (attrs: string, emoji: string, title: string, sub: string, cls = ''): string =>
   `<button type="button" class="count-option-button${cls ? ' ' + cls : ''}" ${attrs}>${emoji ? `<span class="count-option-emoji">${emoji}</span>` : ''}<span class="count-option-text"><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+/** Kalimat penentu peringkat 1, selalu paling atas di panel aturan (tebal, warna utama game). */
+export const ruleGoal = (text: string): string => `<p class="score-rules-goal">${text}</p>`;
 /** Isi panel aturan gaya Game 3: sub-judul, daftar poin, catatan. */
 export const ruleList = (sub: string, items: [string, string, ('loss' | 'hint' | 'win')?][], note = ''): string =>
   `<p class="score-rules-sub">${sub}</p><ul class="score-rules-grid">${items.map(([pts, txt, k]) =>
@@ -37,7 +39,7 @@ export interface LobbyOpts {
   duel?: () => Sheet;
   settings?: () => Sheet;
   /** Panel aturan yang dapat dibuka/ditutup di lobi. */
-  rules?: { title: string; html: string };
+  rules?: { title: string; html: string; goal: string };
   /** Isi lembar tombol ? (Cara Bermain). */
   help?: { title: string; html: string };
   /** Bila ada: Duel 1v1 → Buat Room / Gabung Room. `duelCreate` = panel mode untuk Buat Room. */
@@ -77,7 +79,7 @@ export function lobbyHtml(o: LobbyOpts): string {
       </svg>
     </header>
     ${o.note ? `<p class="note" role="note">${esc(o.note)}</p>` : ''}
-    ${o.rules ? `<details class="score-rules lobby__rules" open><summary class="score-rules-title">${o.rules.title} <span class="score-rules-hint" aria-hidden="true"></span></summary>${ruleHtml(o.rules.html)}</details>` : ''}
+    ${o.rules ? `<details class="score-rules lobby__rules" open><summary class="score-rules-title">${o.rules.title} <span class="score-rules-hint" aria-hidden="true"></span></summary>${ruleGoal(o.rules.goal)}${ruleHtml(o.rules.html)}</details>` : ''}
     ${lbHtml(o.lb)}
     <div class="cta-row">
       <button type="button" class="btn-playful btn-playful-primary btn-start-game" data-lobby="solo">▶️ ${esc(o.soloLabel ?? 'Main Solo')}</button>

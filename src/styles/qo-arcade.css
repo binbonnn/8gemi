@@ -47,6 +47,7 @@ body:has(.qo)::before, body:has(.qo-page)::before { background: var(--bg-main); 
 .qo .score-rules { background: rgba(255,255,255,.72); border: 1px solid var(--edge); border-radius: 24px; box-shadow: var(--sh-soft); color: var(--ink); }
 .qo .score-rule { background: rgba(255,255,255,.55); border: 1px solid var(--edge); border-left-width: 6px; color: var(--ink); }
 .qo .score-rules-title, .qo .score-rules-sub, .qo .score-rules-note, .qo .score-rule-text { color: var(--ink); }
+.qo .score-rules-goal { color: var(--primary); font-weight: 800; font-size: 1rem; line-height: 1.3; text-align: center; margin: .25rem 0 .75rem; }
 .qo .score-rule-points { font-family: 'Fredoka', 'Nunito', sans-serif; font-variant-numeric: tabular-nums; }
 
 /* ---- Layar main ---- */

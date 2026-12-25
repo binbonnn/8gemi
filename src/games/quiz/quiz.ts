@@ -108,8 +108,10 @@ const HELP: Record<GameId, string> = {
     <li>Soal hangus nggak bisa dijawab lagi dan tetap dihitung dalam jumlah soal. Nggak ada penalti tambahan selain yang sudah disebut.</li></ol>`
 };
 
+import { ruleGoal } from '../../core/lobby';
 const RULES_G1 = `<details class="score-rules" open>
   <summary class="score-rules-title">📋 Aturan Waktu <span class="score-rules-hint" aria-hidden="true"></span></summary>
+  ${ruleGoal('WAKTU LEBIH SINGKAT LEBIH BAIK')}
   <p class="score-rules-sub">Peringkat dihitung dari <b>total waktu</b> menyelesaikan semua soal. Makin singkat makin bagus.</p>
   <ul class="score-rules-grid">
     <li class="score-rule"><span class="score-rule-points">⏱️</span><span class="score-rule-text">Waktu <b>paling singkat</b> ada di peringkat teratas</span></li>
@@ -120,6 +122,7 @@ const RULES_G1 = `<details class="score-rules" open>
 
 const RULES_G2 = `<details class="score-rules" open>
   <summary class="score-rules-title">📋 Aturan Skor <span class="score-rules-hint" aria-hidden="true"></span></summary>
+  ${ruleGoal('SKOR LEBIH TINGGI LEBIH BAIK')}
   <ul class="score-rules-grid">
     <li class="score-rule is-gain"><span class="score-rule-points">+1</span><span class="score-rule-text">Benar di <b>klik 1</b></span></li>
     <li class="score-rule is-gain"><span class="score-rule-points">+0,7</span><span class="score-rule-text">Benar di <b>klik 2</b></span></li>
@@ -135,6 +138,7 @@ const RULES_G2 = `<details class="score-rules" open>
 
 const RULES_G3 = `<details class="score-rules" open>
   <summary class="score-rules-title">📋 Aturan Waktu &amp; Penalti <span class="score-rules-hint" aria-hidden="true"></span></summary>
+  ${ruleGoal('TOTAL WAKTU + PENALTI LEBIH KECIL LEBIH BAIK')}
   <p class="score-rules-sub">Peringkat dihitung dari <b>total waktu</b> (waktu aktual + semua penalti). Makin singkat makin bagus.</p>
   <ul class="score-rules-grid">
     <li class="score-rule is-loss"><span class="score-rule-points">+60</span><span class="score-rule-text">Salah <b>ke-1</b></span></li>
