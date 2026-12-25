@@ -30,7 +30,6 @@ const log = [], fails = [];
     await p.click('[data-lobby="solo"]'); await audit('lembar solo'); await p.click('[data-ka="mulai"][data-v="5"]'); await p.waitForSelector('.ka-board');
     await p.keyboard.type('abadi'); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.keyboard.type('abc'); await audit('solo-main');
     await back();
-    await p.click('[data-lobby="settings"]'); await audit('lembar setting'); await p.keyboard.press('Escape');
     await p.click('[data-lobby="help"]'); await audit('lembar bantuan'); await p.keyboard.press('Escape');
     await p.click('details.lobby__rules summary'); await p.click('details.lobby__rules summary'); await audit('rules terbuka'); await p.click('details.lobby__rules summary');
     await p.click('[data-lobby="duel"]'); await audit('lembar duel'); await p.click('[data-lobby="create"]'); await audit('buat room'); await p.keyboard.press('Escape');

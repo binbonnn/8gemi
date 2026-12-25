@@ -41,9 +41,9 @@ export const BOARDS: Record<string, BoardConfig> = {
   'refleks:n:8': { sort: 'time', max: BOARD_MAX, label: 'Reaksi · 8 soal' },
   'refleks:n:16': { sort: 'time', max: BOARD_MAX, label: 'Reaksi · 16 soal' },
   'refleks:n:24': { sort: 'time', max: BOARD_MAX, label: 'Reaksi · 24 soal' },
-  'kata:t:4': { sort: 'time', max: BOARD_MAX, label: 'Katakunci · 4 huruf' },
-  'kata:t:5': { sort: 'time', max: BOARD_MAX, label: 'Katakunci · 5 huruf' },
-  'kata:t:6': { sort: 'time', max: BOARD_MAX, label: 'Katakunci · 6 huruf' },
+  'kata:t:4': { sort: 'score', max: BOARD_MAX, label: 'Katakunci · 4 huruf' },
+  'kata:t:5': { sort: 'score', max: BOARD_MAX, label: 'Katakunci · 5 huruf' },
+  'kata:t:6': { sort: 'score', max: BOARD_MAX, label: 'Katakunci · 6 huruf' },
   memo: { sort: 'score', max: BOARD_MAX, label: 'Memo Mayhem · semua sesi' },
   'memo:daily': { sort: 'score', max: BOARD_MAX, label: 'Memo Mayhem · tantangan harian' },
   'refleks:solo': { sort: 'score', max: BOARD_MAX, label: 'Duel Refleks · solo' },
@@ -97,6 +97,8 @@ export function boardConfig(key: string): BoardConfig {
 export function compareEntries(key: string, a: BoardRow, b: BoardRow): number {
   const c = boardConfig(key);
   if (c.compare) return ORDER[c.compare](a, b);
+  // Katakunci: skor akhir dulu, waktu hanya penentu bila skor sama.
+  if (key.startsWith('kata:t:')) return n(b.score) - n(a.score) || t(a) - t(b);
   return c.sort === 'time' ? t(a) - t(b) : n(b.score) - n(a.score);
 }
 

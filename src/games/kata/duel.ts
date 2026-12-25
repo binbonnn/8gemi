@@ -6,7 +6,7 @@ import { copyText, esc } from '../../core/util';
 import { MsgRoom, CODE_RE, type NetDoc, type Seat } from '../../engine/net';
 import * as K from './core';
 import * as S from './solo';
-import { EMOJI, clock, entryHTML, gridHTML, kataPrefs, keyboardHTML, putKata, putStats } from './render';
+import { EMOJI, clock, entryHTML, liveHTML, noticeText, gridHTML, kataPrefs, keyboardHTML, putKata, putStats } from './render';
 import { KataMatch, type KMode } from './match';
 import type { KataHost } from './host';
 
@@ -39,7 +39,7 @@ class DuelCtl {
   private left = false; private rematching = false; private pendingSeat: Seat | null = null;
   private iv: ReturnType<typeof setInterval> | null = null;
   private dm: DuelModals;
-  private sig = ''; private quiet = false; private unType: (() => void) | null = null;
+  private pesan = ''; private sig = ''; private quiet = false; private unType: (() => void) | null = null;
 
   constructor(private h: KataHost, private mode: KMode, private panjang = 5) {
     this.dm = new DuelModals(h.host);
@@ -105,8 +105,8 @@ class DuelCtl {
     room.on('leave', () => m.onPeerLeft()); room.on('gone', () => m.onPeerLeft());
     room.on('rematch', (x) => this.onRematch(x)); room.on('error', this.netError);
     this.unType = this.h.onType({
-      letter: (ch) => { const mm = this.m; if (!mm || mm.layar !== 'play' || !mm.isMyTurn || mm.input.length >= mm.panjang) return; mm.typing(mm.input + ch.toLowerCase()); this.h.sfx('click'); this.typed(); },
-      back: () => { const mm = this.m; if (!mm || mm.layar !== 'play' || !mm.isMyTurn || !mm.input) return; mm.typing(mm.input.slice(0, -1)); this.typed(); },
+      letter: (ch) => { const mm = this.m; if (!mm || mm.layar !== 'play' || !mm.isMyTurn || mm.input.length >= mm.panjang) return; this.pesan = ''; mm.typing(mm.input + ch.toLowerCase()); this.h.sfx('click'); this.typed(); },
+      back: () => { const mm = this.m; if (!mm || mm.layar !== 'play' || !mm.isMyTurn || !mm.input) return; this.pesan = ''; mm.typing(mm.input.slice(0, -1)); this.typed(); },
       enter: () => this.submit()
     });
     this.iv = setInterval(() => { const q = !!this.m && this.m.layar === 'play' && (this.room?.peerQuietMs() ?? 0) > 20000; if (q !== this.quiet) { this.quiet = q; this.sig = ''; this.render(); } }, 1000);
@@ -118,8 +118,9 @@ class DuelCtl {
   private submit(): void {
     const m = this.m; if (!m || m.layar !== 'play' || !m.isMyTurn) return;
     const w = m.input.toLowerCase();
-    if (w.length !== m.panjang) { toast({ type: 'warning', title: 'Belum lengkap', msg: `Tebakan harus ${m.panjang} huruf.` }); return; }
-    if (!K.isValidGuess(w, m.panjang, this.h.words)) { toast({ type: 'warning', title: 'Kata tidak valid', msg: `“${w.toUpperCase()}” tidak ada dalam daftar tebakan.` }); this.h.sfx('wrong'); return; }
+    const salah = w.length !== m.panjang ? `Belum lengkap: isi ${m.panjang} huruf.` : !K.isValidGuess(w, m.panjang, this.h.words) ? 'Kata tidak ada di daftar.' : '';
+    if (salah) { this.pesan = salah; noticeText(this.h.host, m.input, m.panjang, salah); this.h.sfx('wrong'); return; }
+    this.pesan = '';
     this.sig = ''; m.guess(w);
   }
   private onClick(e: Event): void {
@@ -188,11 +189,20 @@ class DuelCtl {
     this.h.host.appendChild(b); this.h.later(1200, () => b.remove());
   }
   private who(seat: Seat): string { const d = this.room?.snapshot(); const s = d ? d[seat] : null; return s ? `${s.avatar ?? ''} ${s.name}`.trim() : seat === 'host' ? 'Tuan rumah' : 'Tamu'; }
+  /** Balapan Sandi: total skor + nilai ronde ini bila tebakan berikutnya benar. */
+  private skorKini(m: KataMatch): number {
+    const selesai = m.selesai[m.seat];
+    if (m.sandiRes) return m.skor[m.seat];
+    if (selesai) return m.skor[m.seat] + selesai.skor;
+    const ronde = m.playing && m.rows.length < m.maks ? K.scoreRound(m.maks - m.rows.length - 1, (Date.now() - m.mulai) / 1000) : 0;
+    return m.skor[m.seat] + ronde;
+  }
   private typed(): void {
     const m = this.m; if (!m) return;
     const row = this.h.host.querySelectorAll('.ka-board--main .ka-row')[m.rows.length];
     row?.querySelectorAll('.ka-tile__letter').forEach((el, i) => { const ch = m.input.charAt(i); if (el.textContent !== ch) el.textContent = ch; });
     const w = this.h.host.querySelector('.ka-entry__word'); if (w) w.textContent = m.input.toUpperCase();
+    noticeText(this.h.host, m.input, m.panjang, this.pesan);
   }
   private timerText(m: KataMatch): string {
     const left = clock(Math.max(0, m.deadline - Date.now()));
@@ -203,6 +213,7 @@ class DuelCtl {
     const sig = JSON.stringify([m.layar, m.ronde, m.index, m.giliran, m.rows.length, m.oppRows.length, m.usul.length, m.usulKirim, m.ready, m.hasGuest, m.playing, m.sandiRes?.ronde, m.coopRes?.total, this.quiet, m.input.length === 0 ? '' : m.mode === 'coop' && !m.isMyTurn ? '' : 'x']);
     if (sig === this.sig) {
       this.h.host.querySelectorAll('[data-ka-timer]').forEach((el) => { el.textContent = this.timerText(m); });
+      const sk = this.h.host.querySelector('[data-ka-score]'); if (sk) sk.textContent = String(this.skorKini(m));
       const ty = this.h.host.querySelector('[data-ka-opponent-typed]'); if (ty) ty.textContent = m.typed.toUpperCase();
       return;
     }
@@ -261,7 +272,7 @@ class DuelCtl {
   }
   private playHTML(m: KataMatch): string {
     const mine = m.mode === 'coop' ? m.isMyTurn : m.layar === 'play';
-    const head = `<div class="ka-playhead"><div><p class="kicker">${NAME[m.mode]}${m.mode === 'sandi' ? ` · ronde ${m.ronde} dari 3` : ` · kata ${m.index + 1} dari 3`}</p><h2>${m.mode === 'coop' ? (m.isMyTurn ? 'Giliranmu' : 'Giliran pasangan') : 'Balapan sandi'}</h2></div><span class="ka-timer" data-ka-timer>${esc(this.timerText(m))}</span></div>`;
+    const head = `<div class="ka-playhead"><div><p class="kicker">${NAME[m.mode]}${m.mode === 'sandi' ? ` · ronde ${m.ronde} dari 3` : ` · kata ${m.index + 1} dari 3`}</p><h2>${m.mode === 'coop' ? (m.isMyTurn ? 'Giliranmu' : 'Giliran pasangan') : 'Balapan sandi'}</h2></div><div class="ka-playhead__badges">${m.mode === 'sandi' ? liveHTML(this.skorKini(m), null) : ''}<span class="ka-live"><small>Sisa waktu</small><strong class="ka-timer" data-ka-timer>${esc(this.timerText(m))}</strong></span></div></div>`;
     let board = `<div class="ka-board--main">${gridHTML({ rows: m.rows, maks: m.maks, panjang: m.panjang, input: m.isMyTurn || m.mode === 'sandi' ? m.input : '' })}</div>`;
     let side = '';
     if (m.mode === 'sandi') side = `<div class="ka-opponent"><div class="ka-opponent__head"><strong>Papan ${esc(this.who(m.opp))}</strong><span>Orbit Tepat terbanyak: ${m.progress}</span></div>${this.miniBoard(m, m.oppRows, 'Papan lawan, hanya status')}</div>`;
@@ -271,6 +282,6 @@ class DuelCtl {
       if (!m.isMyTurn && !m.diam) side += `<div class="ka-suggest"><label for="kaUsul">Usul kata (maksimal 2, sisa ${2 - m.usulKirim})</label><input id="kaUsul" maxlength="${m.panjang}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done"><button class="btn btn--ghost" type="button" data-ka="usul">Kirim usul</button></div>`;
       if (m.isMyTurn && m.usul.length) side += `<div class="ka-suggest__list">${m.usul.map((u) => `<div class="ka-suggest__item"><strong>${esc(u.kata.toUpperCase())}</strong><button class="btn btn--ghost" type="button" data-ka="terima" data-v="${esc(u.id)}">Terima</button><button class="btn btn--ghost" type="button" data-ka="abaikan" data-v="${esc(u.id)}">Abaikan</button></div>`).join('')}</div>`;
     }
-    return head + board + (mine ? entryHTML(m.input, m.panjang) + keyboardHTML(m.rows, null, false) : '') + side;
+    return head + board + (mine ? entryHTML(m.input, m.panjang, this.pesan) + keyboardHTML(m.rows, null, false) : '') + side;
   }
 }

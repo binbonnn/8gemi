@@ -1,3 +1,4 @@
+import { compareEntries, rankFor } from '../src/engine/rank';
 import { describe, expect, it } from 'vitest';
 import { lbBind, lbHtml, type LbOpts } from '../src/core/leaderboard';
 
@@ -43,5 +44,14 @@ describe('leaderboard', () => {
     const h = mount(base({ tabs: [{ key: 'a', label: 'A', fetch: async () => [{ name: '<img src=x>', score: 1 }] }] }));
     await flush();
     expect(h.querySelector('.lb__body img')).toBeNull();
+  });
+});
+
+describe('papan Katakunci: skor dulu, waktu penentu', () => {
+  const r = (id: string, score: number, timeMs: number) => ({ id, score, timeMs });
+  it('urut skor turun, lalu waktu naik', () => {
+    const rows = [r('cepat-rendah', 100, 5000), r('tinggi-lambat', 180, 40000), r('tinggi-cepat', 180, 30000)];
+    expect([...rows].sort((a, b) => compareEntries('kata:t:5', a, b)).map((x) => x.id)).toEqual(['tinggi-cepat', 'tinggi-lambat', 'cepat-rendah']);
+    expect(rankFor('kata:t:5', r('x', 180, 35000), rows)).toBe(2);
   });
 });

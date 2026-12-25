@@ -21,7 +21,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   ok('lobi: judul Katakunci', /Katakunci/.test(await p.locator('.lobby__title').innerText()));
   ok('lobi: tema kata', (await p.evaluate(() => document.documentElement.dataset.theme)) === 'kata');
   ok('lobi: komponen wajib', (await p.locator('.lobby__desc').count()) === 1 && (await p.locator('[data-lobby="sound"]').count()) === 1 && (await p.locator('[data-lobby="help"]').count()) === 1 && (await p.locator('details.lobby__rules').count()) === 1 && (await p.locator('[data-lobby="solo"]').count()) === 1 && (await p.locator('[data-lobby="duel"]').count()) === 1 && (await p.locator('[data-lb]').count()) === 1);
-  ok('lobi: Setting hanya di Kata/Susun (ada)', (await p.locator('[data-lobby="settings"]').count()) === 1);
+  ok('lobi: tanpa tombol Setting', (await p.locator('[data-lobby="settings"]').count()) === 0);
   ok('lobi: papan SOLO/DUEL + 3 kategori', (await p.locator('[data-lb-mode]').count()) === 2 && (await p.locator('.lb__tab').count()) === 3);
   ok('lobi: tanpa overflow', !(await overflow(p)));
   await p.click('details.lobby__rules summary'); await p.click('details.lobby__rules summary'); ok('rules: terbuka', await p.evaluate(() => document.querySelector('details.lobby__rules').open));
@@ -33,12 +33,6 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await p.click('[data-lobby="duel"]'); ok('duel: Buat Room + Gabung Room', (await p.locator('.lobby-sheet [data-lobby="create"]').count()) === 1 && (await p.locator('.lobby-sheet [data-lobby="join"]').count()) === 1);
   await p.click('[data-lobby="create"]'); ok('buat room: 4/5/6 huruf', (await p.locator('.lobby-sheet [data-ka="buat"]').count()) === 3);
   await p.keyboard.press('Escape');
-  await p.click('[data-lobby="settings"]'); ok('setting: 3 pengaturan ON/OFF', (await p.locator('.lobby-sheet .ka-setting').count()) === 3 && !(await p.locator('.lobby-sheet').innerText()).includes('Sulit'));
-  await p.click('.lobby-sheet [data-ka="haptics"]'); ok('setting: getaran ON', /ON/.test(await p.locator('.lobby-sheet [data-ka="haptics"]').innerText()));
-  await p.click('.lobby-sheet [data-ka="colorblind"]'); ok('setting: buta warna menyalakan kelas', await p.evaluate(() => !!document.querySelector('.ka-colorblind, .ka--colorblind')));
-  await p.click('.lobby-sheet [data-ka="colorblind"]');
-  await p.keyboard.press('Escape');
-
   // Solo 4 huruf
   await p.click('[data-ka="mulai"][data-v="4"]'); await p.waitForSelector('.ka-board'); await p.waitForTimeout(3800);
   ok('solo 4: baris x kolom', (await p.locator('.ka-row').first().locator('.ka-tile').count()) === 4, String(await p.locator('.ka-row').count()));
@@ -52,7 +46,10 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   ok('solo 5: 6 baris x 5 kolom', (await p.locator('.ka-row').count()) === 6 && (await p.locator('.ka-row').first().locator('.ka-tile').count()) === 5);
   await p.keyboard.type('zzzzz'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
   ok('kata tidak valid: tidak memakai percobaan', (await p.locator('.ka-tile.is-H, .ka-tile.is-K, .ka-tile.is-A').count()) === 0);
-  ok('kata tidak valid: ada toast', /tidak valid/i.test(await p.locator('body').innerText()));
+  ok('kata tidak valid: peringatan inline, tanpa toast', /tidak ada di daftar/.test(await p.locator('.ka-entry__hint.is-warn').innerText()) && (await p.locator('.toast').filter({ hasText: /valid|daftar/ }).count()) === 0);
+  ok('skor + waktu langsung tampil', (await p.locator('[data-ka-score]').count()) === 1 && (await p.locator('[data-ka-time]').count()) === 1);
+  const s0 = Number(await p.locator('[data-ka-score]').innerText()), t0 = await p.locator('[data-ka-time]').innerText(); await p.waitForTimeout(2100);
+  ok('skor turun + waktu naik', Number(await p.locator('[data-ka-score]').innerText()) < s0 && (await p.locator('[data-ka-time]').innerText()) !== t0, s0 + ' ' + t0);
   for (let i = 0; i < 5; i++) await p.keyboard.press('Backspace');
   await p.keyboard.type('abc'); await p.keyboard.press('Backspace'); await p.click('.ka-key[data-v="x"]');
   ok('ketik lewat keyboard virtual + fisik', (await p.locator('.ka-entry__word').innerText()).toLowerCase() === 'abx');

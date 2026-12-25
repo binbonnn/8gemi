@@ -163,6 +163,8 @@ a.card::after { display: none; }
   .ka-entry__word { line-height: 1.1; min-height: 1.75rem; font-size: 1.375rem; }
   .ka-entry__hint, .ka-playhead .kicker { line-height: 1.1; font-size: .75rem; }
   .ka-content:has(.ka-keyboard) { row-gap: .125rem; }
+  .ka-playhead__badges:has(.ka-live) { flex-direction: row; }
+  .ka-live { padding-block: 0; }
 }
 @media (orientation: landscape) and (max-height: 32rem) {
   .btn { padding-block: .25em; line-height: 1.2; }

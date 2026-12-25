@@ -5,7 +5,6 @@ import { normalizeStats, type Stats } from './solo';
 
 /* Pembangun HTML bersama (solo + duel). Murni: input → string. */
 
-export const ICON: Record<K.Mark, string> = { H: '●', K: '○', A: '×' };
 export const LABEL: Record<K.Mark, string> = { H: 'Orbit Tepat', K: 'Orbit Lain', A: 'Kosong' };
 export const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 export const EMOJI = ['👍', '🎉', '🔥', '🚀', '👏', '😮'];
@@ -15,7 +14,8 @@ export function kataPrefs(): KataPrefs {
   const p = store.kata();
   const n = Number(p.panjang);
   return {
-    panjang: n === 4 || n === 6 ? n : 5, hard: false, colorBlind: !!p.colorBlind, keyboardFixed: !!p.keyboardFixed, diam: !!p.diam, haptics: !!p.haptics,
+    // Setting dihapus dari lobi: nilai lama di profil diabaikan, keyboard selalu tetap.
+    panjang: n === 4 || n === 6 ? n : 5, hard: false, colorBlind: false, keyboardFixed: true, diam: !!p.diam, haptics: false,
     stats: normalizeStats(p.stats)
   };
 }
@@ -38,7 +38,7 @@ export function gridHTML(o: GridOpts): string {
       const known = !!row;
       const shown = o.hideLetters ? '' : letters.charAt(c);
       html += `<span class="ka-tile${st ? ' is-' + st : ''}${known && !st ? ' is-A' : ''}" role="gridcell"${known ? ` style="animation-delay:${c * 85}ms"` : ''} aria-label="${st ? esc(LABEL[st]) : known ? 'Tidak diketahui' : 'Kosong'}">` +
-        `<span class="ka-tile__letter">${esc(shown)}</span>${st ? `<span class="ka-tile__icon" aria-hidden="true">${ICON[st]}</span>` : ''}</span>`;
+        `<span class="ka-tile__letter">${esc(shown)}</span></span>`;
     }
     html += '</div>';
   }
@@ -56,7 +56,7 @@ export function keyboardHTML(rows: readonly K.Row[], keyOrder: string | null, hi
     for (const ch of letters) {
       let st: K.Mark | '' = keys[ch] ?? '';
       if (hidePartial && st === 'K') st = '';
-      html += `<button class="ka-key${st ? ' is-' + st : ''}" type="button" data-ka="key" data-v="${esc(ch)}" aria-label="Huruf ${esc(ch.toUpperCase())}">${esc(ch.toUpperCase())}${st ? `<span class="ka-key__icon" aria-hidden="true">${ICON[st]}</span>` : ''}</button>`;
+      html += `<button class="ka-key${st ? ' is-' + st : ''}" type="button" data-ka="key" data-v="${esc(ch)}" aria-label="Huruf ${esc(ch.toUpperCase())}">${esc(ch.toUpperCase())}</button>`;
     }
     if (i === 2) html += '<button class="ka-key ka-key--action" type="button" data-ka="backspace" aria-label="Hapus">⌫</button>';
     html += '</div>';
@@ -69,9 +69,17 @@ export function progressHTML(done: number, maks: number): string {
   return `<div class="ka-progress" role="img" aria-label="Roket naik ${pct}%"><span class="ka-progress__rocket" aria-hidden="true">🚀</span><span class="ka-progress__track"><span class="ka-progress__fill" style="width:${pct}%"></span></span><span class="ka-progress__label">${done}/${maks} peluncuran</span></div>`;
 }
 
-export function entryHTML(input: string, panjang: number): string {
-  return `<div class="ka-entry"><span class="ka-entry__word" aria-live="polite">${esc(input.toUpperCase())}</span><span class="ka-entry__hint">${input.length === panjang ? 'Tekan MASUK untuk meluncur' : 'Ketik ' + panjang + ' huruf'}</span></div>`;
+const petunjuk = (input: string, panjang: number): string => (input.length === panjang ? 'Tekan MASUK untuk meluncur' : 'Ketik ' + panjang + ' huruf');
+export function entryHTML(input: string, panjang: number, pesan = ''): string {
+  return `<div class="ka-entry"><span class="ka-entry__word" aria-live="polite">${esc(input.toUpperCase())}</span><span class="ka-entry__hint${pesan ? ' is-warn' : ''}" role="status">${esc(pesan || petunjuk(input, panjang))}</span></div>`;
 }
+export function noticeText(host: HTMLElement, input: string, panjang: number, pesan: string): void {
+  const h = host.querySelector('.ka-entry__hint');
+  if (h) { h.textContent = pesan || petunjuk(input, panjang); h.classList.toggle('is-warn', !!pesan); }
+}
+export const clockUp = (ms: number): string => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); };
+export const liveHTML = (skor: number, ms: number | null): string =>
+  `${ms === null ? '' : `<span class="ka-live"><small>Waktu</small><strong data-ka-time>${clockUp(ms)}</strong></span>`}<span class="ka-live"><small>Skor</small><strong data-ka-score>${skor}</strong></span>`;
 
 export function reviewHTML(rv: K.Review | null): string {
   if (!rv || !rv.langkah.length) return '<h3>Tinjauan Informasi</h3><p class="tiny muted">Belum ada tebakan untuk ditinjau.</p>';

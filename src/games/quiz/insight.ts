@@ -51,25 +51,26 @@ export function insightScore(key: string, cand: BoardRow, rows: BoardRow[]): Ins
   const qualifies = rank <= max;
   const tn = (r: BoardRow) => Math.round((r.score ?? 0) * 10);
   const me = tn(cand);
+  const byTime = key.startsWith('kata:t:'), step = byTime ? 10 : 1;
   const gap = (n: number) => formatScore(Math.max(1, n) / 10);
   const details: Insight['details'] = [];
   if (!sorted.length) return { rank: 1, qualifies: true, tone: 'top', headline: '🏆 Kamu yang pertama di sini', details: [{ icon: '💾', text: 'Simpan skormu, langsung nangkring di #1 leaderboard.' }] };
   const top = sorted[0]!;
   if (rank === 1) {
     const g = me - tn(top);
-    details.push({ icon: '⚡', text: g > 0 ? `${gap(g)} poin di atas rekor lama.` : 'Skor sama, tapi hint dan soal hangusmu lebih sedikit.' });
+    details.push({ icon: '⚡', text: g > 0 ? `${gap(g)} poin di atas rekor lama.` : byTime ? 'Skor sama, tapi waktumu lebih cepat.' : 'Skor sama, tapi hint dan soal hangusmu lebih sedikit.' });
     return { rank, qualifies, tone: 'top', headline: '👑 Rekor baru, kamu #1 sekarang', details };
   }
   if (rank <= 3) {
-    details.push({ icon: '🎯', text: `${gap(tn(top) - me)} poin lagi buat nyamain peringkat 1.` });
+    details.push({ icon: '🎯', text: byTime && tn(top) === me ? 'Skor sama dengan peringkat 1, kalah cepat di waktu.' : `${gap(tn(top) - me)} poin lagi buat nyamain peringkat 1.` });
     return { rank, qualifies, tone: 'top', headline: `${rank === 2 ? '🥈' : '🥉'} Masuk top 3! Peringkat ${rank}`, details };
   }
   if (qualifies) {
-    details.push({ icon: '🥉', text: `${gap(tn(sorted[2]!) - me + 1)} poin lagi buat masuk top 3.` });
+    details.push({ icon: '🥉', text: `${gap(tn(sorted[2]!) - me + step)} poin lagi buat masuk top 3.` });
     return { rank, qualifies, tone: 'ok', headline: `🎯 Kamu masuk leaderboard, peringkat ${rank}`, details };
   }
   const last = sorted[Math.min(sorted.length, max) - 1]!;
-  details.push({ icon: '📉', text: `${gap(tn(last) - me + 1)} poin lagi buat masuk leaderboard.` });
+  details.push({ icon: '📉', text: `${gap(tn(last) - me + step)} poin lagi buat masuk leaderboard.` });
   return { rank, qualifies, tone: 'miss', headline: '💪 Belum masuk leaderboard, coba lagi yuk', details };
 }
 

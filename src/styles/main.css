@@ -398,20 +398,22 @@ button.memo-cell { cursor: pointer; }
 .ka-tile.is-H { background: var(--ka-h); border-color: var(--ka-h); color: #06210f; animation: ka-flip 350ms var(--ease-out, ease-out) both; }
 .ka-tile.is-K { background: var(--ka-k); border-color: var(--ka-k); color: #2b2000; animation: ka-flip 350ms var(--ease-out, ease-out) both; }
 .ka-tile.is-A { background: var(--ka-a); border-color: var(--ka-a); animation: ka-flip 350ms var(--ease-out, ease-out) both; }
-.ka-tile__icon { position: absolute; right: .125rem; bottom: 0; font-size: calc(var(--tile) * .26); line-height: 1; opacity: 0; }
-.ka--colorblind .ka-tile__icon, .ka--colorblind .ka-key__icon { opacity: 1; }
 .ka-row.is-shake { animation: ka-shake 300ms var(--ease-out, ease-out); }
 .ka-entry { display: grid; justify-items: center; gap: .125rem; }
 .ka-entry__word { font-size: 1.5rem; font-weight: 800; letter-spacing: .15em; min-height: 2rem; }
-.ka-entry__hint { color: var(--muted); font-size: .8125rem; }
+.ka-entry__hint { color: var(--muted); font-size: .8125rem; text-align: center; }
+.ka-entry__hint.is-warn { color: #8a4b00; font-weight: 800; }
+.ka-playhead:has(.ka-live) { flex-wrap: nowrap; }
+.ka-playhead:has(.ka-live) > div:first-child { min-width: 0; }
+.ka-playhead__badges:has(.ka-live) { flex-direction: column; align-items: stretch; flex: none; gap: .25rem; }
+.ka-live { display: flex; align-items: baseline; justify-content: space-between; gap: .5em; padding: .125em .5em; border: 1px solid var(--line, rgba(23,32,54,.16)); border-radius: .625rem; background: var(--surface-2); line-height: 1.2; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.ka-live small { font-size: .75rem; color: var(--muted); }
 .ka-keyboard { display: grid; gap: .375rem; }
 .ka-keyrow { display: flex; gap: .25rem; justify-content: center; }
 .ka-key { position: relative; flex: 1 1 0; min-width: 0; min-height: 2.75rem; max-width: 3rem; padding: 0; border-radius: .5rem; border: 0; background: var(--surface-2); color: inherit; font: inherit; font-weight: 700; cursor: pointer; transition: transform 100ms var(--ease-out, ease-out); }
 .ka-key:active { transform: scale(.94); }
-.ka-key--action { flex: 1.6 1 0; max-width: 4.5rem; font-size: .75rem; background: var(--accent); color: #04121a; }
+.ka-key--action { flex: 1.6 1 0; max-width: 4.5rem; font-size: min(.75rem, 3.2vw); background: var(--accent); color: #04121a; }
 .ka-key.is-H { background: var(--ka-h); color: #06210f; } .ka-key.is-K { background: var(--ka-k); color: #2b2000; } .ka-key.is-A { background: var(--ka-a); opacity: .6; }
-.ka-key__icon { position: absolute; top: 0; right: .125rem; font-size: .625rem; opacity: 0; }
-.ka-legend { text-align: center; }
 .ka-answer { font-size: clamp(1.5rem, 7vw, 2.5rem); font-weight: 800; letter-spacing: .2em; text-align: center; margin: .5rem 0; }
 .ka-result, .ka-stats { display: grid; gap: .75rem; }
 .ka-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -445,7 +447,6 @@ button.memo-cell { cursor: pointer; }
 .ka-opponent { display: grid; gap: .5rem; padding: .625rem; border-radius: .75rem; background: var(--surface-2); }
 .ka-opponent__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem; font-size: .875rem; }
 .ka-opponent__typed { text-align: center; color: var(--muted); min-height: 1.5rem; }
-.ka-opponent .ka-tile__icon { opacity: 1; }
 .ka-reactions { display: flex; flex-wrap: wrap; gap: .375rem; justify-content: center; }
 .ka-react { min-width: 2.75rem; min-height: 2.75rem; font-size: 1.25rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); cursor: pointer; transition: transform 100ms var(--ease); }
 .ka-react:active { transform: scale(.9); }
@@ -705,8 +706,7 @@ a.card::after { content: ""; position: absolute; right: -2.5rem; top: -2.5rem; w
   .game-shell:has(.memo-stage) .memo-stage { min-height: 0; padding: .625rem; }
   .game-shell:has(.memo-stage) .memo-tools { gap: .5rem; }
   .game-shell:has(.ka-keyboard) { --tile: clamp(1.75rem, min(11.5vw, (100dvh - 23rem) / 6), 3.5rem); }
-  .game-shell:has(.ka-keyboard) .ka-legend { display: none; }
-  .game-shell:has(.ka-keyboard) .ka-playhead h2 { font-size: 1rem; line-height: 1.2; margin: 0; }
+  .game-shell:has(.ka-keyboard)   .game-shell:has(.ka-keyboard) .ka-playhead h2 { font-size: 1rem; line-height: 1.2; margin: 0; }
   .game-shell:has(.ka-keyboard) .ka-playhead { gap: .25rem; }
   .game-shell:has(.ka-keyboard) .ka-board { gap: .25rem; }
   .ka-content:has(.ka-keyboard) { gap: .375rem; }

@@ -1,4 +1,4 @@
-import { BOARD_MAX } from '../engine/rank';
+import { BOARD_MAX, compareEntries } from '../engine/rank';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInAnonymously, type Auth, type User } from 'firebase/auth';
 import {
@@ -227,9 +227,12 @@ async function fetchCat(key: string): Promise<BoardRow[]> {
   if (!init() || !db) return [];
   try {
     await ensureAuth();
-    const snap = await withTimeout(getDocs(query(collection(db, 'category_boards', key.replace(/:/g, '_'), 'entries'), orderBy('v', 'asc'), limit(BOARD_MAX))), 12000, 'Memuat papan melebihi 12 detik.');
+    // Katakunci: ambil menurut skor lalu urutkan waktu di klien (tanpa indeks gabungan, entri lama ikut benar).
+    const byScore = key.startsWith('kata:');
+    const snap = await withTimeout(getDocs(query(collection(db, 'category_boards', key.replace(/:/g, '_'), 'entries'), byScore ? orderBy('score', 'desc') : orderBy('v', 'asc'), limit(byScore ? 100 : BOARD_MAX))), 12000, 'Memuat papan melebihi 12 detik.');
     mark(true);
-    return snap.docs.map((d) => { const x = d.data(); return { id: d.id, uid: x.uid, name: x.name, avatar: x.avatar, score: x.score ?? 0, timeMs: catTime(key) ? Number(x.timeMs) || 0 : null, kata: x.detail, mistakes: x.detail, date: x.ts ? new Date(Number(x.ts)).toISOString() : undefined } satisfies BoardRow; });
+    const out = snap.docs.map((d) => { const x = d.data(); return { id: d.id, uid: x.uid, name: x.name, avatar: x.avatar, score: x.score ?? 0, timeMs: catTime(key) ? Number(x.timeMs) || 0 : null, kata: x.detail, mistakes: x.detail, date: x.ts ? new Date(Number(x.ts)).toISOString() : undefined } satisfies BoardRow; });
+    return byScore ? out.sort((a, b) => compareEntries(key, a, b)).slice(0, BOARD_MAX) : out;
   } catch (e) { mark(false, e); return []; }
 }
 

@@ -9,9 +9,10 @@ import { audio } from '../../core/audio';
 import { toast, modal } from '../../core/ui';
 import { copyText, esc } from '../../core/util';
 import * as K from './core';
+import { clockUp } from './render';
 import * as S from './solo';
 import { loadWords } from './words';
-import { KEY_ROWS, clock, entryHTML, gridHTML, kataPrefs, keyboardHTML, progressHTML, putKata, putStats, reviewHTML, shareGrid } from './render';
+import { KEY_ROWS, clock, entryHTML, liveHTML, noticeText, gridHTML, kataPrefs, keyboardHTML, progressHTML, putKata, putStats, reviewHTML, shareGrid } from './render';
 import { kataDuel } from './duel';
 import type { LbOpts } from '../../core/leaderboard';
 import { exitGame, lobbyBind, lobbyHtml, optBtn, type LobbyOpts } from '../../core/lobby';
@@ -40,6 +41,7 @@ interface Game {
   mode: 'latihan' | 'harian' | 'ekspedisi'; panjang: number; maks: number; kata: string; rows: K.Row[]; input: string;
   mulai: number; playing: boolean; hard: boolean; keyOrder: string | null; invalid: boolean; harianKey: string;
   exp: S.Expedition | null; deadline: number; shake: boolean; review: K.Review | null; recorded: boolean;
+  pesan: string; lamaMs: number;
 }
 const MODE_NAME = { latihan: 'Latihan Bebas', harian: 'Misi Harian', ekspedisi: 'Ekspedisi' } as const;
 
@@ -56,7 +58,7 @@ function mount(c: Ctl, code?: string): void {
     return () => { clearTimeout(h); c.cleanups.delete(cancel); };
   };
   const stopTimers = (): void => { c.cleanups.forEach((f) => { try { f(); } catch { /* abaikan */ } }); c.cleanups.clear(); };
-  const shell = (inner: string, sub = ''): string => `<div class="game-shell ka-shell${kataPrefs().colorBlind ? ' ka--colorblind' : ''}" data-game="kata">
+  const shell = (inner: string, sub = ''): string => `<div class="game-shell ka-shell" data-game="kata">
     <header class="game-bar"><button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke beranda">← Beranda</button>
     <h1><span aria-hidden="true">🚀</span> Katakunci${sub ? ` <small class="muted">${esc(sub)}</small>` : ''}</h1></header>
     <div class="ka-content" data-ka-content>${inner}</div></div>`;
@@ -74,22 +76,19 @@ function mount(c: Ctl, code?: string): void {
   function renderHome(): void {
     const fmtT = (ms: number): string => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} menit` : `${s} detik`; };
     const lb: LbOpts = {
-      title: 'Penebak tercepat', hint: 'Waktu tercepat menemukan kata, per jumlah huruf. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
+      title: 'Penebak terbaik', hint: 'Skor tertinggi per jumlah huruf; skor sama ditentukan waktu. Papan duel menghitung kemenangan.', globalOn: cloudEnabled(),
       tabs: [4, 5, 6].map((n) => ({ key: 'kata:t:' + n, label: n + ' Huruf', fetch: () => fetchBoard('kata:t:' + n) })),
       duel: { key: '__duel', label: 'Duel', fetch: () => fetchDuelWins('kata') },
-      value: (r) => fmtT(r.timeMs ?? 0), sub: () => ''
+      value: (r) => `${r.score ?? 0} poin`, sub: (r) => fmtT(r.timeMs ?? 0)
     };
-    const q = kataPrefs();
-    const chip = (k: string, label: string, on: boolean) => `<div class="ka-setting"><span>${label}</span><button class="chip${on ? ' is-active' : ''}" type="button" data-ka="${k}" aria-pressed="${on}">${on ? 'ON' : 'OFF'}</button></div>`;
     const o: LobbyOpts = {
       gameId: 'kata', title: 'Katakunci', desc: 'Tebak kata rahasia dari petunjuk warna.',
       note: store.isRegistered() ? undefined : GUEST_NOTE, lb,
-      rules: { title: 'Aturan permainan', html: `<ul><li>Percobaan: 5, 6, atau 7 untuk 4, 5, atau 6 huruf.</li><li>Hijau: huruf benar di tempat benar. Kuning: huruf ada tapi salah tempat. Abu-abu: tidak ada.</li><li>Tebakan harus kata yang ada di daftar. Tebakan tidak valid tidak memakai percobaan.</li><li>Solo: peringkat dari waktu tercepat, per jumlah huruf.</li><li>Duel 1v1: tiga ronde.</li></ul>` },
+      rules: { title: 'Aturan permainan', html: `<ul><li>Percobaan: 5, 6, atau 7 untuk 4, 5, atau 6 huruf.</li><li>Hijau: huruf benar di tempat benar. Kuning: huruf ada tapi salah tempat. Abu-abu: tidak ada.</li><li>Tebakan harus kata yang ada di daftar. Tebakan tidak valid tidak memakai percobaan.</li><li>Skor solo: 100 + 20 per percobaan tersisa − 1 per detik (0 sampai 200; gagal = 0).</li><li>Peringkat: skor tertinggi per jumlah huruf; skor sama ditentukan waktu tercepat.</li><li>Duel 1v1: tiga ronde.</li></ul>` },
       help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jumlah huruf.</li><li>Ketik tebakan dengan keyboard layar atau keyboard perangkat, lalu Enter.</li><li>Pakai petunjuk warna untuk menebak kata berikutnya.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
       solo: () => ({ title: 'Pilih Jumlah', list: true, html: [4, 5, 6].map((n) => lenBtn('mulai', n)).join('') }),
       duelCreate: () => ({ title: 'Pilih Jumlah', list: true, html: [4, 5, 6].map((n) => lenBtn('buat', n)).join('') }),
-      duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode 5 karakter dari lawan.', html: `<label class="su-formlabel" for="kaKodeL">Kode room<input id="kaKodeL" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"></label><div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="gabung">Gabung</button></div>` }),
-      settings: () => ({ title: 'Setting', html: `<div class="ka-settings">${chip('colorblind', 'Mode buta warna', q.colorBlind)}${chip('keyboard', 'Keyboard tetap', q.keyboardFixed)}${chip('haptics', 'Getaran', q.haptics)}</div>` })
+      duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode 5 karakter dari lawan.', html: `<label class="su-formlabel" for="kaKodeL">Kode room<input id="kaKodeL" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"></label><div class="ka-actions"><button class="btn btn--primary" type="button" data-ka="gabung">Gabung</button></div>` })
     };
     paint(lobbyHtml(o));
     lobbyBind(c.host, o, () => !c.dead);
@@ -101,7 +100,7 @@ function mount(c: Ctl, code?: string): void {
     if (!g) return;
     const ex = g.exp, mod = ex?.sector.modifier, info = mod ? S.MOD_INFO[mod] : null, hidePartial = mod === 'Sinyal Lemah';
     const top = `<div class="ka-playhead"><div><p class="kicker">${MODE_NAME[g.mode]}</p><h2>${ex ? `Sektor ${ex.sector.sektor} dari 5` : 'Orbitkan kata rahasia'}</h2></div>
-      <div class="ka-playhead__badges">${ex ? `<span class="ka-pill">Integritas ${ex.integritas}/3</span><span class="ka-pill">Energi ${ex.energi}/8</span>` : ''}${g.hard && !hidePartial ? '<span class="ka-pill">Mode Sulit</span>' : ''}</div></div>`;
+      <div class="ka-playhead__badges">${ex ? '' : liveHTML(skorKini(), waktuKini())}${ex ? `<span class="ka-pill">Integritas ${ex.integritas}/3</span><span class="ka-pill">Energi ${ex.energi}/8</span>` : ''}${g.hard && !hidePartial ? '<span class="ka-pill">Mode Sulit</span>' : ''}</div></div>`;
     const timer = mod === 'Waktu Kritis' ? `<span class="ka-timer" data-ka-timer>${clock(Math.max(0, g.deadline - Date.now()))}</span>` : g.mode === 'harian' ? `<span class="ka-timer">Misi ${esc(g.harianKey)}</span>` : '';
     const status = `<div class="ka-status">${progressHTML(g.rows.length, g.maks)}${timer}</div>`;
     let modBar = '';
@@ -111,9 +110,21 @@ function mount(c: Ctl, code?: string): void {
         return `<button class="ka-module${used ? ' is-used' : ''}" type="button" data-ka="modul" data-v="${k}"${used || !can || !g!.playing ? ' disabled' : ''} title="${esc(m.desc)}"><span aria-hidden="true">${m.icon}</span><strong>${esc(m.name)}</strong><small>${m.cost} Energi${used ? ' · terpakai' : ''}</small></button>`;
       }).join('')}</div>`;
     }
-    paint(top + status + modBar + gridHTML({ rows: g.rows, maks: g.maks, panjang: g.panjang, input: g.input, shake: g.shake, hidePartial }) + entryHTML(g.input, g.panjang) +
-      keyboardHTML(g.rows, g.keyOrder, hidePartial) + extra + '<p class="tiny muted ka-legend">● Orbit Tepat · ○ Orbit Lain · × Kosong. Warna bukan satu-satunya penanda.</p>');
+    paint(top + status + modBar + gridHTML({ rows: g.rows, maks: g.maks, panjang: g.panjang, input: g.input, shake: g.shake, hidePartial }) + entryHTML(g.input, g.panjang, g.pesan) +
+      keyboardHTML(g.rows, g.keyOrder, hidePartial) + extra);
     g.shake = false;
+  }
+  /* Skor langsung = nilai yang didapat bila tebakan berikutnya benar; setelah selesai = skor akhir. */
+  const waktuKini = (): number => (!g ? 0 : g.playing ? Date.now() - g.mulai : g.lamaMs);
+  function skorKini(): number {
+    if (!g) return 0;
+    const menang = !!g.rows.at(-1)?.status.every((s) => s === 'H'), habis = g.rows.length >= g.maks;
+    if (menang) return K.soloScore(true, g.rows.length, g.maks, g.lamaMs);
+    return habis ? 0 : K.soloScore(true, g.rows.length + 1, g.maks, waktuKini());
+  }
+  function tickLive(): void {
+    const w = c.host.querySelector('[data-ka-time]'); if (w) w.textContent = clockUp(waktuKini());
+    const s = c.host.querySelector('[data-ka-score]'); if (s) s.textContent = String(skorKini());
   }
   /** Perbarui huruf yang diketik tanpa menggambar ulang. */
   function refreshTyping(): void {
@@ -121,11 +132,11 @@ function mount(c: Ctl, code?: string): void {
     const row = c.host.querySelectorAll('.ka-board .ka-row')[g.rows.length];
     row?.querySelectorAll('.ka-tile__letter').forEach((el, i) => { const ch = g!.input.charAt(i); if (el.textContent !== ch) el.textContent = ch; });
     const w = c.host.querySelector('.ka-entry__word'); if (w) w.textContent = g.input.toUpperCase();
-    const h = c.host.querySelector('.ka-entry__hint'); if (h) h.textContent = g.input.length === g.panjang ? 'Tekan MASUK untuk meluncur' : 'Ketik ' + g.panjang + ' huruf';
+    noticeText(c.host, g.input, g.panjang, g.pesan);
   }
 
   function newGame(mode: Game['mode'], panjang: number, kata: string, maks: number, hard: boolean): Game {
-    return { mode, panjang, maks, kata, rows: [], input: '', mulai: Date.now(), playing: true, hard, keyOrder: null, invalid: false, harianKey: '', exp: null, deadline: 0, shake: false, review: null, recorded: false };
+    return { mode, panjang, maks, kata, rows: [], input: '', mulai: Date.now(), playing: true, hard, keyOrder: null, invalid: false, harianKey: '', exp: null, deadline: 0, shake: false, review: null, recorded: false, pesan: '', lamaMs: 0 };
   }
 
   function startSolo(mode: 'latihan' | 'harian'): void {
@@ -145,9 +156,14 @@ function mount(c: Ctl, code?: string): void {
     const gm = g; g.playing = false; renderPlay();
     const cd = qoCountdown(); c.cleanups.add(cd.cancel);
     void cd.done.then((ok) => { c.cleanups.delete(cd.cancel); if (!ok || c.dead || g !== gm) return; gm.playing = true; gm.mulai = Date.now(); renderPlay(); wireTyping();
+      const jam = setInterval(() => { if (g !== gm || !gm.playing) { henti(); return; } tickLive(); }, 250);
+      const henti = (): void => { clearInterval(jam); c.cleanups.delete(henti); };
+      c.cleanups.add(henti);
       if (gm.mode !== 'latihan') return;
-      const gl = gloomWatch(() => fetchBoard('kata:t:' + gm.panjang), (r) => r.timeMs ?? 0, true);
-      const id = setInterval(() => { if (g !== gm || !gm.playing) { stop(); return; } gl.check(Date.now() - gm.mulai); }, 500);
+      // Suram bila menang sekarang pun tak lagi masuk papan (skor dulu, lalu waktu).
+      const nilai = (skor: number, ms: number): number => skor * 1e9 - ms;
+      const gl = gloomWatch(() => fetchBoard('kata:t:' + gm.panjang), (r) => nilai(r.score ?? 0, r.timeMs ?? 0), false);
+      const id = setInterval(() => { if (g !== gm || !gm.playing) { stop(); return; } gl.check(nilai(skorKini(), Date.now() - gm.mulai)); }, 500);
       const stop = (): void => { clearInterval(id); gl.stop(); c.cleanups.delete(stop); };
       c.cleanups.add(stop); });
   }
@@ -159,22 +175,20 @@ function mount(c: Ctl, code?: string): void {
     if (!g || !g.playing) return;
     ch = ch.toLowerCase();
     if (!/^[a-z]$/.test(ch) || g.input.length >= g.panjang) return;
-    g.input += ch; audio.click(); refreshTyping();
+    g.input += ch; g.pesan = ''; audio.click(); refreshTyping();
   }
   function back(): void {
     if (!g || !g.playing || !g.input.length) return;
-    g.input = g.input.slice(0, -1); audio.click(); refreshTyping();
+    g.input = g.input.slice(0, -1); g.pesan = ''; audio.click(); refreshTyping();
   }
 
   function validate(w: string): boolean {
     if (!g || !W) return false;
-    if (w.length !== g.panjang) { toast({ type: 'warning', title: 'Belum lengkap', msg: `Tebakan harus ${g.panjang} huruf.` }); return false; }
-    if (!K.isValidGuess(w, g.panjang, W)) {
-      g.invalid = true; g.shake = true; renderPlay(); sfx('wrong');
-      toast({ type: 'warning', title: 'Kata tidak valid', msg: `“${w.toUpperCase()}” tidak ada dalam daftar tebakan. Percobaan tidak terpakai.`, ms: 3600 });
-      return false;
-    }
-    if (g.hard && !K.hardModeValid(g.rows, w)) { g.shake = true; renderPlay(); sfx('wrong'); toast({ type: 'warning', title: 'Mode Sulit', msg: 'Gunakan petunjuk yang sudah kamu temukan.' }); return false; }
+    // Peringatan tampil di baris petunjuk (di atas keyboard), bukan toast yang menutupi tombol.
+    const tolak = (msg: string): false => { g!.pesan = msg; g!.shake = true; renderPlay(); sfx('wrong'); return false; };
+    if (w.length !== g.panjang) return tolak(`Belum lengkap: isi ${g.panjang} huruf.`);
+    if (!K.isValidGuess(w, g.panjang, W)) { g.invalid = true; return tolak('Kata tidak ada di daftar.'); }
+    if (g.hard && !K.hardModeValid(g.rows, w)) return tolak('Pakai petunjuk yang sudah ditemukan.');
     return true;
   }
 
@@ -183,7 +197,7 @@ function mount(c: Ctl, code?: string): void {
     const w = g.input.toLowerCase();
     if (!validate(w)) return;
     const status = K.gradeGuess(g.kata, w);
-    g.rows.push({ kata: w, status }); g.input = '';
+    g.rows.push({ kata: w, status }); g.input = ''; g.pesan = ''; g.lamaMs = Date.now() - g.mulai;
     const won = status.every((s) => s === 'H'), exhausted = g.rows.length >= g.maks;
     status.forEach((s, i) => later(i * 90, () => (s === 'A' ? audio.click() : audio.hint())));
     if (sectorOf()?.modifier === 'Gravitasi Nol' && !kataPrefs().keyboardFixed) g.keyOrder = K.mulberry32(Date.now() + 'gravitasi').shuffle(KEY_ROWS.join('').split('')).join('');
@@ -200,7 +214,7 @@ function mount(c: Ctl, code?: string): void {
     if (!g || !W || g.recorded) return;
     g.recorded = true; stopTimers(); guard(false);
     setGloom(false);
-    const tries = g.rows.length, ms = Date.now() - g.mulai;
+    const tries = g.rows.length, ms = g.lamaMs;
     g.review = K.reviewCandidates(g.rows, W.jawaban[g.panjang] ?? []);
     const today = K.wibDateKey(new Date());
     const r = S.applySolo(kataPrefs().stats, {
@@ -219,7 +233,7 @@ function mount(c: Ctl, code?: string): void {
       title: won ? '🏁 Selesai!' : '💥 Bahan bakar habis',
       stats: [['🏆', 'Skor', String(r.score)], ['⏱️', 'Waktu', Math.round(ms / 1000) + ' dtk'], ['🎯', 'Percobaan', tries + '/' + gg.maks]],
       extra: `<p class="ka-answer">${esc(gg.kata.toUpperCase())}</p><div class="ka-tinjauan">${reviewHTML(gg.review)}</div>`,
-      boardKey: bKey, cand, unit: 'ms', won, alive: () => !c.dead,
+      boardKey: bKey, cand, unit: 'poin', won, alive: () => !c.dead,
       save: won && gg.mode === 'latihan' ? (name, avatar) => store.addScore(bKey, { ...cand, name, avatar }).saved : undefined,
       again: () => startSolo(gg.mode === 'harian' ? 'harian' : 'latihan'), home
     }).then((m) => { if (m) c.cleanups.add(() => m.close()); });
@@ -312,13 +326,6 @@ function mount(c: Ctl, code?: string): void {
     if (a === 'backspace') return typing?.back();
     if (a === 'submit') return typing?.enter();
     if (a === 'panjang') { putKata({ panjang: Number(v) }); c.host.querySelectorAll<HTMLElement>('[data-ka="panjang"]').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); }); return; }
-    const toggles: Record<string, string> = { hard: 'hard', colorblind: 'colorBlind', keyboard: 'keyboardFixed', haptics: 'haptics' };
-    if (toggles[a]) {
-      const k = toggles[a]!, on = !(kataPrefs() as unknown as Record<string, unknown>)[k];
-      putKata({ [k]: on }); t.classList.toggle('is-active', on); t.setAttribute('aria-pressed', String(on)); t.textContent = on ? 'ON' : 'OFF';
-      if (a === 'colorblind') c.host.querySelector('.ka-shell')?.classList.toggle('ka--colorblind', on);
-      return;
-    }
     if (a === 'mulai') { putKata({ panjang: Number(v) }); return startSolo('latihan'); }
     if (a === 'buat') { if (W) kataDuel(kh(), 'sandi', undefined, Number(v)); return; }
     if (a === 'gabung') {
