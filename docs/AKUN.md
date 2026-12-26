@@ -8,7 +8,7 @@
 
 ## Setup Firebase Console (sekali)
 1. Authentication > Sign-in method: aktifkan **Email/Password** (Anonymous tetap aktif).
-2. Firestore > Rules: tempel `firestore.rules.tambahan`, Publish.
+2. Firestore > Rules: ganti seluruh isinya dengan `firestore.rules`, Publish.
 
 ## Pemain lupa password
 Tidak ada pemulihan mandiri. Admin:

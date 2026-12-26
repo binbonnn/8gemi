@@ -1,0 +1,130 @@
+rules_version = '2';
+// 8gemi — rules LENGKAP. Hapus seluruh isi editor Rules, tempel file ini, lalu Publish.
+// Simpan dulu salinan rules lama Anda (atau pakai tab riwayat di Console) agar bisa dikembalikan.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function mine(uid) { return signedIn() && request.auth.uid == uid; }
+    function str(v, max) { return v is string && v.size() >= 1 && v.size() <= max; }
+    function scoreColl(c) {
+      return c in ['records_10', 'records_20', 'records_30', 'knowledge_records',
+        'advmath_records_10', 'advmath_records_20', 'advmath_records_30',
+        'refleks_records', 'refleks_daily', 'kata_records', 'kata_daily', 'susun_records', 'susun_daily'];
+    }
+    function winColl(c) {
+      return c in ['multiply_duel_wins', 'knowledge_duel_wins', 'advmath_duel_wins', 'refleks_duel_wins', 'kata_duel_wins', 'susun_duel_wins', 'piksel_duel_wins'];
+    }
+    function roomColl(c) {
+      return c in ['duels', 'knowledge_duels', 'advmath_duels', 'memo_duels',
+        'refleks_duels', 'kata_duels', 'susun_duels', 'piksel_duels'];
+    }
+
+    // ===== Akun =====
+    match /usernames/{key} {
+      allow get: if true;
+      allow create: if request.auth != null && request.auth.token.email != null
+        && key.matches('^[a-z0-9]{3,16}$')
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && getAfter(/databases/$(database)/documents/accounts/$(request.auth.uid)).data.usernameLower == key;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/accounts/$(request.auth.uid)).data.usernameLower != key;
+    }
+    match /accounts/{uid} {
+      allow get: if true;
+      // Bentuk data sah dan nama di dokumen ini benar-benar dipesan atas uid sendiri.
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['username', 'usernameLower', 'avatar', 'changedAt', 'updatedAt'])
+        && request.resource.data.username.matches('^[A-Za-z0-9]{3,16}$')
+        && request.resource.data.usernameLower == request.resource.data.username.lower()
+        && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 16
+        && request.resource.data.changedAt == null
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower)).data.uid == uid;
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['username', 'usernameLower', 'avatar', 'changedAt', 'updatedAt'])
+        && request.resource.data.username.matches('^[A-Za-z0-9]{3,16}$')
+        && request.resource.data.usernameLower == request.resource.data.username.lower()
+        && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 16
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower)).data.uid == uid
+        && (
+          // hanya ganti avatar: bebas kapan saja
+          (request.resource.data.username == resource.data.username && request.resource.data.changedAt == resource.data.changedAt)
+          // ganti username: maksimal sekali per 3 hari, nama lama harus dilepas
+          || ((resource.data.changedAt == null || request.time > resource.data.changedAt + duration.value(3, 'd'))
+            && request.resource.data.changedAt == request.time
+            && (request.resource.data.usernameLower == resource.data.usernameLower
+              || !existsAfter(/databases/$(database)/documents/usernames/$(resource.data.usernameLower))))
+        );
+    }
+    // ===== Data pribadi pemain =====
+    match /players/{uid} {
+      allow read, write: if mine(uid);
+      match /gameStats/{gid} { allow read, write: if mine(uid); }
+    }
+    match /user_data/{uid} { allow read, write, delete: if mine(uid); }
+
+    // ===== Papan skor (sekali tulis) =====
+    match /{coll}/{id} {
+      allow read: if scoreColl(coll);
+      allow create: if scoreColl(coll) && signedIn()
+        && str(request.resource.data.name, 24) && str(request.resource.data.avatar, 16)
+        && request.resource.data.keys().size() <= 14
+        && (!('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid);
+    }
+    match /category_boards/{board}/entries/{id} {
+      allow read: if true;
+      allow create: if signedIn()
+        && board.matches('^(refleks_n_(8|16|24)|kata_t_[456]|susun_bebas_[678]|piksel_[a-z0-9_-]{1,24})$')
+        && request.resource.data.keys().hasOnly(['name', 'avatar', 'uid', 'v', 'score', 'timeMs', 'detail', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && str(request.resource.data.name, 24) && str(request.resource.data.avatar, 16)
+        && request.resource.data.v is number && request.resource.data.score is number
+        && request.resource.data.timeMs is number && request.resource.data.detail is number
+        && request.resource.data.ts is number;
+    }
+
+    // ===== Kemenangan duel (wins hanya boleh naik 1) =====
+    match /{coll}/{name} {
+      allow read: if winColl(coll);
+      allow create: if winColl(coll) && signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'avatar', 'wins', 'updatedAt', 'uid'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.wins == 1
+        && str(request.resource.data.name, 24);
+      allow update: if winColl(coll) && signedIn()
+        && resource.data.uid == request.auth.uid && request.resource.data.uid == resource.data.uid
+        && request.resource.data.name == resource.data.name
+        && request.resource.data.wins == resource.data.wins + 1;
+    }
+
+    // ===== Room duel =====
+    match /{coll}/{code} {
+      allow read: if roomColl(coll) && signedIn();
+      allow create: if roomColl(coll) && signedIn() && request.resource.data.host.uid == request.auth.uid;
+      allow update: if roomColl(coll) && signedIn()
+        && (resource.data.host.uid == request.auth.uid || resource.data.guest == null
+          || resource.data.guest.uid == request.auth.uid);
+    }
+
+    // ===== Memo Mayhem =====
+    match /memo_names/{key} {
+      allow read: if signedIn();
+      allow create: if mine(request.resource.data.owner);
+    }
+    match /memo_profiles/{pid} {
+      allow read: if true;
+      allow create: if mine(pid) && request.resource.data.owner == pid;
+      allow update: if mine(pid) && resource.data.owner == pid && request.resource.data.owner == pid
+        && request.resource.data.name == resource.data.name;
+      match /sessions/{sid} {
+        allow read: if mine(pid);
+        allow create: if mine(pid) && request.resource.data.owner == pid;
+      }
+    }
+    match /memo_boards/{bk}/entries/{pid} {
+      allow read: if true;
+      allow create, update: if mine(pid) && request.resource.data.owner == pid && request.resource.data.uid == pid
+        && request.resource.data.score is number && request.resource.data.score <= 1000000;
+    }
+  }
+}
