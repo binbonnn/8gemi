@@ -1,0 +1,199 @@
+/* ===== Layar besar (kelas .fit dipasang core/fit.ts) =====
+   Seluruh halaman diperbesar seragam (--fit). Kanvas efektif ≥ 1280 × 620 px.
+   Selektor diawali html.fit agar menang atas aturan per game. */
+html.fit body { zoom: var(--fit); }
+/* Skala lama khusus .qo dimatikan: satu skala untuk semua layar */
+html.fit .qo { --z: var(--fit); }
+html.fit .qo .view, html.fit .qo .modal-dialog, html.fit .qo .countdown-content, html.fit .qo .toast-alert { zoom: 1; }
+
+/* --- Lobi utama: juara di kiri, permainan di kanan --- */
+html.fit .wrap.hub { width: min(100% - 2rem, 78rem); grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-auto-flow: row; gap: .75rem 1rem; padding-block: .75rem; align-content: center; min-height: calc(100dvh / var(--fit)); }
+html.fit .hub > .hub__head, html.fit .hub > .note { grid-column: 1 / -1; margin: 0; }
+html.fit .hub > .hub-champs { grid-column: 1; grid-row: span 2; align-self: stretch; }
+html.fit .hub > .cards { grid-column: 2; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+html.fit .hub > .cards > .card { min-height: 0; padding: .75rem; gap: .25rem; }
+html.fit .hub .card h2 { font-size: 1.0625rem; }
+html.fit .hub .card p { font-size: .8125rem; line-height: 1.35; }
+html.fit .hub > .panel:not(.hub-champs) { grid-column: 2; padding: .75rem 1rem; gap: .25rem; align-content: start; min-height: 0; }
+html.fit .hub .acts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.25rem; }
+html.fit .hub .acts li { padding-block: .25rem; }
+
+/* --- Lobi game: dua kolom, semua muat --- */
+html.fit .qo.qo-page[data-lobby-root] > .view.active {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); grid-template-rows: auto auto auto auto auto; column-gap: 3rem; align-content: center; align-items: start; max-width: 77.5rem; padding-block: .75rem;
+}
+html.fit .qo.qo-page[data-lobby-root] > .view > .lobby-topbar { grid-column: 1; grid-row: 1; margin-bottom: .5rem; }
+html.fit .qo.qo-page[data-lobby-root] > .view > .dashboard-header { grid-column: 1; grid-row: 2; margin-bottom: .625rem; }
+html.fit .qo.qo-page[data-lobby-root] > .view > .score-rules { grid-column: 1; grid-row: 3; margin-bottom: .625rem; }
+html.fit .qo.qo-page[data-lobby-root] > .view > .cta-row { grid-column: 1; grid-row: 4; position: static; margin-top: 0; }
+html.fit .qo.qo-page[data-lobby-root] > .view > .note { grid-column: 1; margin-top: .5rem; }
+html.fit .qo.qo-page[data-lobby-root] > .view > .leaderboard-panel { grid-column: 2; grid-row: 1 / span 5; align-self: center; }
+
+/* Papan peringkat ringkas: podium lebih rendah, peringkat 4–7 jadi dua kolom */
+html.fit .qo .leaderboard-panel, html.fit .hub-champs .qo { --avatar-size: 2.75rem; --avatar-size-first: 3.5rem; --base-h-first: 2.25rem; --base-h-second: 1.75rem; --base-h-third: 1.25rem; --podium-score-size-first: 1.25rem; }
+html.fit .qo .leaderboard-panel { padding: .75rem 1rem; }
+html.fit .qo .leaderboard-panel .podium { margin-block: .25rem 0; padding-top: 0; }
+html.fit .qo .leaderboard-panel .leaderboard-tabs { margin-bottom: .375rem; }
+html.fit .qo .rank-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .375rem; padding-top: .5rem; overflow: visible; }
+html.fit .qo .rank-list > * { min-width: 0; margin: 0; }
+html.fit .qo .rank-list-row { padding: .25rem .5rem; gap: .375rem; }
+html.fit .qo .rank-list-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.fit .qo .rank-list-dots { display: none; }
+html.fit .qo .rank-list-score { margin-inline-start: auto; }
+html.fit .qo .rank-list-empty, html.fit .qo .leaderboard-loading { grid-column: 1 / -1; padding-block: .5rem; }
+
+/* Lobi utama: kolom juara */
+html.fit .wrap.hub { grid-template-columns: minmax(0, 27rem) minmax(0, 1fr); }
+html.fit .panel.hub-champs { padding: .75rem .875rem; }
+html.fit .hub-champs__sub { margin-block: .125rem; }
+html.fit .panel.hub-champs h2 { font-size: 1.5rem; }
+
+
+/* Lobi game: judul & aturan dipadatkan */
+html.fit .qo .view .dashboard-heading .glogo-hero { width: 3.5rem; height: 3.5rem; }
+html.fit .qo .view .score-rules { padding: .5rem .75rem; }
+html.fit .qo .view .score-rules-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .375rem; }
+html.fit .qo .view .score-rule { padding: .25rem .5rem; gap: .375rem; }
+html.fit .qo .view .score-rule-text { font-size: .75rem; line-height: 1.3; }
+html.fit .qo .view .score-rules-goal, html.fit .qo .view .score-rules-sub { margin-block: .25rem; }
+html.fit .qo .view .score-rules-note { font-size: .6875rem; margin-bottom: 0; }
+/* Banyak tab (10 sirkuit): kisi 5 kolom */
+html.fit .qo .leaderboard-tabs:has(> :nth-child(7)) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-radius: 1rem; }
+html.fit .qo .leaderboard-tabs:has(> :nth-child(7)) > .leaderboard-tab { white-space: normal; font-size: .75rem; line-height: 1.15; padding-inline: .25rem; }
+
+/* Jendela pilihan: lebar mengikuti isi, tanpa gulir */
+html.fit .qo.qo-layer.lobby-sheet .modal-dialog:has(.memo-cfg) { width: min(calc(100% - 2rem), 42rem); max-width: 42rem; }
+html.fit .qo.qo-layer.lobby-sheet .modal-dialog:has(.pk-track-list) { width: min(calc(100% - 2rem), 56rem); max-width: 56rem; }
+html.fit .lobby-sheet .pk-track-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; max-height: none; }
+html.fit .lobby-sheet .pk-track { min-height: 0; }
+
+/* Pembungkus lobi 4–8 tanpa padding tambahan */
+html.fit .game-shell:has([data-lobby-root]) { padding-block: 0; }
+html.fit .qo[data-lobby-root] > .view > .note, html.fit .qo-page > .view > .note { padding-block: .25rem; margin-block: 0 .375rem; }
+/* Tab saringan & podium di papan: lebih rendah */
+html.fit .qo .leaderboard-panel .leaderboard-tab { min-height: 2.75rem; padding-block: .25rem; }
+html.fit .qo .leaderboard-panel .leaderboard-tabs { padding: .1875rem; }
+html.fit .qo .leaderboard-panel .podium, html.fit .hub-champs .qo .podium { gap: .5rem; }
+html.fit .qo .podium-spot { gap: .125rem; }
+html.fit .qo .podium-medal, html.fit .qo .podium-crown { font-size: 1rem; line-height: 1; }
+html.fit .qo .podium-medal .ico, html.fit .qo .podium-crown .ico { width: 1.25rem; height: 1.25rem; }
+html.fit .qo .podium-name { line-height: 1.2; }
+
+/* Peringkat 4–7 di lobi utama: satu kolom ringkas */
+html.fit .hub-champs .qo .rank-list { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+html.fit .hub-champs .qo .rank-list-row { padding: .125rem .5rem; }
+html.fit .hub-champs .qo .rank-list-avatar { width: 1.5rem; height: 1.5rem; font-size: .875rem; }
+html.fit .hub-champs .rank-list-row .hub-champ-detail { width: 2.75rem; height: 2.75rem; min-width: 2.75rem; min-height: 2.75rem; margin-block: -.375rem; }
+html.fit .hub-champs .podium-spot .hub-champ-detail { width: 2.75rem; height: 2.75rem; min-width: 2.75rem; min-height: 2.75rem; margin-block: -.25rem; }
+
+/* Podium paling ringkas agar papan penuh tetap satu layar */
+html.fit .qo .leaderboard-panel, html.fit .hub-champs .qo { --avatar-size: 2.5rem; --avatar-size-first: 3.125rem; --base-h-first: 1.875rem; --base-h-second: 1.5rem; --base-h-third: 1.125rem; }
+html.fit .qo .leaderboard-panel .podium-score { flex-direction: row; justify-content: center; align-items: baseline; gap: .25rem; }
+html.fit .hub-champs .qo .podium-score { flex-direction: row; justify-content: center; align-items: baseline; gap: .25rem; }
+html.fit .wrap.hub { padding-block: .5rem; row-gap: .5rem; }
+html.fit .panel.hub-champs { padding-block: .5rem; }
+html.fit .panel.hub-champs h2 { font-size: 1.25rem; }
+html.fit .hub-champs__sub { font-size: .75rem; }
+html.fit .hub-champs .qo .leaderboard-panel { padding-block: .125rem 0; }
+
+/* Aturan skor panjang (Pengetahuan & Lanjutan): kolom kiri sedikit lebih lebar */
+html.fit .qo.qo-page[data-lobby-root] > .view.active { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); column-gap: 2.5rem; padding-block: .5rem; }
+html.fit .qo .view .score-rule-points { min-width: 0; width: auto; flex: 0 0 auto; font-size: .8125rem; }
+html.fit .qo .view .score-rule-text { flex: 1 1 0; min-width: 0; }
+html.fit .qo .view .score-rules-note { line-height: 1.3; }
+
+/* Lobi Game 1–3 (tanpa data-lobby-root): jarak sama dengan lobi 4–8 */
+html.fit .qo .view.active:has(> .score-rules) { padding-block: .5rem; min-height: calc(100dvh / var(--fit)); align-content: center; }
+html.fit .qo .view > .dashboard-header { margin-bottom: .625rem; }
+html.fit .qo .view > .score-rules { margin-bottom: .625rem; }
+
+/* ===== Layar main di layar besar: dua kolom, papan diperbesar ===== */
+/* Memo: status di kiri, papan di kanan setinggi layar */
+html.fit .game-shell.memo-shell:has(.memo-stage) { width: min(100% - 2rem, 66rem); display: grid; grid-template-columns: 18rem minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); column-gap: 1rem; row-gap: .5rem; height: calc(100dvh / var(--fit)); padding-block: .75rem; align-content: stretch; }
+html.fit .memo-shell:has(.memo-stage) > .game-bar { grid-column: 1; grid-row: 1; flex-wrap: wrap; }
+html.fit .memo-shell:has(.memo-stage) > .memo-hud { grid-column: 1; grid-row: 2; }
+html.fit .memo-shell:has(.memo-stage) > .memo-tools { grid-column: 1; grid-row: 3; justify-content: center; flex-wrap: wrap; }
+html.fit .memo-shell > .memo-stage { grid-column: 2; grid-row: 1 / span 4; }
+html.fit .memo-shell:has(.memo-stage) .memo-hud .row { flex-wrap: wrap; justify-content: center; }
+html.fit .memo-shell:has(.memo-stage) .memo-hud .stats { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.fit .memo-shell:has(.memo-stage) .memo-hud .stat span { font-size: .75rem; }
+html.fit .memo-shell:has(.memo-stage) .memo-hud .stat strong { font-size: 1.25rem; }
+html.fit .memo-shell:has(.memo-stage) .memo-hud .bar { display: block; }
+html.fit .memo-shell .memo-head h2 { font-size: 1.375rem; }
+html.fit .memo-shell .memo-head .kicker { font-size: .8125rem; }
+html.fit .memo-shell .memo-stage > .memo-grid, html.fit .memo-shell .memo-pick > .memo-grid { max-height: 34rem; width: min(100%, 34rem); }
+html.fit .memo-shell .memo-cell .memo-obj b { font-size: 2.5rem; }
+html.fit .memo-shell .memo-cell .memo-obj small { font-size: .8125rem; }
+
+/* Katakunci: papan besar di kiri, status & keyboard di kanan */
+html.fit .game-shell.ka-shell:has(.ka-keyboard) { width: min(100% - 2rem, 70rem); --tile: clamp(1.75rem, calc((100dvh / var(--fit) - 10rem) / 7), 4.25rem); height: calc(100dvh / var(--fit)); grid-template-rows: auto minmax(0, 1fr); padding-block: .75rem; }
+html.fit .ka-content:has(.ka-keyboard) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-rows: max-content; align-content: center; column-gap: 2.5rem; row-gap: .75rem; }
+html.fit .ka-content:has(.ka-keyboard) > * { grid-column: 2; min-width: 0; }
+html.fit .ka-content:has(.ka-keyboard) > .ka-board { grid-column: 1; grid-row: 1 / span 12; align-self: center; }
+html.fit .ka-content:has(.ka-keyboard) .ka-key { min-height: 3.25rem; font-size: 1.125rem; }
+
+/* Susun Kata: kata ditemukan di kiri, rak huruf di kanan */
+html.fit .su-shell:has(.su-playhead) { width: min(100% - 2rem, 70rem); height: calc(100dvh / var(--fit)); }
+html.fit .su-shell .su-content:has(.su-playhead) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); grid-auto-rows: max-content; align-content: center; column-gap: 1.25rem; row-gap: .5rem; }
+html.fit .su-content:has(.su-playhead) > * { grid-column: 2; min-width: 0; }
+html.fit .su-content:has(.su-playhead) > .su-playhead, html.fit .su-content:has(.su-playhead) > .su-bars { grid-column: 1 / -1; }
+html.fit .su-shell .su-content:has(.su-playhead) > .su-found { grid-column: 1; grid-row: 3 / span 8; align-self: stretch; min-height: 16rem; max-height: 22rem; }
+html.fit .su-content:has(.su-playhead) .su-entry { min-height: 4rem; font-size: 1.5rem; }
+html.fit .memo-shell:has(.memo-stage) > .game-bar h1 { flex: 1 1 100%; white-space: normal; overflow: visible; }
+
+/* Soal kuis: soal panjang (G2/G3) tetap satu layar */
+html.fit .qo .view.active:has(.game-topbar) { padding-block: .75rem; }
+html.fit .qo .knowledge-question-card, html.fit .qo .advmath-question-card { font-size: 1.25rem; line-height: 1.35; padding: 1rem 1.25rem; min-height: 0; }
+html.fit .qo .knowledge-option-btn, html.fit .qo .advmath-option-btn { padding-block: .625rem; min-height: 3.25rem; }
+html.fit .qo .advmath-hint-row { margin-top: .5rem; }
+html.fit .qo .advmath-hint-btn { min-height: 3rem; padding-block: .25rem; }
+html.fit .qo .advmath-hint-note { margin-block: .25rem 0; font-size: .75rem; }
+
+/* ===== Layar akhir: kotak statistik berjajar, jendela lebih lebar ===== */
+html.fit .qo.qo-layer .modal-dialog:has(.end-game-stat) { width: min(calc(100% - 2rem), 48rem); max-width: 48rem; margin-block: .5rem; min-height: calc(100% - 1rem); }
+html.fit .qo .modal-body:has(> .end-game-stat) { display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: .5rem; }
+html.fit .qo .modal-body:has(> .end-game-stat) > * { flex: 1 0 100%; margin-block: 0; min-width: 0; }
+html.fit .qo .modal-body > .end-game-stat { flex: 1 1 10rem; }
+html.fit .qo .modal-body:has(> .end-game-stat) .rank-insight { padding-block: .5rem; }
+
+/* ===== Profil: dua kolom (isian di kiri, avatar di kanan) ===== */
+html.fit .modal__panel:has(.acct-form) { width: min(100% - 2rem, 50rem); gap: .625rem; padding-block: 1rem; }
+html.fit .acct-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; gap: .5rem 1.5rem; align-content: start; }
+html.fit .acct-form > * { grid-column: 1; }
+html.fit .acct-form > .note, html.fit .acct-form > .acct-modes { grid-column: 1 / -1; }
+html.fit .acct-form > .avatars { grid-column: 2; grid-row: 2 / span 8; align-self: start; }
+html.fit .acct-form > .acct-switch { grid-column: 1; }
+html.fit .qo .modal-body:has(> .end-game-stat) ol { columns: 2; column-gap: 2rem; text-align: start; margin-block: 0; }
+html.fit .qo .modal-body:has(> .end-game-stat) ol > li { break-inside: avoid; }
+
+/* Layar antar-soal/hasil Reaksi: kartu di tengah dan mengisi layar, bukan menempel kecil di atas */
+html.fit .game-shell:has(.rf-result) { height: calc(100dvh / var(--fit)); grid-template-rows: auto minmax(0, 1fr); padding-block: .75rem; }
+html.fit .game-shell:has(.rf-result) .rf-content { align-content: stretch; min-height: 0; }
+html.fit .game-shell:has(.rf-result) .rf-result { align-content: center; min-height: min(26rem, 100%); }
+html.fit .rf-result h2 { font-size: 4rem; }
+html.fit .rf-result .btn { min-width: 14rem; min-height: 3.5rem; font-size: 1.125rem; }
+
+html.fit .qo .rf-table-wrap { max-height: none; margin-block: 0; }
+html.fit .qo .rf-table th, html.fit .qo .rf-table td { padding-block: .125rem; line-height: 1.3; }
+
+/* Duel Katakunci: papanku kiri, keyboard tengah, papan lawan kanan */
+html.fit .ka-content:has(.ka-keyboard) > .ka-board--main, html.fit .ka-content:has(.ka-opponent) > .ka-board--main { grid-column: 1; grid-row: 1 / span 12; align-self: center; }
+html.fit .ka-content:has(.ka-opponent) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-auto-rows: max-content; align-content: center; column-gap: 1.5rem; row-gap: .75rem; }
+html.fit .ka-content:has(.ka-opponent) > * { grid-column: 2; min-width: 0; }
+html.fit .ka-content:has(.ka-opponent) > .ka-board--main { grid-column: 1; }
+html.fit .ka-content:has(.ka-opponent) > .ka-opponent { grid-column: 3; grid-row: 1 / span 12; align-self: center; max-width: 14rem; }
+html.fit .game-shell.ka-shell:has(.ka-opponent) { width: min(100% - 2rem, 76rem); --tile: clamp(1.75rem, calc((100dvh / var(--fit) - 10rem) / 7), 3.75rem); height: calc(100dvh / var(--fit)); grid-template-rows: auto minmax(0, 1fr); padding-block: .75rem; }
+
+/* Tamu di lobi utama & pembeberan Susun Kata: rapatkan sedikit */
+html.fit .hub > .note { padding-block: .25rem; }
+html.fit .hub-champs .leaderboard-status, html.fit .hub-champs .rank-list-empty { padding-block: .25rem; }
+html.fit .su-shell:has(.su-result) { padding-block: .5rem; gap: .5rem; }
+html.fit .su-shell .su-result { gap: .375rem; padding-block: .75rem; }
+
+/* Tombol medali tetap 44px tanpa menambah tinggi baris */
+html.fit .hub-champs .qo .rank-list .rank-list-row .hub-champ-detail { margin-block: -.4375rem; }
+/* Memo: tiga baris saringan (44px) tetap muat */
+html.fit .qo .leaderboard-panel:has(.leaderboard-tabs ~ * .leaderboard-tabs), html.fit .qo[data-lobby-root] .leaderboard-panel { padding-block: .375rem; }
+html.fit .qo[data-lobby-root] .leaderboard-panel .leaderboard-tabs { margin-bottom: .1875rem; padding: .0625rem; }
+html.fit .qo[data-lobby-root] .leaderboard-panel .podium { margin-top: 0; }
+@media (max-height: 39em) { html.fit .hub-champs__sub { display: none; } }

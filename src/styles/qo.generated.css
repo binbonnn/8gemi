@@ -87,7 +87,7 @@ body:has(.qo)::before{
 .qo .view{
     display: none;
     flex-direction: column;
-    min-height: 100dvh;
+    min-height: calc(100dvh / var(--fit, 1));
     padding:1.25rem 1rem 2rem;
     width: 100%;
     max-width:35rem;
@@ -1025,7 +1025,7 @@ body:has(.qo)::before{
         transition-duration: 0.001ms !important;
     }}
 @supports (height: 100dvh){.qo .view{
-        min-height: 100dvh;
+        min-height: calc(100dvh / var(--fit, 1));
     }}
 @media (min-width: 48em){.qo .view{
         max-width:40rem;

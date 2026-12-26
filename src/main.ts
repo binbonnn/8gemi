@@ -1,5 +1,7 @@
 import './styles/main.css';
 import './styles/arcade.css';
+import './styles/desktop.css';
+import { startFit } from './core/fit';
 import { startIcons } from './core/icons';
 import { router, ROUTE_LOADERS } from './core/router';
 import { store } from './core/store';
@@ -9,6 +11,7 @@ import { loadAccount, setLegacy } from './core/account';
 import { hubRoute } from './hub';
 import type { GameId } from './games/quiz/config';
 
+startFit();
 const root = document.getElementById('app')!;
 router.mount(root);
 router.register('hub', hubRoute);
