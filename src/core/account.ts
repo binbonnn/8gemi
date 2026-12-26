@@ -1,8 +1,9 @@
 /* Akun = Firebase Auth (email sintetis, tidak pernah ditampilkan/dikirimi) + username unik.
    usernames/{huruf_kecil} = pemesanan nama; accounts/{uid} = nama & avatar publik. Password hanya di Firebase Auth. */
-import { EmailAuthProvider, linkWithCredential, signInWithEmailAndPassword, signOut, unlink } from 'firebase/auth';
+import { EmailAuthProvider, createUserWithEmailAndPassword, deleteUser, linkWithCredential, signInWithEmailAndPassword, signOut, unlink } from 'firebase/auth';
+import type { Firestore } from 'firebase/firestore';
 import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { authUser, describeError, ensureAuth, getAuthInstance, getDb, restoreAuth, saveProfile, type Player } from './cloud';
+import { authUser, describeError, ensureAuth, getAuthInstance, getDb, restoreAuth, saveProfile, secondSession, type Player } from './cloud';
 import { forgetNames } from './names';
 import { withTimeout } from './util';
 import { cooldownLeft, passwordValid, usernameError, usernameValid } from './username';
@@ -45,7 +46,15 @@ async function nameDoc(lower: string): Promise<{ uid: string; email: string } | 
   return s.exists() ? (s.data() as { uid: string; email: string }) : null;
 }
 
-/** Buat username baru. Sesi anonim yang ada dipakai, sehingga data profil lama (uid sama) ikut terbawa. */
+function claimBatch(db: Firestore, uid: string, email: string, username: string, avatar: string) {
+  const lower = username.toLowerCase(), batch = writeBatch(db);
+  batch.set(doc(db, 'usernames', lower), { uid, email, createdAt: serverTimestamp() });
+  batch.set(doc(db, 'accounts', uid), { username, usernameLower: lower, avatar, changedAt: null, updatedAt: serverTimestamp() });
+  return wait(batch.commit());
+}
+
+/** Buat username baru. Tanpa akun: sesi anonim dipakai, sehingga data profil lama (uid sama) ikut terbawa.
+ *  Sedang masuk akun lain: akun dibuat di sesi kedua, akun lama baru diganti setelah semuanya berhasil. */
 export async function register(username: string, password: string, avatar: string): Promise<Player> {
   if (!usernameValid(username)) throw new AccountError(usernameError);
   if (!passwordValid(password)) throw new AccountError('Password 6–64 karakter.');
@@ -55,19 +64,24 @@ export async function register(username: string, password: string, avatar: strin
     await ensureAuth();
     if (await nameDoc(lower)) throw new AccountError(taken);
     const auth = getAuthInstance()!;
-    let user = authUser()!;
-    if (await loadAccount()) throw new AccountError('Keluar dari akun ini dulu (Ganti akun).');
     const email = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}@8gemi.example.com`;
-    await wait(linkWithCredential(user, EmailAuthProvider.credential(email, password)));
+    const other = await loadAccount() ? secondSession() : null;
     try {
-      // Masuk ulang agar token memuat identitas password (diperiksa rules).
-      user = (await wait(signInWithEmailAndPassword(auth, email, password))).user;
-      const db = needDb(), batch = writeBatch(db);
-      batch.set(doc(db, 'usernames', lower), { uid: user.uid, email, createdAt: serverTimestamp() });
-      batch.set(doc(db, 'accounts', user.uid), { username, usernameLower: lower, avatar, changedAt: null, updatedAt: serverTimestamp() });
-      await wait(batch.commit());
+      if (other) {
+        const { user } = await wait(createUserWithEmailAndPassword(other.auth, email, password));
+        try { await claimBatch(other.db, user.uid, email, username, avatar); }
+        catch (e) { await deleteUser(user).catch(() => {}); throw e; }
+        await wait(signInWithEmailAndPassword(auth, email, password));
+        await signOut(other.auth).catch(() => {});
+      } else {
+        await wait(linkWithCredential(authUser()!, EmailAuthProvider.credential(email, password)));
+        try {
+          // Masuk ulang agar token memuat identitas password (diperiksa rules).
+          const { user } = await wait(signInWithEmailAndPassword(auth, email, password));
+          await claimBatch(needDb(), user.uid, email, username, avatar);
+        } catch (e) { await unlink(authUser()!, 'password').catch(() => {}); throw e; }
+      }
     } catch (e) {
-      await unlink(authUser()!, 'password').catch(() => {});
       if (await nameDoc(lower).catch(() => null)) throw new AccountError(taken);
       throw e;
     }
@@ -113,5 +127,3 @@ export async function updateAccount(username: string, avatar: string): Promise<P
     return await saveProfile({ name: username, avatar });
   } catch (e) { throw friendly(e); }
 }
-
-export const logout = async (): Promise<void> => { const a = getAuthInstance(); if (a) await signOut(a); forgetNames(); };

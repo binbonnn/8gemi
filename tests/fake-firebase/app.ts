@@ -1,1 +1,1 @@
-export const initializeApp = (_c: unknown) => ({ fake: true });
+export const initializeApp = (_c: unknown, name = '') => ({ fake: true, name });

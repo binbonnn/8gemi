@@ -1,6 +1,6 @@
 import { BOARD_MAX, compareEntries } from '../engine/rank';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, onAuthStateChanged, signInAnonymously, type Auth, type User } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, signInAnonymously, type Auth, type User, initializeAuth, inMemoryPersistence } from 'firebase/auth';
 import {
   collection, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, runTransaction, setDoc, deleteDoc,
   type Firestore
@@ -64,6 +64,13 @@ function mark(ok: boolean, err?: unknown): void {
 
 /* ---------------- Auth ---------------- */
 let authReady: Promise<User | null> | null = null;
+/* Sesi kedua (hanya di memori) untuk membuat akun baru tanpa mengeluarkan akun yang sedang masuk. */
+let kedua: { auth: Auth; db: Firestore } | null = null;
+export function secondSession(): { auth: Auth; db: Firestore } | null {
+  if (!init()) return null;
+  if (!kedua) { const a = initializeApp(CONFIG, 'daftar'); kedua = { auth: initializeAuth(a, { persistence: inMemoryPersistence }), db: getFirestore(a) }; }
+  return kedua;
+}
 export const getAuthInstance = (): Auth | null => (init() ? auth : null);
 export const authUser = (): User | null => auth?.currentUser ?? null;
 

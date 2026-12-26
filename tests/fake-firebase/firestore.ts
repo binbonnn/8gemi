@@ -143,9 +143,8 @@ function checkSusun(path: string, d: Obj, existed: Obj | undefined): void {
 }
 
 /* Tiruan aturan username/akun (BUKAN pengganti Firestore Rules asli). `after` = isi setelah batch. */
-function checkAccount(path: string, d: Obj | undefined, existed: Obj | undefined, after: (p: string) => Obj | undefined): void {
+function checkAccount(path: string, d: Obj | undefined, existed: Obj | undefined, after: (p: string) => Obj | undefined, me: string | null): void {
   const [coll, id] = path.split('/');
-  const me = authUid();
   if (coll === 'usernames') {
     if (!d) { if (existed?.uid !== me || after('accounts/' + me)?.usernameLower === id) throw deny(); return; }
     if (existed || d.uid !== me || !/^[a-z0-9]{3,16}$/.test(id!) || !hasOnly(d, ['uid', 'email', 'createdAt']) || after('accounts/' + me)?.usernameLower !== id) throw deny();
@@ -159,7 +158,7 @@ function checkAccount(path: string, d: Obj | undefined, existed: Obj | undefined
     if (existed.usernameLower !== d.usernameLower && after('usernames/' + existed.usernameLower)) throw deny();
   }
 }
-export function writeBatch(_db: unknown) {
+export function writeBatch(db: { name?: string }) {
   const ops: Array<{ path: string; kind: 'set' | 'update' | 'delete'; data?: Obj }> = [];
   return {
     set(ref: { path: string }, data: Obj) { ops.push({ path: ref.path, kind: 'set', data }); },
@@ -169,13 +168,13 @@ export function writeBatch(_db: unknown) {
       const next = new Map<string, Obj | undefined>();
       for (const o of ops) next.set(o.path, o.kind === 'delete' ? undefined : JSON.parse(JSON.stringify(o.kind === 'update' ? { ...read(o.path), ...o.data } : o.data)));
       const after = (p: string) => (next.has(p) ? next.get(p) : read(p));
-      for (const [p, d] of next) checkAccount(p, d, read(p), after);
+      for (const [p, d] of next) checkAccount(p, d, read(p), after, sessionStorage.getItem('fakeauth:uid' + (db.name ? ':' + db.name : '')));
       for (const [p, d] of next) { if (d) localStorage.setItem(P + p, JSON.stringify(d)); else localStorage.removeItem(P + p); fire(p); }
     })
   };
 }
 
-export const getFirestore = (_a: unknown) => ({ fake: true });
+export const getFirestore = (app: { name?: string }) => ({ fake: true, name: app.name });
 export const collection = (_db: unknown, ...segs: string[]) => ({ path: segs.join('/'), isColl: true });
 export const serverTimestamp = () => Date.now();
 export function doc(base: any, ...segs: (string | undefined)[]) {

@@ -2,11 +2,13 @@
 import { doc, getDoc } from 'firebase/firestore';
 import type { Firestore } from 'firebase/firestore';
 import { withTimeout } from './util';
+import { usernameValid } from './username';
 import type { BoardRow } from '../engine/rank';
 
 type Identity = { name: string; avatar: string } | null;
 const cache = new Map<string, { t: number; v: Promise<Identity> }>();
-export const forgetNames = (): void => cache.clear();
+const owners = new Map<string, { t: number; v: Promise<string | null> }>();
+export const forgetNames = (): void => { cache.clear(); owners.clear(); };
 
 function identity(db: Firestore, uid: string): Promise<Identity> {
   const hit = cache.get(uid);
@@ -18,10 +20,26 @@ function identity(db: Firestore, uid: string): Promise<Identity> {
   return v;
 }
 
+/** uid pemilik sebuah username (null bila nama itu belum dipakai akun). */
+function owner(db: Firestore, lower: string): Promise<string | null> {
+  const hit = owners.get(lower);
+  if (hit && Date.now() - hit.t < 60000) return hit.v;
+  const v = withTimeout(getDoc(doc(db, 'usernames', lower)), 8000, 'Memuat nama melebihi 8 detik.')
+    .then((s): string | null => (s.exists() ? String((s.data() as Record<string, unknown>).uid) : null))
+    .catch(() => { owners.delete(lower); return null; });
+  owners.set(lower, { t: Date.now(), v });
+  return v;
+}
+
 export async function withCurrentNames(db: Firestore, rows: BoardRow[]): Promise<BoardRow[]> {
   return Promise.all(rows.map(async (r) => {
     const i = r.uid ? await identity(db, String(r.uid)) : null;
-    return i ? { ...r, name: i.name, avatar: i.avatar } : r;
+    if (i) return { ...r, name: i.name, avatar: i.avatar };
+    // Baris lama (tanpa uid / uid lama): username yang sama memakai avatar akun pemilik nama itu.
+    const name = String(r.name ?? '');
+    const uid = usernameValid(name) ? await owner(db, name.toLowerCase()) : null;
+    const j = uid ? await identity(db, uid) : null;
+    return j ? { ...r, avatar: j.avatar } : r;
   }));
 }
 

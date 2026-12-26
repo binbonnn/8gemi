@@ -844,7 +844,15 @@ a.card:hover .card__glyph { animation-play-state: paused; }
 }
 
 /* Akun: pilih Buat akun / Masuk, tampilkan password. */
-.acct-modes { display: flex; gap: 0.5rem; }
+.acct-form { display: flex; flex-direction: column; gap: 1.25rem; }
+.acct-form > * { margin: 0; }
+.acct-form .field { gap: 0.5rem; }
+.acct-form .avatars { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.625rem; min-width: 0; }
+.acct-form .avatars legend { margin-bottom: 0.625rem; }
+@media (min-width: 30em) { .acct-form .avatars { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.acct-switch { border-top: 1px solid var(--edge, var(--line)); padding-top: 1.25rem; }
+.acct-switch .btn { width: 100%; }
+.acct-modes { display: flex; gap: 0.75rem; }
 .acct-modes .btn { flex: 1; white-space: nowrap; padding-inline: 0.75em; }
 .acct-modes .btn.is-on { outline: 2px solid currentColor; font-weight: 700; }
 .acct-show { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }

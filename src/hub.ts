@@ -2,7 +2,7 @@ import { router, type Route } from './core/router';
 import { store } from './core/store';
 import { audio } from './core/audio';
 import { getStatus, enabled, onStatus } from './core/cloud';
-import { getLegacy, loadAccount, login, logout, register, setLegacy, updateAccount } from './core/account';
+import { getLegacy, loadAccount, login, register, setLegacy, updateAccount } from './core/account';
 import { cooldownLeft, passwordValid, suggestUsername, usernameError, usernameValid, PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from './core/username';
 import { invalidateChampions } from './core/hubboard';
 import { esc, nameValid, errText } from './core/util';
@@ -29,25 +29,21 @@ const MODE_LABEL: Record<Mode, string> = { create: 'Buat akun', login: 'Masuk', 
 
 const fmtWhen = (t: number): string => new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
-async function switchAccount(): Promise<void> {
-  await store.flush();
-  await logout();
-  store.reset();
-  await openProfile('login');
-}
-
-export function openProfile(start?: Mode): Promise<unknown> {
+/** `switching` = sedang masuk dan membuka form akun lain; akun sekarang tetap aktif sampai berhasil. */
+export function openProfile(switching = false): Promise<unknown> {
   const p = store.profile();
-  let mode: Mode = !enabled() ? 'guest' : store.isRegistered() ? 'edit' : start ?? 'create';
-  const claim = mode === 'edit' ? null : getLegacy();
+  let mode: Mode = !enabled() ? 'guest' : switching ? 'login' : store.isRegistered() ? 'edit' : 'create';
+  const claim = mode === 'edit' || switching ? null : getLegacy();
   let avatar = claim?.avatar ?? p.avatar;
   const initial = mode === 'edit' || (mode === 'guest' && p.name !== 'Pemain') ? p.name : claim ? suggestUsername(claim.name) : '';
   const body = document.createElement('form');
   body.noValidate = true;
+  body.className = 'acct-form';
   const pass = (name: string, label: string, auto: string) => `<label class="field" data-field="${name}">${label}
       <input name="${name}" type="password" maxlength="${PASSWORD_MAX}" autocomplete="${auto}" autocapitalize="none" spellcheck="false">
     </label>`;
   body.innerHTML = `
+    ${switching ? `<p class="note" role="note">Kamu tetap masuk sebagai <strong>${esc(p.name)}</strong> sampai berhasil pindah akun.</p>` : ''}
     ${claim ? `<p class="note" role="note">Profil lama <strong>${esc(claim.name)}</strong> perlu username dan password. Skormu tetap ada.</p>` : ''}
     ${mode === 'create' || mode === 'login' ? `<div class="acct-modes" role="group" aria-label="Jenis akses"><button type="button" class="btn btn--ghost" data-mode="create">Buat akun</button><button type="button" class="btn btn--ghost" data-mode="login">Masuk</button></div>` : ''}
     <label class="field">Username (${USERNAME_MIN}–${USERNAME_MAX} huruf/angka)
@@ -59,10 +55,10 @@ export function openProfile(start?: Mode): Promise<unknown> {
     <fieldset class="avatars" data-avatars><legend>Avatar</legend>
       ${AVATARS.map((a) => `<button type="button" class="avatar${a === avatar ? ' is-on' : ''}" data-av="${a}" aria-pressed="${a === avatar}" aria-label="Avatar ${a}">${a}</button>`).join('')}
     </fieldset>
-    ${mode === 'edit' ? '<button type="button" class="btn btn--ghost" data-switch>Ganti akun</button>' : ''}
+    ${mode === 'edit' ? '<div class="acct-switch"><button type="button" class="btn btn--ghost" data-switch>Ganti akun</button></div>' : ''}
     ${mode === 'guest' ? '<p class="tiny muted">Nama hanya berlaku selama halaman ini terbuka.</p>' : ''}`;
   return modal({
-    title: mode === 'edit' ? 'Ubah profil' : 'Profil pemain', body,
+    title: switching ? 'Ganti akun' : mode === 'edit' ? 'Ubah profil' : 'Profil pemain', body,
     actions: [{ label: 'Batal', value: false, variant: 'ghost' }, { label: MODE_LABEL[mode], value: true, variant: 'primary' }],
     onMount: (root, close) => {
       const save = root.querySelector<HTMLButtonElement>('[data-i="1"]')!;
@@ -80,7 +76,7 @@ export function openProfile(start?: Mode): Promise<unknown> {
         const t = e.target as HTMLElement;
         const m = t.closest<HTMLElement>('[data-mode]');
         if (m) { mode = m.dataset.mode as Mode; err.hidden = true; paint(); return; }
-        if (t.closest('[data-switch]')) { close(false); void switchAccount().catch((x) => toast({ type: 'error', title: 'Gagal keluar', msg: errText(x) })); return; }
+        if (t.closest('[data-switch]')) { close(false); void openProfile(true); return; }
         const b = t.closest<HTMLElement>('[data-av]'); if (!b) return;
         avatar = b.dataset.av!;
         body.querySelectorAll<HTMLElement>('[data-av]').forEach((x) => { const on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-pressed', String(on)); });
@@ -97,7 +93,8 @@ export function openProfile(start?: Mode): Promise<unknown> {
         c.hidden = false; c.textContent = `Username bisa diganti lagi ${fmtWhen(Date.now() + left)}. Avatar bebas diganti.`;
       }).catch(() => {});
       paint();
-      input.focus();
+      input.focus({ preventScroll: true });
+      root.querySelector('.modal__panel')!.scrollTop = 0; // judul selalu terlihat saat dibuka
       const submit = async () => {
         if (save.disabled) return;
         const name = input.value.trim();
@@ -110,8 +107,10 @@ export function openProfile(start?: Mode): Promise<unknown> {
         try {
           if (mode === 'guest') store.setGuest(name, avatar);
           else {
+            if (switching) await store.flush();
             const player = mode === 'create' ? await register(name, pw, avatar) : mode === 'login' ? await login(name, pw) : await updateAccount(name, avatar);
             setLegacy(null);
+            if (switching) store.reset();
             invalidateChampions();
             await store.adopt(player);
           }

@@ -32,6 +32,9 @@ async function daftar(p, name, pw, pw2 = pw) {
   ok('password tidak ada di Firestore', !(await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('fakefs:') && k !== 'fakefs:__auth').some((k) => localStorage.getItem(k).includes('rahasia1')))));
 
   await open(p); ok('pertama kali boleh ganti', !(await p.getAttribute('.modal input[name="name"]', 'readonly')));
+  await p.click('.modal [data-switch]'); await p.waitForSelector('.modal input[name="password"]');
+  await closeModal(p); ok('Batal ganti akun: tetap masuk', /Bintang/.test(await p.locator('.chip').first().innerText()));
+  await p.reload(); await chip(p, 'Bintang'); await open(p); ok('setelah muat ulang masih akun yang sama', (await p.locator('.modal [data-switch]').count()) === 1);
   await p.click('.modal [data-switch]'); await p.waitForSelector('.modal input[name="password"]'); await p.click('.modal [data-mode="create"]');
   await daftar(p, 'BINTANG', 'rahasia1'); ok('kembar beda huruf besar ditolak', /sudah dipakai/.test(await errText(p)));
   await daftar(p, 'Teman1', 'rahasia2'); await chip(p, 'Teman1');
@@ -61,6 +64,13 @@ async function daftar(p, name, pw, pw2 = pw) {
   ok('avatar bebas diganti saat cooldown', (await get(p, 'accounts/' + n1.uid)).avatar === '🐯');
   await p.evaluate((uid) => { const k = 'fakefs:accounts/' + uid, a = JSON.parse(localStorage.getItem(k)); a.changedAt = Date.now() - 3 * 864e5 - 1000; localStorage.setItem(k, JSON.stringify(a)); }, n1.uid);
   await open(p); await p.waitForTimeout(300); ok('setelah 3 hari terbuka lagi', (await p.getAttribute('.modal input[name="name"]', 'readonly')) === null); await closeModal(p);
+
+  // Baris lama tanpa uid: avatar ikut akun dengan username sama.
+  await p.evaluate(() => localStorage.setItem('fakefs:records_10/lama', JSON.stringify({ name: 'bintang2', avatar: '🐸', time: 5, mistakes: 0 })));
+  await p.goto(URL + '#/multiply'); await p.click('[data-count="10"].leaderboard-tab'); await p.waitForFunction(() => document.body.innerText.includes('bintang2'), null, { timeout: 8000 }).catch(() => {});
+  const papan = await p.evaluate(() => document.body.innerHTML);
+  ok('papan game: baris lama ikut avatar terbaru', papan.includes('bintang2') && !papan.includes('🐸'));
+  await p.goto(URL); await p.waitForSelector('[data-profile].chip');
 
   // Klaim profil lama: sesi anonim + players/{uid} tanpa akun.
   const q = await ctx.newPage(); q.on('pageerror', (e) => errs.push(e.message));
