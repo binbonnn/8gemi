@@ -63,9 +63,11 @@ html.fit .qo .leaderboard-tabs:has(> :nth-child(7)) > .leaderboard-tab { white-s
 
 /* Jendela pilihan: lebar mengikuti isi, tanpa gulir */
 html.fit .qo.qo-layer.lobby-sheet .modal-dialog:has(.memo-cfg) { width: min(calc(100% - 2rem), 42rem); max-width: 42rem; }
-html.fit .qo.qo-layer.lobby-sheet .modal-dialog:has(.pk-track-list) { width: min(calc(100% - 2rem), 56rem); max-width: 56rem; }
-html.fit .lobby-sheet .pk-track-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; max-height: none; }
-html.fit .lobby-sheet .pk-track { min-height: 0; }
+html.fit .qo.qo-layer.lobby-sheet .modal-dialog:has(.pk-track-list) { width: min(calc(100% - 2rem), 72rem); max-width: 72rem; }
+html.fit .lobby-sheet .pk-track-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; max-height: none; }
+html.fit .lobby-sheet .pk-setelan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 0 1rem; align-items: end; margin-top: .5rem; }
+html.fit .lobby-sheet .pk-setelan .pk-opts, html.fit .lobby-sheet .pk-setelan .pk-hero__actions { margin: 0; }
+html.fit .lobby-sheet .pk-setelan .tiny { grid-row: 2; grid-column: 1 / -1; margin: .375rem 0 0; }
 
 /* Pembungkus lobi 4–8 tanpa padding tambahan */
 html.fit .game-shell:has([data-lobby-root]) { padding-block: 0; }

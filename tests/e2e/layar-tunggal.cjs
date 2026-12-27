@@ -31,7 +31,7 @@ const log = [], fails = [];
       await open('refleks'); await p.click('[data-rf-n="8"]'); await measure('Refleks solo');
       await open('kata'); await p.click('[data-ka="mulai"][data-v="5"], [data-ka="mulai"] >> nth=1'); await measure('Kata solo');
       await open('susun'); await p.click('[data-su="mulai"][data-v="6"]'); await p.clock.runFor(3500); await measure('Susun solo');
-      await open('piksel'); await p.click('[data-pk="drive"]'); await p.click('[data-pk="rotate-dismiss"]').catch(() => {}); await measure('Piksel balap');
+      await open('piksel'); await p.click('[data-pk="drive"]'); await p.waitForSelector('[data-apx-canvas]'); await measure('Piksel balap');
     } catch (e) { fails.push(`FAIL ${w}x${h} f${f} galat skrip: ${String(e).split('\n')[0]}`); }
     await ctx.close();
   }

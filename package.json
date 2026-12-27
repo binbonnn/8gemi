@@ -12,7 +12,8 @@
     "check": "tsc --noEmit && vitest run && vite build"
   },
   "dependencies": {
-    "firebase": "^11.0.0"
+    "firebase": "^11.0.0",
+    "three": "^0.128.0"
   },
   "devDependencies": {
     "jsdom": "^25.0.0",

@@ -50,8 +50,9 @@ const ukur = () => {
     for (const g of ['refleks', 'kata', 'susun', 'piksel']) {
       await langkah('pilih-' + g, async () => { await home(g); await p.click('[data-lobby="solo"]'); await p.waitForTimeout(400); });
       await langkah('main-' + g, async () => {
-        for (let i = 0; i < 4; i++) {
-          const btn = p.locator('.lobby-sheet button:visible:not([data-dismiss]):not(.btn-close), [data-rf="mulai"]:visible, [data-su="mulai"]:visible, [data-pk="mulai"]:visible, .pk-track:visible').first();
+        if (g === 'piksel') { await p.click('[data-pk="drive"]'); await p.waitForSelector('[data-apx-canvas]'); }
+        for (let i = 0; g !== 'piksel' && i < 4; i++) {
+          const btn = p.locator('.lobby-sheet button:visible:not([data-dismiss]):not(.btn-close), [data-rf="mulai"]:visible, [data-su="mulai"]:visible').first();
           if (!(await btn.count())) break;
           await btn.click(); await p.waitForTimeout(700);
         }

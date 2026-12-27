@@ -1,0 +1,179 @@
+/** Satu balapan APEX 3D: pasang lapisan layar penuh, jalankan loop, dan bersihkan semuanya lewat destroy(). */
+import './apex.css';
+import { AudioSys } from './audio';
+import { updateCamera } from './camera';
+import { RACE_HTML } from './dom';
+import { updateEnvironment } from './environment';
+import { formatTime, getSortedCars, showToast, syncWeatherHUD, updateHUD } from './hud';
+import { bindControls, releaseKeys, syncSound } from './input';
+import { resolveCarCollisions, spawnCars, updateCar } from './physics';
+import { disposeRenderer, initRenderer, renderFrame, resize } from './renderer';
+import { resetState, S } from './state';
+import { buildTrack } from './world/build';
+
+export type Diff = 'easy' | 'pro' | 'ace';
+export type Weather = 'cerah' | 'hujan';
+export interface RaceResult {
+  ms: number; finished: boolean; hits: number; lap: number; bestLapMs: number | null; topKmh: number;
+  position: number; standings: { name: string; color: string; isPlayer: boolean; status: string }[];
+}
+export interface RaceOpts {
+  trackIndex: number; diff: Diff; laps: number; weather: Weather;
+  /** Duel: tanpa bot, tanpa jeda, waktu mengikuti jam dinding. */
+  duel: boolean;
+  autoGas: boolean | null; muted: boolean;
+  onAutoGas(v: boolean): void; onMute(v: boolean): void;
+  onTick(ms: number, lap: number): void;
+  opponentText(): string;
+  onFinish(): void; onQuit(): void; onRestart(): void;
+}
+export interface Race { go(): void; result(finished: boolean): RaceResult; destroy(): void }
+
+const STEP = 1 / 30;
+
+export function createRace(o: RaceOpts): Race {
+  const root = document.createElement('div');
+  root.className = 'apx';
+  root.setAttribute('data-apx-root', '');
+  root.innerHTML = RACE_HTML;
+  // Di luar <body> supaya zoom desktop (html.fit body) tidak menggeser kanvas dan sentuhan.
+  document.documentElement.appendChild(root);
+  const q = <E extends Element = HTMLElement>(sel: string): E => root.querySelector<E>(sel)!;
+  const id = (x: string): HTMLElement => q('#' + x);
+  const ac = new AbortController();
+  const coarse = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+  resetState({
+    root, selectedDiff: o.diff, selectedLaps: o.laps, camMode: 0, rearViewActive: false,
+    isTouchDevice: coarse, autoGas: o.autoGas ?? (coarse || window.innerWidth <= 900),
+    gamePhase: 'countdown', countdownTimer: 3, raceTime: 0, toastTimer: 0, globalTime: 0,
+    keys: { up: false, down: false, left: false, right: false, boost: false },
+    cars: [], gantryLights: [], crowdMeshes: [], crewMeshes: [], sweeperObjs: [], coneObjs: [], boostPadObjs: [], themeAnimObjs: [],
+    currentWeather: o.weather, camShake: 0, contactAOTexCache: null, headlightBeamTexCache: null,
+    miniCanvas: id('minimapCanvas'), mctx: (id('minimapCanvas') as HTMLCanvasElement).getContext('2d'),
+    speedLinesOverlay: id('speedLinesOverlay'), hud: id('hud'), wrongWayPill: id('wrongWayPill'), toastPill: id('toastPill'),
+    hudPos: id('hudPos'), hudLap: id('hudLap'), hudTime: id('hudTime'), hudSpeed: id('hudSpeed'), speedArc: id('speedArc'),
+    hudGear: id('hudGear'), boostFill: id('boostFill'), driftState: id('driftState')
+  });
+  S.miniCanvas.width = 280; S.miniCanvas.height = 192;
+  // Tanpa WebGL lapisan harus dilepas lagi supaya lobi tidak tertutup.
+  try { initRenderer(q<HTMLCanvasElement>('[data-apx-canvas]')); }
+  catch (e) { root.remove(); throw e; }
+
+  let raf = 0, last = 0, goAt = 0, top = 0, dead = false;
+  let finishTimer: ReturnType<typeof setTimeout> | null = null;
+  const fit = (): void => { if (root.clientWidth && root.clientHeight) resize(root.clientWidth, root.clientHeight); };
+
+  buildTrack(o.trackIndex);
+  spawnCars();
+  if (o.duel) {
+    for (const c of S.cars.slice(1)) S.worldGroup.remove(c.visual.group);
+    S.cars = S.cars.slice(0, 1);
+    q('[data-apx-pos]').hidden = true;
+    q('[data-apx-lawan]').hidden = false;
+    q('[data-apx="quit"].hud-quit').hidden = false;
+    id('pauseBtn').hidden = true;
+  }
+  AudioSys.muted = o.muted;
+  AudioSys.init(); AudioSys.resume();
+  syncWeatherHUD();
+  const p0 = S.cars[0];
+  const sinA = Math.sin(p0.angle), cosA = Math.cos(p0.angle);
+  S.camPos.set(p0.x - sinA * 14, 6.2, p0.z - cosA * 14);
+  S.camLook.set(p0.x + sinA * 14, 2.0, p0.z + cosA * 14);
+  S.camera.position.copy(S.camPos);
+  S.camera.lookAt(S.camLook);
+  fit();
+
+  const togglePause = (): void => {
+    if (o.duel) return;
+    const box = q('[data-apx-pause]');
+    if (S.gamePhase === 'racing') { S.gamePhase = 'paused'; box.hidden = false; releaseKeys(); AudioSys.update(0, 0, false, false); q('[data-apx="resume"]').focus(); }
+    else if (S.gamePhase === 'paused') { S.gamePhase = 'racing'; box.hidden = true; }
+  };
+  const toggleMute = (): void => { AudioSys.init(); AudioSys.muted = !AudioSys.muted; o.onMute(AudioSys.muted); };
+  S.onFinish = (): void => {
+    S.gamePhase = 'finished';
+    releaseKeys();
+    finishTimer = setTimeout(() => { if (!dead) o.onFinish(); }, 650);
+  };
+
+  bindControls(ac.signal, { togglePause, toggleMute, onAutoGas: o.onAutoGas });
+  syncSound();
+  id('pauseBtn').addEventListener('click', togglePause, { signal: ac.signal });
+  root.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-apx]'); if (!b) return;
+    if (b.dataset.apx === 'resume') togglePause();
+    if (b.dataset.apx === 'restart') o.onRestart();
+    if (b.dataset.apx === 'quit') o.onQuit();
+  }, { signal: ac.signal });
+  window.addEventListener('resize', fit, { signal: ac.signal });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { releaseKeys(); if (S.gamePhase === 'racing') togglePause(); } else last = 0;
+  }, { signal: ac.signal });
+
+  /** Satu langkah dunia dan fisika. */
+  function step(dt: number): void {
+    const phase = S.gamePhase;
+    if (phase === 'paused') return;
+    updateEnvironment(dt);
+    if (phase === 'countdown') { S.countdownTimer = Math.max(0, S.countdownTimer - dt); return; }
+    if (!o.duel && (phase === 'racing' || S.cars.some((c: { finished: boolean }) => !c.finished))) S.raceTime += dt * 1000;
+    for (const c of S.cars) updateCar(c, dt, false);
+    resolveCarCollisions();
+  }
+  function frame(ts: number): void {
+    if (dead) return;
+    if (!last) last = ts;
+    // Potong jadi langkah kecil agar perangkat lambat tidak membuat waktu melambat.
+    let rest = Math.min(0.2, (ts - last) / 1000);
+    last = ts;
+    const dt = rest;
+    if (o.duel && S.gamePhase === 'racing') S.raceTime = performance.now() - goAt;
+    while (rest > 0.0005) { const s = Math.min(STEP, rest); step(s); rest -= s; }
+    const player = S.cars[0];
+    if (S.gamePhase !== 'paused') updateCamera(dt);
+    updateHUD(dt);
+    const racing = S.gamePhase === 'racing';
+    if (racing) {
+      top = Math.max(top, Math.round(player.speed * 3.1));
+      o.onTick(S.raceTime, player.lap);
+    }
+    if (o.duel) { const el = q('[data-apx-lawan-val]'), t = o.opponentText(); if (el.textContent !== t) el.textContent = t; }
+    AudioSys.update(racing ? player.speed / 82 : 0.15, racing && player.drifting ? 0.45 : 0, racing && player.boosting, racing || S.gamePhase === 'countdown');
+    renderFrame();
+    raf = requestAnimationFrame(frame);
+  }
+  raf = requestAnimationFrame(frame);
+
+  return {
+    go() {
+      if (dead || S.gamePhase !== 'countdown') return;
+      S.gamePhase = 'racing'; S.countdownTimer = 0; goAt = performance.now();
+      showToast(o.weather === 'hujan' ? 'CUACA: HUJAN (JALAN LICIN)' : 'CUACA: CERAH');
+    },
+    result(finished) {
+      const p = S.cars[0];
+      const sorted = getSortedCars();
+      return {
+        ms: Math.round(finished ? p.finishTimeMs ?? S.raceTime : S.raceTime), finished, hits: p.hits || 0, lap: p.lap, bestLapMs: p.bestLapMs, topKmh: top,
+        position: sorted.findIndex((c: { isPlayer: boolean }) => c.isPlayer) + 1,
+        standings: sorted.map((c: { name: string; palette: { css: string }; isPlayer: boolean; finished: boolean; finishTimeMs: number; lap: number }) => ({
+          name: c.name, color: c.palette.css, isPlayer: c.isPlayer,
+          status: c.finished ? formatTime(c.finishTimeMs) : `Lap ${Math.min(c.lap, o.laps)}/${o.laps}`
+        }))
+      };
+    },
+    destroy() {
+      if (dead) return;
+      dead = true;
+      cancelAnimationFrame(raf);
+      if (finishTimer) clearTimeout(finishTimer);
+      ac.abort();
+      AudioSys.close();
+      disposeRenderer();
+      root.remove();
+      resetState({});
+    }
+  };
+}

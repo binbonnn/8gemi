@@ -1,0 +1,106 @@
+// @ts-nocheck
+// Kontrol: keyboard, tombol sentuh, spion, kamera, suara, gas otomatis.
+import { AudioSys } from './audio';
+import { showToast } from './hud';
+import { resetToTrackCenter } from './physics';
+import { CAM_LABELS, S } from './state';
+
+const isChase = () => S.camMode === 0 || S.camMode === 1;
+const $ = (id) => S.root.querySelector('#' + id);
+
+export function setRearView(active) {
+  S.rearViewActive = isChase() && active;
+  $('rearBtn').classList.toggle('rear-active', S.rearViewActive);
+  $('rearViewPill').classList.toggle('visible', S.rearViewActive && S.gamePhase === 'racing');
+}
+function syncRearBtn() {
+  $('rearBtn').style.display = isChase() ? 'inline-flex' : 'none';
+  if (!isChase()) setRearView(false);
+}
+function toggleCamera() {
+  S.camMode = (S.camMode + 1) % CAM_LABELS.length;
+  $('camLabel').textContent = CAM_LABELS[S.camMode];
+  syncRearBtn();
+  showToast(S.camMode === 0 ? 'KAMERA: CLOSE CHASE' : S.camMode === 1 ? 'KAMERA: WIDE CHASE' : 'KAMERA: DRONE VIEW');
+}
+export function syncSound() {
+  $('soundOnIcon').style.display = AudioSys.muted ? 'none' : 'block';
+  $('soundOffIcon').style.display = AudioSys.muted ? 'block' : 'none';
+}
+function syncAutoGas() {
+  $('autoGasBtn').classList.toggle('auto-on', S.autoGas);
+  $('autoGasLabel').textContent = S.autoGas ? 'AUTO ON' : 'AUTO OFF';
+  $('tGas').classList.toggle('auto-active', S.autoGas);
+}
+export function releaseKeys() {
+  S.keys.up = S.keys.down = S.keys.left = S.keys.right = S.keys.boost = false;
+  S.root.querySelectorAll('.pressed').forEach((b) => b.classList.remove('pressed'));
+  setRearView(false);
+}
+
+const DIR = { w: 'up', arrowup: 'up', s: 'down', arrowdown: 'down', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right', ' ': 'boost', shift: 'boost' };
+
+/** Pasang semua listener; dilepas lewat `signal`. */
+export function bindControls(signal, { togglePause, toggleMute, onAutoGas }) {
+  const listen = (el, type, fn, opts) => el.addEventListener(type, fn, { ...opts, signal });
+  const wake = () => { AudioSys.init(); AudioSys.resume(); };
+  const mute = () => { toggleMute(); syncSound(); };
+
+  listen(window, 'keydown', (e) => {
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (document.querySelector('.qo-layer .modal')) return;
+    const k = e.key.toLowerCase();
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    wake();
+    if (DIR[k]) S.keys[DIR[k]] = true;
+    if (k === 'c' && !e.repeat) toggleCamera();
+    if (k === 'b' && isChase()) setRearView(true);
+    if (k === 'm' && !e.repeat) mute();
+    if (k === 'r' && !e.repeat) resetToTrackCenter();
+    if ((k === 'p' || k === 'escape') && !e.repeat) togglePause();
+  });
+  listen(window, 'keyup', (e) => {
+    const k = e.key.toLowerCase();
+    if (DIR[k]) S.keys[DIR[k]] = false;
+    if (k === 'b') setRearView(false);
+  });
+  listen(window, 'blur', releaseKeys);
+
+  // Tombol spion ditahan
+  const rear = $('rearBtn');
+  listen(rear, 'pointerdown', (e) => { e.preventDefault(); setRearView(true); });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) listen(rear, t, () => setRearView(false));
+
+  // Kemudi geser: dua jari atau satu jari digeser kiri-kanan
+  const pad = $('steerPad'), left = $('tLeft'), right = $('tRight');
+  const steer = (list) => {
+    let l = false, r = false;
+    const rect = pad.getBoundingClientRect(), mid = rect.left + rect.width / 2;
+    for (const pt of list) {
+      if (pt.clientX >= rect.left - 24 && pt.clientX <= rect.right + 24 && pt.clientY >= rect.top - 24 && pt.clientY <= rect.bottom + 24) {
+        if (pt.clientX < mid) l = true; else r = true;
+      }
+    }
+    S.keys.left = l; S.keys.right = r;
+    left.classList.toggle('pressed', l);
+    right.classList.toggle('pressed', r);
+  };
+  const touch = (e) => { e.preventDefault(); wake(); steer(e.touches); };
+  for (const t of ['touchstart', 'touchmove', 'touchend']) listen(pad, t, touch, { passive: false });
+  listen(pad, 'touchcancel', () => steer([]));
+
+  for (const [id, prop] of [['tGas', 'up'], ['tBrake', 'down'], ['tBoost', 'boost']]) {
+    const el = $(id);
+    listen(el, 'pointerdown', (e) => { e.preventDefault(); wake(); S.keys[prop] = true; el.classList.add('pressed'); try { el.setPointerCapture(e.pointerId); } catch { /* abaikan */ } });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(el, t, () => { S.keys[prop] = false; el.classList.remove('pressed'); });
+  }
+
+  listen($('camBtn'), 'click', toggleCamera);
+  listen($('soundBtn'), 'click', mute);
+  listen($('autoGasBtn'), 'click', () => { S.autoGas = !S.autoGas; syncAutoGas(); onAutoGas(S.autoGas); showToast(S.autoGas ? 'GAS OTOMATIS: AKTIF' : 'GAS OTOMATIS: MATI'); });
+  listen(S.root, 'contextmenu', (e) => e.preventDefault());
+
+  syncAutoGas();
+  syncRearBtn();
+  syncSound();
+}

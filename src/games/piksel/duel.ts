@@ -5,8 +5,8 @@ import { toast } from '../../core/ui';
 import { esc } from '../../core/util';
 import { DuelModals, btn, resultBody, resultCard, roomCodeBlock, spinner } from '../../core/duelui';
 import { qoConfetti } from '../quiz/qo';
-import * as T from './tracks';
-import { LAP_TOTAL } from './sesi';
+import { TRACKS, trackIndex } from './apex/tracks';
+import { LAP_TOTAL } from './rules';
 
 export const COLL = 'piksel_duels';
 interface Prog { lap: number; ms: number }
@@ -118,8 +118,9 @@ export class PikselDuel {
     const d = this.seen, seat = this.room?.seat(); if (!d || !seat) return;
     if (d.status === 'abandoned') { this.peerGone(); return; }
     const opp: Seat = seat === 'host' ? 'guest' : 'host', me = d[seat]!, lawan = d[opp];
-    const nama = esc(T.byId(d.track).nama);
+    const nama = esc(TRACKS[trackIndex(d.track)]?.name ?? d.track);
     if (d.hasil?.host && d.hasil?.guest) { this.hasil(d, seat, opp); return; }
+    if (trackIndex(d.track) < 0) { this.h.stop(); this.dm.show({ sig: 'lama', title: '⚠️ Versi berbeda', body: '<p>Lawan memakai versi game lama. Muat ulang halaman di kedua HP lalu buat room baru.</p>', footer: btn('Kembali ke lobi', 'data-pkd="keluar"', 'success') }); return; }
     if (d.ronde !== this.ronde && d.startAt) {
       this.ronde = d.ronde; this.won = false; this.lastSent = 0;
       this.dm.hide(); this.h.race(d.track, d.startAt); return;

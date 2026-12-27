@@ -4,7 +4,7 @@ const URL = process.env.URL || 'http://localhost:4181/';
 let fail = 0, pass = 0;
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log((c ? 'OK   ' : 'FAIL ') + n + ' ' + x); };
 (async () => {
-  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 844, height: 390 } });
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const ctx = await b.newContext({ viewport: { width: 844, height: 390 } });
   await ctx.route(/googleapis|gstatic|firebaseio/, (r) => r.abort());
   const errs = []; const A = await ctx.newPage(), B = await ctx.newPage();
   for (const [p, n] of [[A, 'Ani'], [B, 'Budi']]) {
@@ -20,13 +20,13 @@ const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log((c ? 'OK   ' : '
   await B.waitForSelector('[data-pkd="siap"]:not([disabled])'); await A.waitForSelector('[data-pkd="siap"]:not([disabled])');
   const race = async (label) => {
     await A.click('.modal [data-pkd="siap"]'); await B.click('.modal [data-pkd="siap"]');
-    for (const p of [A, B]) await p.waitForSelector('[data-pk-canvas]');
-    ok(label + ': keduanya di sirkuit sama', (await A.innerText('[data-pk-nama]')) === (await B.innerText('[data-pk-nama]')));
+    for (const p of [A, B]) await p.waitForSelector('[data-apx-canvas]');
+    ok(label + ': cuaca sama di kedua HP', (await A.innerText('#hudWeather')) === (await B.innerText('#hudWeather')));
     await A.waitForTimeout(6500);
-    ok(label + ': progres lawan tampil', /lap \d\/3/.test(await A.innerText('[data-pk-lawan]')), await A.innerText('[data-pk-lawan]'));
-    ok(label + ': tanpa tombol jeda', !(await A.locator('.pk-toolbar [data-pk="jeda"]').count()));
-    await A.click('.pk-toolbar [data-pk="selesai"]'); await A.waitForFunction(() => document.body.textContent.includes('Menunggu lawan'));
-    await B.click('.pk-toolbar [data-pk="selesai"]');
+    ok(label + ': progres lawan tampil', /lap \d\/3/.test(await A.innerText('[data-apx-lawan-val]')), await A.innerText('[data-apx-lawan-val]'));
+    ok(label + ': tanpa tombol jeda', !(await A.locator('#pauseBtn').isVisible()));
+    await A.click('.hud-quit'); await A.waitForFunction(() => document.body.textContent.includes('Menunggu lawan'));
+    await B.click('.hud-quit');
     for (const p of [A, B]) await p.waitForSelector('.duel-winner-banner');
     ok(label + ': hasil tampil di keduanya', /Seri/.test(await A.innerText('.duel-winner-banner')), await A.innerText('.duel-winner-banner'));
   };
@@ -42,8 +42,8 @@ const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log((c ? 'OK   ' : '
   await A.waitForSelector('#duelRoomCodeDisplay'); const c2 = (await A.innerText('#duelRoomCodeDisplay')).trim();
   await B.click('[data-lobby="duel"]'); await B.click('[data-lobby="join"]'); await B.fill('#pkKode', c2); await B.click('[data-pk="duel-gabung"]');
   await B.waitForSelector('[data-pkd="siap"]:not([disabled])'); await A.waitForSelector('[data-pkd="siap"]:not([disabled])');
-  await A.click('.modal [data-pkd="siap"]'); await B.click('.modal [data-pkd="siap"]'); await B.waitForSelector('[data-pk-canvas]'); await B.waitForTimeout(5000);
-  await B.click('[data-exit]'); await B.click('.modal [data-yes], .modal [data-i="1"]');
+  await A.click('.modal [data-pkd="siap"]'); await B.click('.modal [data-pkd="siap"]'); await B.waitForSelector('[data-apx-canvas]'); await B.waitForTimeout(5000);
+  await B.goBack(); await B.locator('.modal button', { hasText: 'Keluar' }).last().click();
   await A.waitForFunction(() => document.body.textContent.includes('Kamu menang'));
   await A.waitForTimeout(600);
   ok('lawan kabur = menang, tercatat', await A.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('fakefs:piksel_duel_wins/'))));

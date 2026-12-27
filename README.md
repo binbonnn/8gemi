@@ -78,9 +78,9 @@ Tabel kemenangan duel (`*_duel_wins`), rematch, duel satu perangkat, Game 5–9,
 - Daftar kata lawan di Race tidak dikirim saat bermain; hanya jumlah dan skor dasar.
 
 ## Piksel Prix (Game 9)
-Balapan piksel 2D lokal (tanpa duel online, sama seperti aslinya): 10 sirkuit (2.400–3.400 px, 6–9 checkpoint, 3 lap) + Latihan A1 (cincin). Kemudi keyboard (W/↑ gas, S/↓ rem, A/D/←/→ belok, Spasi drift, Shift nitro, R reset +3 dtk, P jeda, F2 panel) dan sentuh (pointer capture per tombol). Gas otomatis; Gas Manual opsional. Panel F2: ±50 konstanta fisika, tuning tepat 12 poin, terapkan/reset/ekspor/impor JSON.
+Balapan 3D (three.js r128) di 12 sirkuit melawan 5 bot (Santai/Pro/Ace), 2/3/5 lap, cuaca acak, kamera Close/Wide/Drone + spion. Kemudi keyboard (W/↑ gas, S/↓ rem, A/D belok, Spasi/Shift turbo, C kamera, B spion, R reset, P jeda, M suara) dan tombol sentuh. Papan skor hanya menerima balapan 3 lap. Duel 1v1: tanpa bot, cuaca sama di kedua HP, progres lawan tampil di HUD. Kode: `src/games/piksel/view.ts` (lobi dan alur) dan `src/games/piksel/apex/` (dunia, fisika, kamera, HUD, kontrol, suara).
 - Kode: `src/games/piksel/{config,core,tracks,sesi,view}.ts`. `core`/`tracks` = port 1:1 dari file asli (diuji paritas lawan salinan asli di `tests/fixtures/`).
-- Preferensi, tuning, setelan F2, dan rekor disimpan di memori tab. Untuk menyimpannya ke akun: patch Rules (lihat `docs/MIGRASI.md` Tahap 9) lalu `VITE_PIKSEL_SYNC=1`.
+- Preferensi dan rekor pribadi disimpan di memori tab. Untuk menyimpannya ke akun: patch Rules (lihat `docs/MIGRASI.md` Tahap 9) lalu `VITE_PIKSEL_SYNC=1`.
 
 > **Nusantara Sirna (Game 5) disembunyikan dari hub untuk sementara** (kartu dihapus dari `src/hub.ts`). Belum ada kode game-nya; tambahkan kartu `nusantara` lagi saat game siap.
 
@@ -91,6 +91,6 @@ Pages harus memakai hasil build (`dist`), bukan source. Workflow `.github/workfl
 
 ## Menu game: Main solo + Duel/Party
 Bawaan: tiap game hanya menampilkan **Main solo** (mode dasar) dan **Duel / Party**, seperti Game 1–3. Statistik, lencana, dan profil tetap ada.
-Disembunyikan (kodenya tetap ada): Memo (Harian, Endless, Boss, modifier, papan), Refleks (Maraton, Harian), Kata (Misi Harian, Ekspedisi), Susun (Harian, 30 Level, Kata Panjang), Piksel (Latihan A1, panel F2).
+Disembunyikan (kodenya tetap ada): Memo (Harian, Endless, Boss, modifier, papan), Refleks (Maraton, Harian), Kata (Misi Harian, Ekspedisi), Susun (Harian, 30 Level, Kata Panjang).
 Untuk menampilkan semuanya, build dengan `VITE_MODE_LENGKAP=1` (saklar ada di `src/core/features.ts`). Tes e2e lama dijalankan pada build lengkap; `tests/e2e/menu-sederhana.cjs` menguji tampilan sederhana (port 4181, `vite preview -c vite.fake.config.ts --outDir dist-simple`).
 Catatan Memo: Main solo = Latihan (tanpa skor), jadi papan lokal/global Memo disembunyikan di tampilan sederhana.

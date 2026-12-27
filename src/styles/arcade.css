@@ -129,22 +129,20 @@ a.card::after { display: none; }
 
 /* Komponen khusus game 4–9: tepi tebal bergaya arkade, tanpa mengubah state/warna permainan. */
 .badge { background: var(--secondary); color: var(--text-dark); border: 1px solid var(--edge); font-family: var(--font-display); font-weight: 700; }
-.memo-mode, .rf-mode, .su-mode, .rf-card, .rf-format, .su-lobby, .su-wait, .su-rival, .pk-track, .pk-pick, .memo-choice {
+.memo-mode, .rf-mode, .su-mode, .rf-card, .rf-format, .su-lobby, .su-wait, .su-rival, .pk-track, .memo-choice {
   background: var(--card-bg); color: var(--text-dark); border: 1px solid var(--edge); border-radius: 12px; box-shadow: var(--sh-soft);
 }
 .memo-mode.is-on { border-color: var(--edge-strong); background: var(--secondary-pale); box-shadow: var(--sh-soft), 0 0 0 3px var(--secondary); }
 .memo-mode__g { color: var(--primary); }
-.su-hero, .su-result, .su-stats, .su-settings, .pk-hero, .pk-info, .pk-result { background: var(--card-bg); border: 1px solid var(--edge); border-radius: 24px; box-shadow: var(--sh-soft); color: var(--text-dark); }
-.su-toggle, .ka-react, .su-react, .su-found, .su-level, .su-controls button, .su-jokerpick button, .pk-btn, .rf-join input, .ka-join input, .ka-suggest input, .su-formlabel input, .pk-debug__field input {
+.su-hero, .su-result, .su-stats, .su-settings, .pk-info { background: var(--card-bg); border: 1px solid var(--edge); border-radius: 24px; box-shadow: var(--sh-soft); color: var(--text-dark); }
+.su-toggle, .ka-react, .su-react, .su-found, .su-level, .su-controls button, .su-jokerpick button, .rf-join input, .ka-join input, .ka-suggest input, .su-formlabel input {
   border: 1px solid var(--edge); border-radius: 12px; color: var(--text-dark);
 }
-.su-toggle, .pk-btn, .su-controls button, .su-jokerpick button { background: var(--card-bg); font-family: var(--font-display); font-weight: 700; box-shadow: var(--sh-soft); }
-.su-toggle:active, .pk-btn:active, .su-controls button:active, .su-jokerpick button:active { transform: scale(.97); box-shadow: none; }
+.su-toggle, .su-controls button, .su-jokerpick button { background: var(--card-bg); font-family: var(--font-display); font-weight: 700; box-shadow: var(--sh-soft); }
+.su-toggle:active, .su-controls button:active, .su-jokerpick button:active { transform: scale(.97); box-shadow: none; }
 .su-toggle[aria-pressed="true"], .su-toggle.is-on { background: var(--secondary); }
 .su-tile, .memo-cell { border-color: var(--edge-strong); }
-.pk-stage { box-shadow: 0 0 0 3px var(--text-dark); border-radius: 12px; } /* bingkai tanpa mengubah ukuran kanvas 16:9 */
-.pk-track__bintang { color: #8A5A00; }
-.pk-nitro, .rf-arena--wait { color: #fff; }
+.rf-arena--wait { color: #fff; }
 
 /* Landskap pendek: kompaksi agar satu layar tanpa scroll (border lebih tipis, jarak lebih rapat) */
 @media (orientation: landscape) and (max-height: 32rem) {
@@ -182,15 +180,15 @@ a.card::after { display: none; }
 
 
 /* ========== GLASS CORE (menimpa gaya sebelumnya) ========== */
-.card, .panel, .modal__panel, .toast, .su-hero, .su-result, .su-stats, .su-settings, .pk-hero, .pk-info, .pk-result {
+.card, .panel, .modal__panel, .toast, .su-hero, .su-result, .su-stats, .su-settings, .pk-info {
   background: var(--glass-bg); border: var(--glass-border); border-radius: 24px; box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 /* Panel di dalam panel & kartu kecil: tanpa blur tambahan (hemat render) */
-.panel .panel, .card .panel, .stat, .board li, .answer, .memo-mode, .rf-mode, .su-mode, .rf-card, .rf-format, .su-lobby, .su-wait, .su-rival, .pk-track, .pk-pick, .memo-choice {
+.panel .panel, .card .panel, .stat, .board li, .answer, .memo-mode, .rf-mode, .su-mode, .rf-card, .rf-format, .su-lobby, .su-wait, .su-rival, .pk-track, .memo-choice {
   -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 14px;
 }
-.memo-mode, .rf-mode, .su-mode, .rf-card, .rf-format, .su-lobby, .su-wait, .su-rival, .pk-track, .pk-pick, .memo-choice { background: rgba(255,255,255,.7); border: var(--glass-border); box-shadow: var(--glass-shadow); }
+.memo-mode, .rf-mode, .su-mode, .rf-card, .rf-format, .su-lobby, .su-wait, .su-rival, .pk-track, .memo-choice { background: rgba(255,255,255,.7); border: var(--glass-border); box-shadow: var(--glass-shadow); }
 .stat, .board li, .answer { background: rgba(255,255,255,.55); border: 1px solid rgba(var(--ink-rgb),.10); box-shadow: none; }
 .note { background: rgba(var(--secondary-rgb),.18); } .warn { background: rgba(var(--danger-rgb),.10); }
 .bar, .meter { background: rgba(var(--ink-rgb),.10); border: 0; }
@@ -221,18 +219,17 @@ a.card:active { transform: scale(.98); box-shadow: var(--glass-shadow); }
 .seg__b.is-on { background: var(--primary); color: #fff; border-color: rgba(255,255,255,.5); box-shadow: var(--sh-red); }
 .chip, .badge { background: var(--secondary); color: var(--text-dark); border: 0; }
 .chip.is-on, .chip[aria-pressed="true"] { background: var(--accent-blue); color: #fff; }
-.field input, .rf-join input, .ka-join input, .ka-suggest input, .su-formlabel input, .pk-debug__field input { background: rgba(255,255,255,.85); border: 1px solid var(--edge-strong); border-radius: 14px; }
+.field input, .rf-join input, .ka-join input, .ka-suggest input, .su-formlabel input { background: rgba(255,255,255,.85); border: 1px solid var(--edge-strong); border-radius: 14px; }
 .avatar { background: rgba(255,255,255,.7); border: 1px solid var(--edge); }
 .avatar.is-on { background: var(--secondary); border-color: var(--edge-strong); box-shadow: 0 0 0 3px rgba(var(--secondary-rgb),.45); }
-.key, .opt, .su-toggle, .pk-btn, .su-controls button, .su-jokerpick button, .ka-react, .su-react, .su-level { background: rgba(255,255,255,.75); border: 1px solid var(--edge); border-radius: 14px; box-shadow: var(--sh-soft); }
-.key:active, .opt:active:not(:disabled), .su-toggle:active, .pk-btn:active, .su-controls button:active, .su-jokerpick button:active { transform: scale(.97); background: rgba(var(--secondary-rgb),.35); }
+.key, .opt, .su-toggle, .su-controls button, .su-jokerpick button, .ka-react, .su-react, .su-level { background: rgba(255,255,255,.75); border: 1px solid var(--edge); border-radius: 14px; box-shadow: var(--sh-soft); }
+.key:active, .opt:active:not(:disabled), .su-toggle:active, .su-controls button:active, .su-jokerpick button:active { transform: scale(.97); background: rgba(var(--secondary-rgb),.35); }
 .opt:hover:not(:disabled) { background: rgba(255,255,255,.95); }
 .opt.is-correct { background: rgba(30,158,90,.22); border-color: #137A44; }
 .opt.is-wrong { background: rgba(var(--danger-rgb),.16); border-color: var(--danger); }
 .su-toggle[aria-pressed="true"], .su-toggle.is-on, .memo-mode.is-on { background: rgba(var(--secondary-rgb),.32); border-color: var(--secondary); box-shadow: 0 0 0 3px rgba(var(--secondary-rgb),.4); }
 .su-controls .su-primary { background: linear-gradient(135deg, var(--primary-light), var(--primary) 55%, var(--primary-dark)); color: #fff; box-shadow: var(--sh-red); }
 .card__glyph { background: linear-gradient(135deg, rgba(var(--secondary-rgb),.95), rgba(var(--secondary-rgb),.7)); border: 1px solid rgba(255,255,255,.8); border-radius: 14px; box-shadow: var(--sh-soft); color: var(--text-dark); }
-.pk-stage { box-shadow: 0 0 0 1px var(--edge-strong), var(--sh-soft); border-radius: 14px; }
 
 /* Ikon SVG pengganti emoji */
 .ico { display: inline-flex; align-items: center; justify-content: center; position: relative; width: 1.1em; height: 1.1em; vertical-align: -.15em; line-height: 1; flex: none; }
@@ -252,7 +249,7 @@ a.card:active { transform: scale(.98); box-shadow: var(--glass-shadow); }
 @media (prefers-reduced-motion: reduce) { .orbs i { animation: none; } a.card:hover, .btn:hover { transform: none; } }
 body:has(.pk-drive) .orbs { display: none; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .card, .panel, .modal__panel, .toast, .su-hero, .su-result, .su-stats, .su-settings, .pk-hero, .pk-info, .pk-result { background: rgba(255,255,255,.88); }
+  .card, .panel, .modal__panel, .toast, .su-hero, .su-result, .su-stats, .su-settings, .pk-info { background: rgba(255,255,255,.88); }
 }
 .card__glyph { display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; line-height: 1; }
 
@@ -264,7 +261,6 @@ body:has(.pk-drive) .orbs { display: none; }
 .seg__btn { min-width: 2.75rem; min-height: 2.75rem; padding: .25em .75em; border-radius: 14px; border: 1px solid var(--edge); background: rgba(255,255,255,.6); font: 700 1rem/1 var(--font-display); color: var(--text-dark); cursor: pointer; }
 .seg__btn.is-active { background: var(--primary); color: #fff; border-color: rgba(255,255,255,.5); box-shadow: var(--sh-red); }
 .lobby-sheet .ka-setting, .lobby-sheet .su-settings__group, .lobby-sheet .rf-toggles { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
-.pk-debug { z-index: 70; }
 .lobby-sheet .chip, .lobby-sheet .btn, .lobby-sheet .su-toggle, .lobby-sheet .seg__btn { min-height: 2.75rem; }
 .lobby-sheet .chip { padding-inline: 1em; display: inline-flex; align-items: center; }
 

@@ -19,7 +19,7 @@ const CARDS: Card[] = [
   { id: 'refleks', title: 'Reaksi', blurb: 'Uji kecepatan refleks.', ready: true },
   { id: 'kata', title: 'Katakunci', blurb: 'Tebak kata rahasia.', ready: true },
   { id: 'susun', title: 'Susun Kata', blurb: 'Susun huruf jadi kata.', ready: true },
-  { id: 'piksel', title: 'Piksel Prix', blurb: 'Balapan di 10 sirkuit.', ready: true }
+  { id: 'piksel', title: 'Piksel Prix', blurb: 'Balapan 3D di 12 sirkuit.', ready: true }
 ];
 const AVATARS = ['🦊', '🐼', '🐯', '🐸', '🦉', '🐙', '🦄', '🐧', '🐱', '🐶', '🦁', '🐢'];
 const GAME_NAME: Record<string, string> = { multiply: 'Perkalian 1–10', knowledge: 'Pengetahuan Dasar', advmath: 'Perkalian Lanjutan', memo: 'Memo Mayhem', refleks: 'Reaksi', kata: 'Katakunci', susun: 'Susun Kata', piksel: 'Piksel Prix' };

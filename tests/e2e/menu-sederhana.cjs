@@ -46,11 +46,8 @@ const ok = (n, c, x = '') => (c ? log : fails).push(`${c ? 'OK  ' : 'FAIL'} ${n}
   await lobi('susun', 'susun', { soloIsi: ['[data-su="mulai"][data-v="6"]', '[data-su="mulai"][data-v="8"]'], duelIsi: ['[data-su="buat"][data-v="7"]'] });
   await p.click('[data-lobby="solo"]'); await p.click('[data-su="mulai"][data-v="7"]'); await p.clock.runFor(4500); ok('susun: Main solo memulai ronde', (await n('.su-tile')) >= 6);
   await lobi('piksel', 'piksel', { duel: false, baru: false, soloIsi: ['[data-pk="drive"]', '.pk-track'] });
-  await p.click('[data-pk="drive"]'); await p.waitForSelector('[data-pk-canvas]'); await p.click('[data-pk="rotate-dismiss"]').catch(() => {});
-  await p.clock.runFor(1000); await p.keyboard.press('F2'); await p.waitForTimeout(100);
-  ok('piksel: F2 tidak membuka panel', await p.locator('[data-pk-debug]').isHidden());
-  ok('piksel: tanpa tombol Setelan saat balap', (await n('[data-pk="debug"]')) === 0);
-  ok('piksel: balapan berjalan', Number(await p.locator('[data-pk-speed]').textContent()) > 10);
+  await p.click('[data-pk="drive"]'); await p.waitForSelector('[data-apx-canvas]');
+  ok('piksel: Main solo memulai balapan', (await n('.apx #hud')) === 1);
   ok('tanpa error konsol/halaman', errs.length === 0, errs.join(' | '));
   await b.close();
   console.log(log.join('\n')); if (fails.length) { console.log(fails.join('\n')); console.log(fails.length + ' GAGAL'); process.exit(1); }
