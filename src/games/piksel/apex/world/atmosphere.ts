@@ -10,6 +10,9 @@ export function buildAtmosphere({ cfg }) {
   const fogDensity = cfg.fogDensity || (cfg.isNight ? 0.0024 : 0.0017);
   S.scene.fog = new THREE.FogExp2(cfg.fogColor, fogDensity);
   S.root.classList.toggle('night-mode', !!cfg.isNight);
+  const hud = S.root.querySelector('#hud');
+  hud.classList.toggle('theme-night', !!cfg.isNight);
+  hud.classList.toggle('theme-day', !cfg.isNight);
 
   // Lighting: Time-of-day calibrated Hemisphere + Soft Directional Sun Shadows
   if (S.ambientLight) S.scene.remove(S.ambientLight);

@@ -152,7 +152,7 @@ export function createRace(o: RaceOpts): Race {
     go() {
       if (dead || S.gamePhase !== 'countdown') return;
       S.gamePhase = 'racing'; S.countdownTimer = 0; goAt = performance.now();
-      showToast(o.weather === 'hujan' ? 'CUACA: HUJAN (JALAN LICIN)' : 'CUACA: CERAH');
+      showToast(o.weather === 'hujan' ? 'CUACA: HUJAN (JALAN LICIN)' : 'CUACA: CERAH', 2.8);
     },
     result(finished) {
       const p = S.cars[0];

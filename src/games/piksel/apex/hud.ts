@@ -9,10 +9,18 @@ export function formatTime(ms) {
   return `${String(Math.floor(s / 60)).padStart(2,'0')}:${String(Math.floor(s % 60)).padStart(2,'0')}.${Math.floor((s % 1) * 10)}`;
 }
 
-export function showToast(txt) {
+/** Toast dan pil peringatan ditaruh tepat di bawah bar atas, berapa pun tingginya. */
+export function placePills() {
+  const portrait = window.innerHeight > window.innerWidth;
+  const bar = S.root.querySelector(portrait ? '.hud-top' : '.hud-icon-bar');
+  S.root.style.setProperty('--pill-top', `${Math.round(bar.getBoundingClientRect().bottom) + 8}px`);
+}
+
+export function showToast(txt, seconds = 1.6) {
+  placePills();
   S.toastPill.textContent = txt;
   S.toastPill.classList.add('visible');
-  S.toastTimer = 1.6;
+  S.toastTimer = seconds;
 }
 
 export function getSortedCars() {
@@ -93,6 +101,7 @@ export function updateHUD(dt) {
   S.speedArc.setAttribute('stroke', p.boosting ? '#f59e0b' : '#0ea5e9');
   S.hudGear.textContent = kmh < 5 ? 'N' : `G${Math.min(6, Math.floor(kmh / 48) + 1)}`;
   S.boostFill.style.width = `${p.boost.toFixed(1)}%`;
+  S.root.style.setProperty('--boost', p.boost.toFixed(0));
 
   if (p.slipTimer > 0) { S.driftState.textContent = 'TERGELINCIR!'; S.driftState.style.color = '#ef4444'; }
   else if (p.boosting) { S.driftState.textContent = 'TURBO AKTIF'; S.driftState.style.color = '#f59e0b'; }

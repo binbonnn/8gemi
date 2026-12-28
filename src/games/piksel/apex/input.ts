@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Kontrol: keyboard, tombol sentuh, spion, kamera, suara, gas otomatis.
 import { AudioSys } from './audio';
-import { showToast } from './hud';
+import { placePills, showToast } from './hud';
 import { resetToTrackCenter } from './physics';
 import { CAM_LABELS, S } from './state';
 
@@ -19,7 +19,6 @@ function syncRearBtn() {
 }
 function toggleCamera() {
   S.camMode = (S.camMode + 1) % CAM_LABELS.length;
-  $('camLabel').textContent = CAM_LABELS[S.camMode];
   syncRearBtn();
   showToast(S.camMode === 0 ? 'KAMERA: CLOSE CHASE' : S.camMode === 1 ? 'KAMERA: WIDE CHASE' : 'KAMERA: DRONE VIEW');
 }
@@ -29,7 +28,7 @@ export function syncSound() {
 }
 function syncAutoGas() {
   $('autoGasBtn').classList.toggle('auto-on', S.autoGas);
-  $('autoGasLabel').textContent = S.autoGas ? 'AUTO ON' : 'AUTO OFF';
+  $('autoGasBtn').setAttribute('aria-pressed', String(S.autoGas));
   $('tGas').classList.toggle('auto-active', S.autoGas);
 }
 export function releaseKeys() {
@@ -71,23 +70,23 @@ export function bindControls(signal, { togglePause, toggleMute, onAutoGas }) {
   listen(rear, 'pointerdown', (e) => { e.preventDefault(); setRearView(true); });
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) listen(rear, t, () => setRearView(false));
 
-  // Kemudi geser: dua jari atau satu jari digeser kiri-kanan
-  const pad = $('steerPad'), left = $('tLeft'), right = $('tRight');
+  // Kemudi: tiap jempol punya tombol sendiri; hanya jari yang mulai di tombol kemudi yang dihitung.
+  const left = $('tLeft'), right = $('tRight');
+  const hit = (pt, el) => {
+    const r = el.getBoundingClientRect();
+    return pt.clientX >= r.left - 24 && pt.clientX <= r.right + 24 && pt.clientY >= r.top - 24 && pt.clientY <= r.bottom + 24;
+  };
   const steer = (list) => {
-    let l = false, r = false;
-    const rect = pad.getBoundingClientRect(), mid = rect.left + rect.width / 2;
-    for (const pt of list) {
-      if (pt.clientX >= rect.left - 24 && pt.clientX <= rect.right + 24 && pt.clientY >= rect.top - 24 && pt.clientY <= rect.bottom + 24) {
-        if (pt.clientX < mid) l = true; else r = true;
-      }
-    }
-    S.keys.left = l; S.keys.right = r;
-    left.classList.toggle('pressed', l);
-    right.classList.toggle('pressed', r);
+    const points = [...list].filter((pt) => left.contains(pt.target) || right.contains(pt.target));
+    S.keys.left = points.some((pt) => hit(pt, left));
+    S.keys.right = points.some((pt) => hit(pt, right));
+    left.classList.toggle('pressed', S.keys.left);
+    right.classList.toggle('pressed', S.keys.right);
   };
   const touch = (e) => { e.preventDefault(); wake(); steer(e.touches); };
-  for (const t of ['touchstart', 'touchmove', 'touchend']) listen(pad, t, touch, { passive: false });
-  listen(pad, 'touchcancel', () => steer([]));
+  for (const el of [left, right]) {
+    for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) listen(el, t, touch, { passive: false });
+  }
 
   for (const [id, prop] of [['tGas', 'up'], ['tBrake', 'down'], ['tBoost', 'boost']]) {
     const el = $(id);
@@ -100,6 +99,8 @@ export function bindControls(signal, { togglePause, toggleMute, onAutoGas }) {
   listen($('autoGasBtn'), 'click', () => { S.autoGas = !S.autoGas; syncAutoGas(); onAutoGas(S.autoGas); showToast(S.autoGas ? 'GAS OTOMATIS: AKTIF' : 'GAS OTOMATIS: MATI'); });
   listen(S.root, 'contextmenu', (e) => e.preventDefault());
 
+  listen(window, 'resize', placePills);
+  placePills();
   syncAutoGas();
   syncRearBtn();
   syncSound();

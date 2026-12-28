@@ -53,10 +53,10 @@ export const RACE_HTML = `<canvas class="apx-canvas" data-apx-canvas></canvas>
         </button>
         <button id="camBtn" class="icon-btn" title="Ganti Kamera (C)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-          <span id="camLabel">CLOSE</span>
+          <span id="camLabel">KAMERA</span>
         </button>
         <button id="autoGasBtn" class="icon-btn" title="Gas Otomatis">
-          <span id="autoGasLabel">AUTO</span>
+          <span class="auto-dot" aria-hidden="true"></span><span id="autoGasLabel">AUTO GAS</span>
         </button>
         <button id="soundBtn" class="icon-btn" title="Suara (M)" aria-label="Suara">
           <svg id="soundOnIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
@@ -65,7 +65,7 @@ export const RACE_HTML = `<canvas class="apx-canvas" data-apx-canvas></canvas>
         <button id="pauseBtn" class="icon-btn" title="Jeda (P)" aria-label="Jeda">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
         </button>
-        <button type="button" class="icon-btn hud-quit" data-apx="quit" hidden>MENYERAH</button>
+        <button type="button" class="icon-btn hud-quit" data-apx="quit" hidden aria-label="Menyerah"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><path d="M4 4h13l-2 4 2 4H4"/></svg><span>MENYERAH</span></button>
       </div>
       <div class="minimap-wrap glass">
         <canvas id="minimapCanvas"></canvas>
@@ -108,21 +108,23 @@ export const RACE_HTML = `<canvas class="apx-canvas" data-apx-canvas></canvas>
     </div>
 
     <div id="touchControls">
-      <div id="steerPad" class="steer-pad" aria-label="Kemudi">
+      <div class="thumb thumb--left">
+        <button id="tBrake" class="touch-btn brake-touch" type="button" aria-label="Rem"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg><span>REM</span></button>
         <button id="tLeft" class="touch-btn" type="button" aria-label="Kiri">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         </button>
-        <button id="tRight" class="touch-btn" type="button" aria-label="Kanan">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-        </button>
       </div>
-      <div class="touch-cluster">
+      <div class="thumb thumb--right">
         <button id="tBoost" class="touch-btn boost-touch" type="button" aria-label="Turbo">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
           <span>TURBO</span>
         </button>
-        <button id="tBrake" class="touch-btn brake-touch" type="button" aria-label="Rem">REM</button>
-        <button id="tGas" class="touch-btn gas-touch" type="button" aria-label="Gas">GAS</button>
+        <div class="thumb-row">
+          <button id="tGas" class="touch-btn gas-touch" type="button" aria-label="Gas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg><span>GAS</span></button>
+          <button id="tRight" class="touch-btn" type="button" aria-label="Kanan">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+        </div>
       </div>
     </div>
   </div>
