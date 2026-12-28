@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Boost pad, oli, palang bergerak, kerucut, helikopter.
 import * as THREE from 'three';
+import { glow } from '../realism';
 import { applyFresnelRim } from '../materials';
 import { S } from '../state';
 
@@ -52,7 +53,7 @@ export function buildObstacles({ SAMPLES, samples, hw }) {
     const grp = new THREE.Group();
     const box = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.2, 4.4), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 }));
     box.position.y = 1.1; box.castShadow = true;
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 10), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 10), glow(new THREE.MeshBasicMaterial({ color: 0xef4444 })));
     beacon.position.y = 2.6;
     grp.add(box, beacon);
     grp.position.set(ss.x, 0, ss.z);

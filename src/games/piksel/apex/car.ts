@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Model mobil 3D dan warna tim.
 import * as THREE from 'three';
+import { glow } from './realism';
 import { applyFresnelRim } from './materials';
 import { getContactAOTexture, getHeadlightBeamTexture } from './textures';
 
@@ -72,7 +73,7 @@ export function createCarMesh(pal, isNight = false) {
   g.add(eL, eR);
 
   // Rear glowing taillights (emissive red, brighter on brake!)
-  const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2244 });
+  const tailMat = glow(new THREE.MeshBasicMaterial({ color: 0xff2244 }));
   const tL = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.26, 0.1), tailMat);
   tL.position.set(-0.82, 0.86, -2.44);
   const tR = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.26, 0.1), tailMat);
@@ -85,7 +86,7 @@ export function createCarMesh(pal, isNight = false) {
   g.add(plate);
 
   // Front headlights (+ strong night beams & player SpotLight on METRO)
-  const hlMat = new THREE.MeshBasicMaterial({ color: isNight ? 0xffffff : 0xfffbeb });
+  const hlMat = glow(new THREE.MeshBasicMaterial({ color: isNight ? 0xffffff : 0xfffbeb }));
   const hL = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.22, 0.12), hlMat); hL.position.set(-0.82, 0.8, 2.45);
   const hR = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.22, 0.12), hlMat); hR.position.set(0.82, 0.8, 2.45);
   g.add(hL, hR);
@@ -124,7 +125,7 @@ export function createCarMesh(pal, isNight = false) {
   }
 
   // Boost exhaust flame cones
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 });
+  const flameMat = glow(new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 }));
   const flameGeo = new THREE.ConeGeometry(0.28, 2.2, 8);
   flameGeo.rotateX(-Math.PI / 2);
   const fL = new THREE.Mesh(flameGeo, flameMat); fL.position.set(-0.55, 0.45, -3.5);

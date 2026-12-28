@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Animasi dunia: cahaya, air, lampu start, rintangan, hujan.
 import { RAIN_COUNT, S } from './state';
+import { GLOW } from './realism';
 
 export function updateEnvironment(dt) {
   S.globalTime += dt;
@@ -31,9 +32,9 @@ export function updateEnvironment(dt) {
     let lit = 0;
     if (S.gamePhase === 'countdown') lit = Math.max(1, Math.min(5, Math.ceil((3.0 - S.countdownTimer) * 1.9)));
     for (let i = 0; i < 5; i++) {
-      if (S.gamePhase === 'racing' && S.raceTime < 1200) S.gantryLights[i].color.setHex(0x10b981);
-      else if (S.gamePhase === 'countdown' && i < lit) S.gantryLights[i].color.setHex(0xef4444);
-      else S.gantryLights[i].color.setHex(0x334155);
+      if (S.gamePhase === 'racing' && S.raceTime < 1200) S.gantryLights[i].color.setHex(0x10b981).convertSRGBToLinear().multiplyScalar(GLOW);
+      else if (S.gamePhase === 'countdown' && i < lit) S.gantryLights[i].color.setHex(0xef4444).convertSRGBToLinear().multiplyScalar(GLOW);
+      else S.gantryLights[i].color.setHex(0x334155).convertSRGBToLinear();
     }
   }
   // Cheering crowd stadium wave
@@ -50,7 +51,7 @@ export function updateEnvironment(dt) {
     sw.data.x = sw.data.cx + sw.data.nx * off;
     sw.data.z = sw.data.cz + sw.data.nz * off;
     sw.grp.position.set(sw.data.x, 0, sw.data.z);
-    sw.beacon.material.color.setHex(Math.sin(S.globalTime * 12 + sw.data.phase) > 0 ? 0xff1122 : 0x7f1d1d);
+    sw.beacon.material.color.setHex(Math.sin(S.globalTime * 12 + sw.data.phase) > 0 ? 0xff1122 : 0x7f1d1d).convertSRGBToLinear().multiplyScalar(GLOW);
   }
   // Cones physics
   for (const co of S.coneObjs) {
@@ -63,7 +64,7 @@ export function updateEnvironment(dt) {
   // Boost pads pulse
   for (let i = 0; i < S.boostPadObjs.length; i++) {
     const p = 0.5 + 0.5 * Math.sin(S.globalTime * 8 + i);
-    S.boostPadObjs[i].material.color.setRGB(0.05 + p * 0.3, 0.65 + p * 0.35, 1.0);
+    S.boostPadObjs[i].material.color.setRGB(0.05 + p * 0.3, 0.65 + p * 0.35, 1.0).convertSRGBToLinear().multiplyScalar(1.6);
   }
   // Orbiting helicopter
   if (S.helicopterObj) {

@@ -38,7 +38,7 @@ export function buildAtmosphere({ cfg }) {
   S.sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   S.sunLight.shadow.camera.near = 10;
   S.sunLight.shadow.camera.far = 310;
-  const d = 88;
+  const d = 70;
   S.sunLight.shadow.camera.left = -d;
   S.sunLight.shadow.camera.right = d;
   S.sunLight.shadow.camera.top = d;
@@ -74,9 +74,18 @@ export function buildAtmosphere({ cfg }) {
     const rGeo = new THREE.BufferGeometry();
     rGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
     S.rainVelAttr = rSpd;
+    // Tetesan berbentuk garis halus; titik polos tampak seperti kotak bila dekat kamera.
+    const drop = document.createElement('canvas');
+    drop.width = drop.height = 32;
+    const g = drop.getContext('2d');
+    g.fillStyle = '#fff';
+    g.beginPath();
+    g.ellipse(16, 16, 3, 15, 0, 0, Math.PI * 2);
+    g.fill();
     const rMat = new THREE.PointsMaterial({
+      map: new THREE.CanvasTexture(drop),
       color: cfg.isNight ? 0xbae6fd : 0xe2e8f0,
-      size: 0.65,
+      size: 0.85,
       transparent: true,
       opacity: cfg.isNight ? 0.62 : 0.55,
       depthWrite: false

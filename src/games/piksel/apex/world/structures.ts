@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Gerbang start, terowongan, pit, podium, tribun.
 import * as THREE from 'three';
+import { glow } from '../realism';
 import { CAR_PALETTES } from '../car';
 import { applyFresnelRim, applySSS } from '../materials';
 import { S } from '../state';
@@ -60,7 +61,7 @@ export function buildStructures({ cfg, SAMPLES, samples, terrainNormalTex, terra
     const ceil = new THREE.Mesh(new THREE.BoxGeometry(cfg.roadWidth + 6.8, 3.0, 8.8), tunMat); ceil.position.set(0, 12.4, 0); ceil.castShadow = ceil.receiveShadow = true;
     seg.add(wL, wR, ceil);
     if (off % 4 === 0) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.3, 4.0), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.3, 4.0), glow(new THREE.MeshBasicMaterial({ color: 0xe0f2fe })));
       strip.position.set(0, 10.75, 0);
       seg.add(strip);
     }

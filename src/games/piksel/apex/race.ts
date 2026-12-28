@@ -6,6 +6,7 @@ import { RACE_HTML } from './dom';
 import { updateEnvironment } from './environment';
 import { formatTime, getSortedCars, showToast, syncWeatherHUD, updateHUD } from './hud';
 import { bindControls, releaseKeys, syncSound } from './input';
+import { applyRealism } from './realism';
 import { resolveCarCollisions, spawnCars, updateCar } from './physics';
 import { disposeRenderer, initRenderer, renderFrame, resize } from './renderer';
 import { resetState, S } from './state';
@@ -66,6 +67,7 @@ export function createRace(o: RaceOpts): Race {
 
   buildTrack(o.trackIndex);
   spawnCars();
+  applyRealism({ scene: S.scene, cars: S.cars, extraCasters: !coarse });
   if (o.duel) {
     for (const c of S.cars.slice(1)) S.worldGroup.remove(c.visual.group);
     S.cars = S.cars.slice(0, 1);

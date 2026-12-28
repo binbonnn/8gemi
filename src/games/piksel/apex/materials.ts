@@ -1,11 +1,13 @@
 // @ts-nocheck
 // Shader tambahan: SSS, pantulan planar, fresnel rim.
 import * as THREE from 'three';
+import { lin } from './realism';
 import { S } from './state';
 
 // Stylized Subsurface Scattering (SSS) GLSL shader patch for translucent materials
 export function applySSS(material, hexColor, power = 3.2, scale = 0.65, distortion = 0.35) {
-  const sssCol = new THREE.Color(hexColor);
+  material.userData.fx = 'sss';
+  const sssCol = lin(hexColor);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSSSColor = { value: sssCol };
     shader.uniforms.uSSSPower = { value: power };
@@ -42,7 +44,7 @@ export function createPlanarReflectMaterial(opacityBase, distortAmt, tintHex) {
     uTime: { value: 0 },
     uOpacity: { value: opacityBase },
     uDistort: { value: distortAmt },
-    uTint: { value: new THREE.Color(tintHex) }
+    uTint: { value: lin(tintHex) }
   };
   return new THREE.ShaderMaterial({
     uniforms: S.reflectUniforms,
@@ -103,7 +105,7 @@ export function createPlanarReflectMaterial(opacityBase, distortAmt, tintHex) {
         // Boost caustics around shallow island shoreline ring
         float distFromCenter = length(vWorldPos.xz);
         float shallowBoost = (vWorldPos.y < -1.0) ? (1.0 + exp(-pow((distFromCenter - 335.0) / 55.0, 2.0)) * 0.9) : 0.0;
-        vec3 causticCol = vec3(0.35, 0.88, 1.0) * caust * shallowBoost * 0.30;
+        vec3 causticCol = vec3(0.1, 0.75, 1.0) * caust * shallowBoost * 0.30;
 
         vec3 outCol = mix(refCol, uTint, 0.16) + causticCol;
         float alpha = clamp(uOpacity * (0.35 + fresnel * 0.85) + caust * shallowBoost * 0.22, 0.0, 0.78);
@@ -115,7 +117,8 @@ export function createPlanarReflectMaterial(opacityBase, distortAmt, tintHex) {
 
 // View-dependent Fresnel Rim Light GLSL shader patch for crisp silhouettes
 export function applyFresnelRim(material, hexColor, power = 3.0, strength = 0.85) {
-  const rimCol = new THREE.Color(hexColor);
+  material.userData.fx = 'rim';
+  const rimCol = lin(hexColor);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uRimColor = { value: rimCol };
     shader.uniforms.uRimPower = { value: power };

@@ -8,20 +8,20 @@ export function initRenderer(glCanvas) {
   S.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   S.renderer.shadowMap.enabled = true;
   S.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  S.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  S.renderer.toneMappingExposure = 0.88;
-  if (THREE.sRGBEncoding !== undefined) S.renderer.outputEncoding = THREE.sRGBEncoding;
+  // Tone mapping dan sRGB dilakukan sekali saja di komposit; dunia digambar linear HDR.
+  S.renderer.toneMapping = THREE.NoToneMapping;
+  const hdr = S.renderer.capabilities.isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType;
 
   S.scene = new THREE.Scene();
   S.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 900);
 
   S.worldGroup = new THREE.Group();
   S.scene.add(S.worldGroup);
-  S.reflectRT = new THREE.WebGLRenderTarget(512, 512, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
+  S.reflectRT = new THREE.WebGLRenderTarget(512, 512, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: hdr });
   S.reflectCamera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 900);
-  S.bloomSceneRT = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
-  S.bloomRT1 = new THREE.WebGLRenderTarget(Math.max(128, Math.floor(window.innerWidth / 2)), Math.max(128, Math.floor(window.innerHeight / 2)), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
-  S.bloomRT2 = new THREE.WebGLRenderTarget(Math.max(128, Math.floor(window.innerWidth / 2)), Math.max(128, Math.floor(window.innerHeight / 2)), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
+  S.bloomSceneRT = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: hdr });
+  S.bloomRT1 = new THREE.WebGLRenderTarget(Math.max(128, Math.floor(window.innerWidth / 2)), Math.max(128, Math.floor(window.innerHeight / 2)), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: hdr });
+  S.bloomRT2 = new THREE.WebGLRenderTarget(Math.max(128, Math.floor(window.innerWidth / 2)), Math.max(128, Math.floor(window.innerHeight / 2)), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: hdr });
   S.bloomOrtho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   S.bloomQuadGeo = new THREE.PlaneGeometry(2, 2);
 
@@ -31,7 +31,7 @@ export function initRenderer(glCanvas) {
       uTexel: { value: new THREE.Vector2(1 / 512, 1 / 512) },
       uDir: { value: new THREE.Vector2(1, 0) },
       uDoBright: { value: 1.0 },
-      uThreshold: { value: 0.72 }
+      uThreshold: { value: 1.0 }
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: `
@@ -46,11 +46,8 @@ export function initRenderer(glCanvas) {
         vec3 col = texture2D(tInput, clamp(uv, 0.001, 0.999)).rgb;
         if (uDoBright > 0.5) {
           float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-          float soft = smoothstep(uThreshold - 0.08, uThreshold + 0.14, luma);
-          // Only boost genuinely bright saturated emissives (lights, boost pads, neon)
-          float sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
-          float emissiveMask = max(soft, smoothstep(0.62, 0.92, sat) * smoothstep(0.68, 0.92, max(col.r, max(col.g, col.b))));
-          return col * emissiveMask;
+          // Hanya sumber cahaya (nilai HDR di atas ambang) yang memancar, bukan cat terang.
+          return col * smoothstep(uThreshold, uThreshold + 0.35, luma);
         }
         return col;
       }
@@ -106,7 +103,8 @@ export function initRenderer(glCanvas) {
         vec3 mapped = acesFilm(hdr);
         float luma = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
         mapped = clamp(mix(vec3(luma), mapped, 1.12), 0.0, 1.0);
-        gl_FragColor = vec4(mapped, 1.0);
+        vec3 srgb = mix(mapped * 12.92, 1.055 * pow(mapped, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, mapped));
+        gl_FragColor = vec4(srgb, 1.0);
       }
     `,
     depthTest: false, depthWrite: false
@@ -156,7 +154,7 @@ export function renderFrame() {
   S.brightBlurMat.uniforms.uTexel.value.set(1 / bw, 1 / bh);
   S.brightBlurMat.uniforms.uDir.value.set(1, 0);
   S.brightBlurMat.uniforms.uDoBright.value = 1.0;
-  S.brightBlurMat.uniforms.uThreshold.value = S.trackData && S.trackData.cfg.isNight ? 0.72 : 0.94;
+  S.brightBlurMat.uniforms.uThreshold.value = S.trackData && S.trackData.cfg.isNight ? 0.85 : 1.15;
   S.renderer.setRenderTarget(S.bloomRT1);
   S.renderer.render(S.bloomPostScene, S.bloomOrtho);
 
@@ -171,7 +169,7 @@ export function renderFrame() {
   S.bloomQuad.material = S.bloomCompMat;
   S.bloomCompMat.uniforms.tScene.value = S.bloomSceneRT.texture;
   S.bloomCompMat.uniforms.tBloom.value = S.bloomRT2.texture;
-  S.bloomCompMat.uniforms.uStrength.value = S.trackData && S.trackData.cfg.isNight ? 0.38 : 0.12;
+  S.bloomCompMat.uniforms.uStrength.value = S.trackData && S.trackData.cfg.isNight ? 0.55 : 0.3;
   S.bloomCompMat.uniforms.uExposure.value = S.trackData && S.trackData.cfg.exposure ? S.trackData.cfg.exposure : 0.86;
   S.renderer.setRenderTarget(null);
   S.renderer.render(S.bloomPostScene, S.bloomOrtho);

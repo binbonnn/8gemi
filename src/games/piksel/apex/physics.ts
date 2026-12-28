@@ -4,6 +4,7 @@ import { AudioSys } from './audio';
 import { CAR_PALETTES, createCarMesh } from './car';
 import { showToast } from './hud';
 import { S } from './state';
+import { GLOW } from './realism';
 
 // ==================== SPAWN 3D CARS ====================
 export function spawnCars() {
@@ -261,7 +262,7 @@ export function updateCar(car, dt, isDemo) {
   // Sync 3D visual mesh
   car.visual.group.position.set(car.x, 0.08, car.z);
   car.visual.group.rotation.y = car.angle;
-  car.visual.tailMat.color.setHex(car.braking ? 0xff0033 : 0xaa1122);
+  car.visual.tailMat.color.setHex(car.braking ? 0xff0033 : 0xaa1122).convertSRGBToLinear().multiplyScalar(car.braking ? GLOW : 1.3);
   car.visual.flames[0].visible = car.visual.flames[1].visible = car.boosting;
   car.visual.wheels[0].rotation.y = car.visual.wheels[1].rotation.y = car.steerAngle;
 }

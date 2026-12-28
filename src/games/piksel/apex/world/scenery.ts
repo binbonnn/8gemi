@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Pemandangan sesuai tema sirkuit.
 import * as THREE from 'three';
+import { glow } from '../realism';
 import { applySSS } from '../materials';
 import { S } from '../state';
 import { fbm2D } from '../textures';
@@ -197,10 +198,10 @@ export function buildScenery({ idx, cfg, SAMPLES, samples, hw, tunIdx }) {
     const poolTex = new THREE.CanvasTexture(poolCanvas);
 
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.78 });
-    const warmBulbMat = new THREE.MeshBasicMaterial({ color: 0xffefc2 });
-    const cyanBulbMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
-    const neonCyanMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-    const neonPinkMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+    const warmBulbMat = glow(new THREE.MeshBasicMaterial({ color: 0xffefc2 }));
+    const cyanBulbMat = glow(new THREE.MeshBasicMaterial({ color: 0x7dd3fc }));
+    const neonCyanMat = glow(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    const neonPinkMat = glow(new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
     const poolWarmMat = new THREE.MeshBasicMaterial({ map: poolTex, color: 0xffd28a, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false });
     const poolCyanMat = new THREE.MeshBasicMaterial({ map: poolTex, color: 0x38bdf8, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
 
@@ -428,7 +429,7 @@ export function buildScenery({ idx, cfg, SAMPLES, samples, hw, tunIdx }) {
       spire.position.set(px, h / 2 - 1, pz);
       S.worldGroup.add(spire);
       if (i % 2 === 0) {
-        const crys = new THREE.Mesh(new THREE.OctahedronGeometry(2.6, 0), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+        const crys = new THREE.Mesh(new THREE.OctahedronGeometry(2.6, 0), glow(new THREE.MeshBasicMaterial({ color: 0xf97316 })));
         crys.position.set(px + 3.2, 3.4, pz);
         S.worldGroup.add(crys);
       }
@@ -438,7 +439,7 @@ export function buildScenery({ idx, cfg, SAMPLES, samples, hw, tunIdx }) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.5 }));
       b.position.set(px, bh / 2, pz);
       S.worldGroup.add(b);
-      const rim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.35, 0.95, bw + 0.35), new THREE.MeshBasicMaterial({ color: rand() < 0.5 ? 0x38bdf8 : 0xf43f5e }));
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.35, 0.95, bw + 0.35), glow(new THREE.MeshBasicMaterial({ color: rand() < 0.5 ? 0x38bdf8 : 0xf43f5e })));
       rim.position.set(px, bh - 0.5, pz);
       S.worldGroup.add(rim);
     } else if (thMain === 'lunar') {
@@ -446,7 +447,7 @@ export function buildScenery({ idx, cfg, SAMPLES, samples, hw, tunIdx }) {
       if (i % 2 === 0) {
         const dome = new THREE.Mesh(new THREE.SphereGeometry(8.5, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.3 }));
         dome.position.set(px, 0, pz);
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.45, 6, 18), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.45, 6, 18), glow(new THREE.MeshBasicMaterial({ color: 0x22d3ee })));
         ring.rotation.x = Math.PI / 2; ring.position.set(px, 0.4, pz);
         S.worldGroup.add(dome, ring);
       } else {
@@ -472,7 +473,7 @@ export function buildScenery({ idx, cfg, SAMPLES, samples, hw, tunIdx }) {
         S.worldGroup.add(pag);
       } else {
         const lCol = [0xf59e0b, 0xfb7185, 0xfef08a, 0xef4444][i % 4];
-        const lant = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 10), new THREE.MeshBasicMaterial({ color: lCol }));
+        const lant = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 10), glow(new THREE.MeshBasicMaterial({ color: lCol })));
         lant.scale.y = 1.3;
         lant.position.set(px, 9 + rand() * 14, pz);
         S.worldGroup.add(lant);
@@ -514,7 +515,7 @@ export function buildScenery({ idx, cfg, SAMPLES, samples, hw, tunIdx }) {
     const lh = new THREE.Group();
     const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.2, 34, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); tower.position.y = 17;
     const stripe = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.7, 9, 12), new THREE.MeshStandardMaterial({ color: 0xef4444 })); stripe.position.y = 17;
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(2.5, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfef08a })); beacon.position.y = 36;
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(2.5, 10, 10), glow(new THREE.MeshBasicMaterial({ color: 0xfef08a }))); beacon.position.y = 36;
     lh.add(tower, stripe, beacon); lh.position.set(285, 0, -230); S.worldGroup.add(lh);
     for (const [bx, bz] of [[-295, 220], [310, 160], [-320, -180]]) {
       const boat = new THREE.Group();
@@ -530,7 +531,7 @@ export function buildScenery({ idx, cfg, SAMPLES, samples, hw, tunIdx }) {
       const s = samples[Math.floor(SAMPLES * frac) % SAMPLES];
       const grp = new THREE.Group();
       for (let li = -4; li <= 4; li++) {
-        const lan = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 8), new THREE.MeshBasicMaterial({ color: lCols[Math.abs(li) % 4] }));
+        const lan = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 8), glow(new THREE.MeshBasicMaterial({ color: lCols[Math.abs(li) % 4] })));
         lan.position.set(li * (hw * 0.23), 11.8 + Math.abs(li) * 0.25, 0);
         grp.add(lan);
       }
@@ -538,7 +539,7 @@ export function buildScenery({ idx, cfg, SAMPLES, samples, hw, tunIdx }) {
     }
   } else if (thMain === 'lunar') {
     // Glowing cyan energy portal arches
-    const pMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const pMat = glow(new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
     for (const frac of [0.24, 0.62]) {
       const s = samples[Math.floor(SAMPLES * frac) % SAMPLES];
       const arch = new THREE.Mesh(new THREE.TorusGeometry(hw * 0.85, 0.85, 8, 24, Math.PI), pMat);
