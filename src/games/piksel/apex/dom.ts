@@ -134,4 +134,5 @@ export const RACE_HTML = `<canvas class="apx-canvas" data-apx-canvas></canvas>
   <button type="button" class="apx-btn apx-btn--main" data-apx="resume">Lanjutkan</button>
   <button type="button" class="apx-btn" data-apx="restart">Ulangi balapan</button>
   <button type="button" class="apx-btn" data-apx="quit">Hentikan balapan</button>
+  <p class="apx-meter" data-apx-meter></p>
 </div></div>`;

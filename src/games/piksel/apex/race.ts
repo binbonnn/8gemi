@@ -92,7 +92,7 @@ export function createRace(o: RaceOpts): Race {
   const togglePause = (): void => {
     if (o.duel) return;
     const box = q('[data-apx-pause]');
-    if (S.gamePhase === 'racing') { S.gamePhase = 'paused'; box.hidden = false; releaseKeys(); AudioSys.update(0, 0, false, false); q('[data-apx="resume"]').focus(); }
+    if (S.gamePhase === 'racing') { S.gamePhase = 'paused'; box.hidden = false; q('[data-apx-meter]').textContent = meter(); releaseKeys(); AudioSys.update(0, 0, false, false); q('[data-apx="resume"]').focus(); }
     else if (S.gamePhase === 'paused') { S.gamePhase = 'racing'; box.hidden = true; }
   };
   const toggleMute = (): void => { AudioSys.init(); AudioSys.muted = !AudioSys.muted; o.onMute(AudioSys.muted); };
@@ -127,6 +127,15 @@ export function createRace(o: RaceOpts): Race {
     resolveCarCollisions();
   }
   let slow = 0, frames = 0;
+  // Pengukur kelancaran (tampil di layar Jeda): 180 frame balapan terakhir.
+  const jeda: number[] = [], kerja: number[] = [];
+  const meter = (): string => {
+    if (!jeda.length) return '';
+    const rata = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length;
+    const gl = S.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'tidak diketahui';
+    return `${Math.round(1000 / rata(jeda))} fps · terlama ${Math.round(Math.max(...jeda))} ms · proses ${rata(kerja).toFixed(1)} ms · ${lite ? 'mode HP' : 'mode penuh'} ${Math.round(S.renderScale * 100)}% · ${gpu}`;
+  };
   function frame(ts: number): void {
     if (dead) return;
     if (!last) last = ts;
@@ -142,6 +151,7 @@ export function createRace(o: RaceOpts): Race {
     let rest = Math.min(0.2, (ts - last) / 1000);
     last = ts;
     const dt = rest;
+    const mulaiKerja = performance.now(), selang = dt * 1000;
     if (o.duel && S.gamePhase === 'racing') S.raceTime = performance.now() - goAt;
     rest *= LAJU;
     while (rest > 0.0005) { const s = Math.min(STEP, rest); step(s); rest -= s; }
@@ -156,6 +166,10 @@ export function createRace(o: RaceOpts): Race {
     if (o.duel) { const el = q('[data-apx-lawan-val]'), t = o.opponentText(); if (el.textContent !== t) el.textContent = t; }
     AudioSys.update(racing ? player.speed / 82 : 0.15, racing && player.drifting ? 0.45 : 0, racing && player.boosting, racing || S.gamePhase === 'countdown');
     renderFrame();
+    if (racing) {
+      jeda.push(selang); kerja.push(performance.now() - mulaiKerja);
+      if (jeda.length > 180) { jeda.shift(); kerja.shift(); }
+    }
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);

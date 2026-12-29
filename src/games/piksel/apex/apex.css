@@ -478,3 +478,5 @@
   .apx #hud.theme-day { --glass-bg: rgba(255, 255, 255, 0.86); }
   .apx #hud.theme-night { --glass-bg: rgba(15, 23, 42, 0.78); }
 }
+.apx .apx-meter { margin: 0; font-size: 0.75rem; color: #475569; font-variant-numeric: tabular-nums; }
+.apx.night-mode .apx-meter { color: #cbd5e1; }
