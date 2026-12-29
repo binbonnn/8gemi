@@ -9,6 +9,7 @@ import { esc } from '../../core/util';
 import { PikselDuel } from './duel';
 import type { LbOpts } from '../../core/leaderboard';
 import { lobbyBind, lobbyHtml, type LobbyOpts, joinSheet } from '../../core/lobby';
+import { MsgRoom } from '../../engine/net';
 import type { BoardRow } from '../../engine/rank';
 import { TRACKS, trackId, trackIndex } from './apex/tracks';
 import { trackSvg } from './apex/preview';
@@ -115,7 +116,7 @@ function mount(c: Ctl): void {
     const help = { title: 'Cara Bermain', html: `<ol><li>Tekan Main Solo, pilih sirkuit, level bot, dan jumlah lap, lalu Mulai.</li><li>Keyboard: W/↑ gas, S/↓ rem, A/D belok, Spasi/Shift turbo, C kamera, B spion, R reset, P jeda, M suara.</li><li>Layar sentuh: belok di kiri, Turbo/Rem/Gas di kanan.</li><li>Lewati boost pad untuk turbo; hindari oli, palang, dan kerucut.</li></ol>` };
     lobbyOpts = {
       duelCreate: () => ({ title: 'Pilih Sirkuit', list: true, html: TRACKS.map((t) => `<button type="button" class="count-option-button" data-pk="duel-buat" data-track="${trackId(t)}"><span class="count-option-text"><strong>${esc(t.name)}</strong><small>${LAP_TOTAL} lap</small></span></button>`).join('') }),
-      duelJoin: () => joinSheet('pkKode', 5, 'data-pk="duel-gabung"'),
+      duelJoin: () => joinSheet('pkKode', 'data-pk="duel-gabung"', (code) => new MsgRoom('piksel_duels').peekRoom(code)),
       gameId: 'piksel', title: 'Piksel Prix', desc: `Selesaikan ${LAP_TOTAL} lap secepat mungkin.`, lb, rules, help,
       solo: () => ({ title: 'Pilih Sirkuit', html: soloHtml() }),
       settings: () => ({ title: 'Setting', html: gasTombol(pikselPrefs().autoGas) })

@@ -4,6 +4,7 @@
  * dibuka dalam lembar (sheet) yang tetap berada di dalam `host`, sehingga penangan klik game
  * yang sudah ada (event delegation pada host) tetap bekerja tanpa diubah.
  */
+import { CODE_RE, normalizeCode } from '../engine/net';
 import { gameLogo } from './gamelogo';
 import { audio } from './audio';
 import { store } from './store';
@@ -16,7 +17,7 @@ import '../styles/qo-extra.css';
 import '../styles/qo-arcade.css';
 
 type Name = 'solo' | 'duel' | 'settings' | 'help' | 'create' | 'join';
-export interface Sheet { /** dialog Gabung Room, sama persis dengan Game 1–3 */ join?: boolean; title: string; html: string; hint?: string; /** isi berupa daftar count-option-button */ list?: boolean; footer?: string; /** dialog lebar (dua panel) */ wide?: boolean }
+export interface Sheet { /** dialog Gabung Room, sama persis dengan Game 1–3; isinya pemeriksa kode ('' = boleh gabung) */ join?: (code: string) => Promise<string>; title: string; html: string; hint?: string; /** isi berupa daftar count-option-button */ list?: boolean; footer?: string; /** dialog lebar (dua panel) */ wide?: boolean }
 
 /** Tombol pilihan gaya Game 3 (count-option-button). `attrs` = atribut data-* untuk penangan game. */
 export const optBtn = (attrs: string, emoji: string, title: string, sub: string, cls = ''): string =>
@@ -28,11 +29,12 @@ export const ruleList = (sub: string, items: [string, string, ('loss' | 'hint' |
   `<p class="score-rules-sub">${sub}</p><ul class="score-rules-grid">${items.map(([pts, txt, k]) =>
     `<li class="score-rule${k ? ' is-' + k : ''}"><span class="score-rule-points">${pts}</span><span class="score-rule-text">${txt}</span></li>`).join('')}</ul>${note ? `<p class="score-rules-note">${note}</p>` : ''}`;
 /** Banner "Gabung Room" untuk semua game, bentuknya sama dengan Game 1–3. `attrs` = atribut data-* tombol. */
-export const joinSheet = (id: string, maxlength: number, attrs: string, o: { disabled?: boolean; note?: string } = {}): Sheet => ({
-  title: '🔑 Gabung Room', join: true,
+export const joinSheet = (id: string, attrs: string, check: (code: string) => Promise<string>, o: { disabled?: boolean; note?: string } = {}): Sheet => ({
+  title: '🔑 Gabung Room', join: check,
   html: `<label for="${id}" class="save-record-label">Kode Room</label>
-    <input type="text" id="${id}" class="form-control playful-input duel-code-input" placeholder="K7Q2" maxlength="${maxlength}" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"${o.disabled ? ' disabled' : ''}>
-    ${o.note ? `<p class="duel-waiting-text" role="note">${esc(o.note)}</p>` : ''}`,
+    <input type="text" id="${id}" class="form-control playful-input duel-code-input" placeholder="K7Q2" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"${o.disabled ? ' disabled' : ''}>
+    ${o.note ? `<p class="duel-waiting-text" role="note">${esc(o.note)}</p>` : ''}
+    <p class="duel-waiting-text" data-err role="alert" hidden></p>`,
   footer: `<button type="button" class="btn-playful btn-playful-success" ${attrs}${o.disabled ? ' disabled' : ''}>Gabung</button>`
 });
 export interface LobbyOpts {
@@ -102,6 +104,29 @@ function closeSheet(host: HTMLElement, b: Bound): void {
   b.open = null;
 }
 
+/** Kode diperiksa dulu; galat tampil di dalam banner. Bila lolos, klik diteruskan ke penangan game. */
+function bindJoin(el: HTMLElement, check: (code: string) => Promise<string>): void {
+  const input = el.querySelector<HTMLInputElement>('.duel-code-input')!;
+  const err = el.querySelector<HTMLElement>('[data-err]')!;
+  const btn = el.querySelector<HTMLButtonElement>('.modal-footer button')!;
+  let lolos = false;
+  input.addEventListener('input', () => { err.hidden = true; });
+  btn.addEventListener('click', (e) => {
+    if (lolos) { lolos = false; return; }
+    e.stopPropagation();
+    const code = normalizeCode(input.value);
+    const gagal = (msg: string): void => { btn.disabled = false; btn.textContent = 'Gabung'; err.textContent = msg; err.hidden = false; input.focus(); };
+    if (!CODE_RE.test(code)) { gagal('Kode room harus 5 huruf/angka.'); return; }
+    err.hidden = true; btn.disabled = true; btn.textContent = 'Menggabung...';
+    void check(code).then((msg) => {
+      if (!el.isConnected) return;
+      if (msg) { gagal(msg); return; }
+      input.value = code; btn.disabled = false; btn.textContent = 'Gabung';
+      lolos = true; btn.click();
+    });
+  });
+}
+
 function duelChoice(): Sheet {
   const ready = cloudEnabled() && store.isRegistered();
   const why = !cloudEnabled() ? 'Duel online sedang tidak tersedia.' : !store.isRegistered() ? 'Buat profil di Beranda dulu untuk bermain duel online.' : '';
@@ -132,6 +157,7 @@ function openSheet(host: HTMLElement, b: Bound, name: Name): void {
   document.body.classList.add('qo-modal-open');
   el.querySelector('.modal')!.addEventListener('click', (ev) => { if (ev.target === ev.currentTarget) closeSheet(host, b); });
   host.appendChild(el);
+  if (s.join) bindJoin(el, s.join);
   // Aksi sheet yang meninggalkan lobi secara asinkron (mis. membuat room) → tutup lembar begitu lobi hilang.
   const mo = new MutationObserver(() => {
     if (!el.isConnected) { mo.disconnect(); return; }

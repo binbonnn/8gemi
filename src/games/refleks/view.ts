@@ -18,6 +18,7 @@ import { runTrial } from './arena';
 import { duelHome, type DuelHost } from './duel';
 import type { LbOpts } from '../../core/leaderboard';
 import { exitGame, lobbyBind, lobbyHtml, optBtn, type LobbyOpts, joinSheet } from '../../core/lobby';
+import { MsgRoom } from '../../engine/net';
 
 /* Reaksi: solo (Uji, Maraton, Harian), kalibrasi, statistik. Arena di arena.ts, duel online di duel.ts. */
 
@@ -82,7 +83,7 @@ function mount(c: Ctl, code?: string): void {
       help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih 8, 16, atau 24 soal.</li><li>Setiap soal menampilkan jenisnya, misalnya REFLEKS SINYAL. Ikuti petunjuk di layar dan tekan secepat mungkin.</li><li>Jangan menekan sebelum waktunya (false start).</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
       solo: () => ({ title: 'Pilih Jumlah', list: true, html: [8, 16, 24].map((n) => nBtn('data-rf-n', n)).join('') }),
       duelCreate: () => ({ title: 'Pilih Jumlah', list: true, html: [8, 16, 24].map((n) => nBtn('data-rf-buat', n)).join('') }),
-      duelJoin: () => joinSheet('rfCodeL', 5, 'data-rf-join-l')
+      duelJoin: () => joinSheet('rfCodeL', 'data-rf-join-l', (code) => new MsgRoom('refleks_duels').peekRoom(code))
     };
     paint(c, lobbyHtml(o));
     lobbyBind(c.host, o, () => !c.dead);

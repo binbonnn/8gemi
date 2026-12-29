@@ -17,6 +17,7 @@ import { KEY_ROWS, clock, entryHTML, liveHTML, noticeText, gridHTML, kataPrefs, 
 import { kataDuel } from './duel';
 import type { LbOpts } from '../../core/leaderboard';
 import { exitGame, lobbyBind, lobbyHtml, optBtn, type LobbyOpts, joinSheet } from '../../core/lobby';
+import { MsgRoom } from '../../engine/net';
 import { enabled as cloudEnabled, fetchDuelWins } from '../../core/cloud';
 import type { KataHost } from './host';
 
@@ -89,7 +90,7 @@ function mount(c: Ctl, code?: string): void {
       help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jumlah huruf.</li><li>Ketik tebakan dengan keyboard layar atau keyboard perangkat, lalu Enter.</li><li>Pakai petunjuk warna untuk menebak kata berikutnya.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
       solo: () => ({ title: 'Pilih Jumlah', list: true, html: [4, 5, 6].map((n) => lenBtn('mulai', n)).join('') }),
       duelCreate: () => ({ title: 'Pilih Jumlah', list: true, html: [4, 5, 6].map((n) => lenBtn('buat', n)).join('') }),
-      duelJoin: () => joinSheet('kaKodeL', 5, 'data-ka="gabung"')
+      duelJoin: () => joinSheet('kaKodeL', 'data-ka="gabung"', (code) => new MsgRoom('kata_duels').peekRoom(code))
     };
     paint(lobbyHtml(o));
     lobbyBind(c.host, o, () => !c.dead);

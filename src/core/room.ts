@@ -68,6 +68,26 @@ export async function createRoom(game: DuelGame, questions: unknown[], count?: n
   } catch (e) { throw wrap(e); }
 }
 
+type RoomData = Record<string, unknown> & { host?: Slot; guest?: Slot | null; status?: string };
+
+function assertJoinable(d: RoomData | null, uid: string): RoomData {
+  if (!d) throw new RoomError('Kode room tidak ditemukan.', 'room-not-found');
+  if (d.status !== 'waiting') throw new RoomError('Room ini sudah tidak menerima pemain.', 'room-not-waiting');
+  if (d.guest) throw new RoomError('Room ini sudah terisi dua pemain.', 'room-full');
+  if (d.host?.uid === uid) throw new RoomError('Kamu sudah menjadi tuan room ini.', 'same-player');
+  return d;
+}
+
+/** Periksa kode tanpa bergabung (hanya membaca). Mengembalikan pesan galat, atau '' bila bisa gabung. */
+export async function peekRoom(game: DuelGame, code: string): Promise<string> {
+  try {
+    const player = await me();
+    const snap = await withTimeout(getDoc(ref(game, code)), 10000, 'Pencarian room melebihi 10 detik.');
+    assertJoinable(snap.exists() ? (snap.data() as RoomData) : null, player.uid);
+    return '';
+  } catch (e) { return wrap(e).message; }
+}
+
 export async function joinRoom(game: DuelGame, raw: string): Promise<RoomDoc> {
   const code = normalizeCode(raw);
   if (!validCode(code)) throw new RoomError('Kode room harus 4–6 huruf/angka.', 'invalid-code');
@@ -75,11 +95,7 @@ export async function joinRoom(game: DuelGame, raw: string): Promise<RoomDoc> {
     const player = await me();
     const r = ref(game, code);
     const snap = await withTimeout(getDoc(r), 10000, 'Pencarian room melebihi 10 detik.');
-    if (!snap.exists()) throw new RoomError('Kode room tidak ditemukan.', 'room-not-found');
-    const d = snap.data() as Record<string, unknown> & { host?: Slot; guest?: Slot | null; status?: string };
-    if (d.status !== 'waiting') throw new RoomError('Room ini sudah tidak menerima pemain.', 'room-not-waiting');
-    if (d.guest) throw new RoomError('Room ini sudah terisi dua pemain.', 'room-full');
-    if (d.host?.uid === player.uid) throw new RoomError('Kamu sudah menjadi tuan room ini.', 'same-player');
+    const d = assertJoinable(snap.exists() ? (snap.data() as RoomData) : null, player.uid);
     const guest = slotFor(game, player);
     await withTimeout(updateDoc(r, { status: 'countdown', guest }), 15000, 'Gabung room melebihi 15 detik.');
     return toDoc(code, { ...d, status: 'countdown', guest })!;

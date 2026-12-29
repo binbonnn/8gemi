@@ -143,20 +143,33 @@ export class MsgRoom implements Bus {
     } catch (e) { throw wrap(e); }
   }
 
+  /** Periksa kode tanpa bergabung (hanya membaca). Aturan sama dengan joinRoom; '' bila bisa gabung. */
+  async peekRoom(code: string): Promise<string> {
+    try {
+      const p = await this.me();
+      const snap = await withTimeout(getDoc(this.ref(code)), 10000, 'Membaca room melebihi 10 detik.');
+      if (!snap.exists()) return 'Kode room tidak ditemukan.';
+      const d = snap.data() as NetDoc;
+      if (d.host?.uid === p.uid || d.guest?.uid === p.uid) return '';
+      if (d.status !== 'waiting') return 'Room ini sudah tidak menerima pemain.';
+      return d.guest ? 'Room ini sudah terisi dua pemain.' : '';
+    } catch (e) { return wrap(e).message; }
+  }
+
   async joinRoom(rawCode: string): Promise<NetDoc> {
     try {
       const code = normalizeCode(rawCode);
       const p = await this.me();
       const r = this.ref(code);
       const snap = await withTimeout(getDoc(r), 10000, 'Membaca room melebihi 10 detik.');
-      if (!snap.exists()) throw new NetError('Room tidak ditemukan.', 'not-found');
+      if (!snap.exists()) throw new NetError('Kode room tidak ditemukan.', 'not-found');
       const d = { ...(snap.data() as object), code } as NetDoc;
       const now = Date.now();
       const patch: Record<string, unknown> = { updatedAt: now };
       const mine = d.host?.uid === p.uid ? 'host' : d.guest?.uid === p.uid ? 'guest' : null;
       if (!mine && d.status !== 'waiting') throw new NetError('Room ini sudah tidak menerima pemain.', 'room-busy');
       if (mine) patch[`${mine}.lastSeen`] = now;
-      else if (d.guest) throw new NetError('Room sudah penuh.', 'room-full');
+      else if (d.guest) throw new NetError('Room ini sudah terisi dua pemain.', 'room-full');
       else patch.guest = { uid: p.uid, name: p.name, avatar: p.avatar, ready: false, lastSeen: now };
       await withTimeout(updateDoc(r, patch), 15000, 'Bergabung ke room melebihi 15 detik.');
       this.cur = { ...d, updatedAt: now, ...(mine ? {} : { guest: patch.guest as NetSeat }) };

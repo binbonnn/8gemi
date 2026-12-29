@@ -1,3 +1,4 @@
+import { CODE_RE } from '../../engine/net';
 import { recordDuelWin } from '../../core/duelwin';
 import { router } from '../../core/router';
 import { store } from '../../core/store';
@@ -8,7 +9,7 @@ import {
   RoomError, type RoomDoc
 } from '../../core/room';
 import { copyText, esc } from '../../core/util';
-import { opponentGone, resultFromSlot, winnerSide, normalizeCode, validCode, type DuelGame, type DuelResult, type Side } from '../../engine/duel';
+import { opponentGone, resultFromSlot, winnerSide, normalizeCode, type DuelGame, type DuelResult, type Side } from '../../engine/duel';
 import { formatDuration, formatScore } from '../../engine/scoring';
 import type { QuizConfig } from './config';
 import { qoConfetti, qoModal, qoToast, type QoModal } from './qo';
@@ -91,7 +92,7 @@ function join(cfg: QuizConfig, c: DuelHost, deps: DuelDeps, track: Track): void 
   const btn = m.el.querySelector<HTMLButtonElement>('[data-go]')!;
   const go = async () => {
     const code = normalizeCode(input.value);
-    if (!validCode(code)) { err.hidden = false; err.textContent = 'Kode room harus 4–6 huruf/angka.'; input.focus(); return; }
+    if (!CODE_RE.test(code)) { err.hidden = false; err.textContent = 'Kode room harus 5 huruf/angka.'; input.focus(); return; }
     err.hidden = true; btn.disabled = true; btn.textContent = 'Menggabung...';
     try {
       const doc = await joinRoom(cfg.id as DuelGame, code);
@@ -99,6 +100,7 @@ function join(cfg: QuizConfig, c: DuelHost, deps: DuelDeps, track: Track): void 
       if (!c.dead) new Duel(cfg, c, deps, 'guest', doc, track).run();
     } catch (e) { btn.disabled = false; btn.textContent = 'Gabung'; err.hidden = false; err.textContent = msg(e); }
   };
+  input.addEventListener('input', () => { err.hidden = true; });
   btn.addEventListener('click', () => { void go(); });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); void go(); } });
 }
