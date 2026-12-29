@@ -101,7 +101,9 @@ export function updateHUD(dt) {
   S.speedArc.setAttribute('stroke', p.boosting ? '#f59e0b' : '#0ea5e9');
   S.hudGear.textContent = kmh < 5 ? 'N' : `G${Math.min(6, Math.floor(kmh / 48) + 1)}`;
   S.boostFill.style.width = `${p.boost.toFixed(1)}%`;
-  S.root.style.setProperty('--boost', p.boost.toFixed(0));
+  // Ditulis hanya ke tombolnya dan hanya saat berubah (hemat hitung ulang gaya di HP).
+  const boost = p.boost.toFixed(0), turbo = S.root.querySelector('#tBoost');
+  if (turbo.dataset.boost !== boost) { turbo.dataset.boost = boost; turbo.style.setProperty('--boost', boost); }
 
   if (p.slipTimer > 0) { S.driftState.textContent = 'TERGELINCIR!'; S.driftState.style.color = '#ef4444'; }
   else if (p.boosting) { S.driftState.textContent = 'TURBO AKTIF'; S.driftState.style.color = '#f59e0b'; }
@@ -111,7 +113,8 @@ export function updateHUD(dt) {
   S.speedLinesOverlay.classList.toggle('active', S.gamePhase === 'racing' && (p.boosting || kmh > 235));
   S.wrongWayPill.classList.toggle('visible', p.wrongWay && S.gamePhase === 'racing');
   if (S.toastTimer > 0) { S.toastTimer -= dt; if (S.toastTimer <= 0) S.toastPill.classList.remove('visible'); }
-  renderMinimap();
+  S.hudFrame = (S.hudFrame || 0) + 1;
+  if (!S.lite || S.hudFrame % 6 === 1) renderMinimap();
 }
 
 // ==================== GAME FLOW ====================

@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { S } from './state';
 
 export function initRenderer(glCanvas) {
-  S.renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, powerPreference: 'high-performance' });
-  S.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  S.renderer.shadowMap.enabled = true;
+  S.renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: !S.lite, powerPreference: 'high-performance' });
+  // Dunia digambar pada resolusi CSS; di HP layar akhir tidak perlu 2x lebih padat.
+  S.renderer.setPixelRatio(S.lite ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+  S.renderer.shadowMap.enabled = !S.lite;
   S.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // Tone mapping dan sRGB dilakukan sekali saja di komposit; dunia digambar linear HDR.
   S.renderer.toneMapping = THREE.NoToneMapping;
@@ -121,7 +122,8 @@ export function initRenderer(glCanvas) {
 
 export function renderFrame() {
   // === REAL-TIME PLANAR REFLECTION PASS ===
-  if (S.reflectPlaneObj && S.reflectUniforms) {
+  if (S.lite) { if (S.reflectPlaneObj) S.reflectPlaneObj.visible = false; }
+  else if (S.reflectPlaneObj && S.reflectUniforms) {
     S.reflectUniforms.uTime.value = S.globalTime;
     // Mirror camera across planar surface y = reflectPlaneY
     S.reflectCamera.fov = S.camera.fov;
@@ -147,29 +149,31 @@ export function renderFrame() {
   S.renderer.render(S.scene, S.camera);
 
   S.renderer.shadowMap.autoUpdate = false;
-  const bw = S.bloomRT1.width, bh = S.bloomRT1.height;
-  // Pass 1: Bright-pass + Horizontal Gaussian Blur
-  S.bloomQuad.material = S.brightBlurMat;
-  S.brightBlurMat.uniforms.tInput.value = S.bloomSceneRT.texture;
-  S.brightBlurMat.uniforms.uTexel.value.set(1 / bw, 1 / bh);
-  S.brightBlurMat.uniforms.uDir.value.set(1, 0);
-  S.brightBlurMat.uniforms.uDoBright.value = 1.0;
-  S.brightBlurMat.uniforms.uThreshold.value = S.trackData && S.trackData.cfg.isNight ? 0.85 : 1.15;
-  S.renderer.setRenderTarget(S.bloomRT1);
-  S.renderer.render(S.bloomPostScene, S.bloomOrtho);
+  if (!S.lite) {
+    const bw = S.bloomRT1.width, bh = S.bloomRT1.height;
+    // Pass 1: Bright-pass + Horizontal Gaussian Blur
+    S.bloomQuad.material = S.brightBlurMat;
+    S.brightBlurMat.uniforms.tInput.value = S.bloomSceneRT.texture;
+    S.brightBlurMat.uniforms.uTexel.value.set(1 / bw, 1 / bh);
+    S.brightBlurMat.uniforms.uDir.value.set(1, 0);
+    S.brightBlurMat.uniforms.uDoBright.value = 1.0;
+    S.brightBlurMat.uniforms.uThreshold.value = S.trackData && S.trackData.cfg.isNight ? 0.85 : 1.15;
+    S.renderer.setRenderTarget(S.bloomRT1);
+    S.renderer.render(S.bloomPostScene, S.bloomOrtho);
 
-  // Pass 2: Vertical Gaussian Blur
-  S.brightBlurMat.uniforms.tInput.value = S.bloomRT1.texture;
-  S.brightBlurMat.uniforms.uDir.value.set(0, 1);
-  S.brightBlurMat.uniforms.uDoBright.value = 0.0;
-  S.renderer.setRenderTarget(S.bloomRT2);
-  S.renderer.render(S.bloomPostScene, S.bloomOrtho);
+    // Pass 2: Vertical Gaussian Blur
+    S.brightBlurMat.uniforms.tInput.value = S.bloomRT1.texture;
+    S.brightBlurMat.uniforms.uDir.value.set(0, 1);
+    S.brightBlurMat.uniforms.uDoBright.value = 0.0;
+    S.renderer.setRenderTarget(S.bloomRT2);
+    S.renderer.render(S.bloomPostScene, S.bloomOrtho);
+  }
 
   // Pass 3: Additive Bloom Composite onto screen
   S.bloomQuad.material = S.bloomCompMat;
   S.bloomCompMat.uniforms.tScene.value = S.bloomSceneRT.texture;
   S.bloomCompMat.uniforms.tBloom.value = S.bloomRT2.texture;
-  S.bloomCompMat.uniforms.uStrength.value = S.trackData && S.trackData.cfg.isNight ? 0.55 : 0.3;
+  S.bloomCompMat.uniforms.uStrength.value = S.lite ? 0 : S.trackData && S.trackData.cfg.isNight ? 0.55 : 0.3;
   S.bloomCompMat.uniforms.uExposure.value = S.trackData && S.trackData.cfg.exposure ? S.trackData.cfg.exposure : 0.86;
   S.renderer.setRenderTarget(null);
   S.renderer.render(S.bloomPostScene, S.bloomOrtho);
@@ -182,7 +186,8 @@ export function resize(w, h) {
   S.camera.updateProjectionMatrix();
   S.reflectCamera.aspect = w / h;
   S.reflectCamera.updateProjectionMatrix();
-  S.bloomSceneRT.setSize(w, h);
+  const k = S.renderScale || 1;
+  S.bloomSceneRT.setSize(Math.round(w * k), Math.round(h * k));
   S.bloomRT1.setSize(Math.max(128, Math.floor(w / 2)), Math.max(128, Math.floor(h / 2)));
   S.bloomRT2.setSize(Math.max(128, Math.floor(w / 2)), Math.max(128, Math.floor(h / 2)));
 }

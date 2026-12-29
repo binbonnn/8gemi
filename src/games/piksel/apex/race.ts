@@ -31,6 +31,9 @@ export interface RaceOpts {
 export interface Race { go(): void; result(finished: boolean): RaceResult; destroy(): void }
 
 const STEP = 1 / 30;
+/** Laju dunia: 1 = asli. Diperlambat seragam agar mata sempat mengikuti; waktu balapan solo ikut
+ *  waktu dunia, jadi rekor dan papan skor lama tetap sebanding. */
+const LAJU = 0.75;
 
 export function createRace(o: RaceOpts): Race {
   const root = document.createElement('div');
@@ -43,10 +46,12 @@ export function createRace(o: RaceOpts): Race {
   const id = (x: string): HTMLElement => q('#' + x);
   const ac = new AbortController();
   const coarse = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  // HP/tablet: tanpa pantulan, bayangan, bloom, dan noise permukaan supaya mulus.
+  const lite = window.matchMedia('(pointer: coarse)').matches;
 
   resetState({
     root, selectedDiff: o.diff, selectedLaps: o.laps, camMode: 0, rearViewActive: false,
-    isTouchDevice: coarse, autoGas: o.autoGas ?? (coarse || window.innerWidth <= 900),
+    isTouchDevice: coarse, lite, renderScale: 1, autoGas: o.autoGas ?? (coarse || window.innerWidth <= 900),
     gamePhase: 'countdown', countdownTimer: 3, raceTime: 0, toastTimer: 0, globalTime: 0,
     keys: { up: false, down: false, left: false, right: false, boost: false },
     cars: [], gantryLights: [], crowdMeshes: [], crewMeshes: [], sweeperObjs: [], coneObjs: [], boostPadObjs: [], themeAnimObjs: [],
@@ -67,7 +72,7 @@ export function createRace(o: RaceOpts): Race {
 
   buildTrack(o.trackIndex);
   spawnCars();
-  applyRealism({ scene: S.scene, cars: S.cars, extraCasters: !coarse });
+  applyRealism({ scene: S.scene, cars: S.cars, extraCasters: !coarse, detail: !lite });
   if (o.duel) {
     for (const c of S.cars.slice(1)) S.worldGroup.remove(c.visual.group);
     S.cars = S.cars.slice(0, 1);
@@ -119,19 +124,29 @@ export function createRace(o: RaceOpts): Race {
     const phase = S.gamePhase;
     if (phase === 'paused') return;
     updateEnvironment(dt);
-    if (phase === 'countdown') { S.countdownTimer = Math.max(0, S.countdownTimer - dt); return; }
+    if (phase === 'countdown') { S.countdownTimer = Math.max(0, S.countdownTimer - dt / LAJU); return; }
     if (!o.duel && (phase === 'racing' || S.cars.some((c: { finished: boolean }) => !c.finished))) S.raceTime += dt * 1000;
     for (const c of S.cars) updateCar(c, dt, false);
     resolveCarCollisions();
   }
+  let slow = 0, frames = 0;
   function frame(ts: number): void {
     if (dead) return;
     if (!last) last = ts;
+    // HP yang masih berat: resolusi gambar 3D diturunkan bertahap (HUD tetap tajam).
+    if (S.lite && S.gamePhase === 'racing') {
+      slow += Math.min(100, ts - last); frames++;
+      if (frames === 45) {
+        if (slow / frames > 22 && S.renderScale > 0.56) { S.renderScale -= 0.15; fit(); }
+        slow = frames = 0;
+      }
+    }
     // Potong jadi langkah kecil agar perangkat lambat tidak membuat waktu melambat.
     let rest = Math.min(0.2, (ts - last) / 1000);
     last = ts;
     const dt = rest;
     if (o.duel && S.gamePhase === 'racing') S.raceTime = performance.now() - goAt;
+    rest *= LAJU;
     while (rest > 0.0005) { const s = Math.min(STEP, rest); step(s); rest -= s; }
     const player = S.cars[0];
     if (S.gamePhase !== 'paused') updateCamera(dt);

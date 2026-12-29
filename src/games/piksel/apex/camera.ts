@@ -30,7 +30,7 @@ export function updateCamera(dt) {
       desiredPos = new THREE.Vector3(p.x - sinA * 9.8, 3.4, p.z - cosA * 9.8);
       desiredLook = new THREE.Vector3(p.x + sinA * 22, 1.8, p.z + cosA * 22);
     }
-    desiredFov = 60 + speedRatio * 14 + (p.boosting ? 7 : 0);
+    desiredFov = 60 + speedRatio * 8 + (p.boosting ? 4 : 0);
   } else if (S.camMode === 1) {
     // WIDE / FAR CHASE CAMERA (kompetitif, area trek & jebakan lebih luas)
     if (rearOn) {
@@ -40,7 +40,7 @@ export function updateCamera(dt) {
       desiredPos = new THREE.Vector3(p.x - sinA * 16.5, 7.6, p.z - cosA * 16.5);
       desiredLook = new THREE.Vector3(p.x + sinA * 26, 1.5, p.z + cosA * 26);
     }
-    desiredFov = 64 + speedRatio * 10 + (p.boosting ? 5 : 0);
+    desiredFov = 64 + speedRatio * 6 + (p.boosting ? 3 : 0);
   } else {
     // DRONE VIEW (kamera udara tinggi menghadap lintasan dari atas)
     desiredPos = new THREE.Vector3(p.x - sinA * 12, 54, p.z - cosA * 12 + 18);

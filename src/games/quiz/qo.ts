@@ -96,11 +96,13 @@ export const COUNTDOWN_TOTAL_MS = COUNTDOWN_STEPS.length * STEP_MS + END_MS;
 
 export interface QoCountdown { done: Promise<boolean>; cancel(): void }
 /** Overlay hitung mundur asli. `startAt` (duel) menyelaraskan akhir hitungan dengan waktu mulai bersama. */
-export function qoCountdown(o: { startAt?: number } = {}): QoCountdown {
+export function qoCountdown(o: { startAt?: number; bening?: boolean } = {}): QoCountdown {
   const root = document.createElement('div');
   root.className = 'qo qo-layer';
   root.innerHTML = `<div class="countdown-overlay is-visible" id="countdownOverlay" aria-live="assertive" role="status">
     <div class="countdown-content"><div class="countdown-number" id="countdownNumber">${COUNTDOWN_STEPS[0]!.text}</div><div class="countdown-label" id="countdownLabel">${COUNTDOWN_STEPS[0]!.label}</div></div></div>`;
+  // Balapan: lapisan tembus pandang supaya mobil dan sirkuit sudah terlihat saat hitung mundur.
+  if (o.bening) root.querySelector('#countdownOverlay')!.classList.add('countdown-bening');
   document.body.appendChild(root);
   const num = root.querySelector<HTMLElement>('#countdownNumber')!;
   const lab = root.querySelector<HTMLElement>('#countdownLabel')!;

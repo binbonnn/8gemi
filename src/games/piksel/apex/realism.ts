@@ -52,7 +52,7 @@ function addDetail(material) {
   material.customProgramCacheKey = () => 'detail|' + fx;
 }
 
-export function applyRealism({ scene, cars, extraCasters }) {
+export function applyRealism({ scene, cars, extraCasters, detail }) {
   const inCar = new Set();
   for (const c of cars) c.visual.group.traverse((o) => inCar.add(o));
   const materials = new Set(), textures = new Set();
@@ -68,7 +68,7 @@ export function applyRealism({ scene, cars, extraCasters }) {
         if (m.emissive) m.emissive.convertSRGBToLinear();
         if (m.userData.glow) m.color.multiplyScalar(m.userData.glow);
         if (m.map && !textures.has(m.map)) { textures.add(m.map); m.map.encoding = THREE.sRGBEncoding; m.map.needsUpdate = true; }
-        if (m.isMeshStandardMaterial && !m.map && !m.transparent && !inCar.has(o)) addDetail(m);
+        if (detail && m.isMeshStandardMaterial && !m.map && !m.transparent && !inCar.has(o)) addDetail(m);
         m.needsUpdate = true;
       }
     }

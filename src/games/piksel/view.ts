@@ -153,7 +153,7 @@ function mount(c: Ctl): void {
       return;
     }
     guard(true);
-    const ses = race, cd = qoCountdown(adu ? { startAt } : {}); cdCancel = cd.cancel;
+    const ses = race, cd = qoCountdown({ bening: true, ...(adu ? { startAt } : {}) }); cdCancel = cd.cancel;
     void cd.done.then((ok) => {
       if (cdCancel === cd.cancel) cdCancel = null;
       if (ok && !c.dead && race === ses) ses.go();
