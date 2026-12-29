@@ -114,7 +114,7 @@ export function updateHUD(dt) {
   S.wrongWayPill.classList.toggle('visible', p.wrongWay && S.gamePhase === 'racing');
   if (S.toastTimer > 0) { S.toastTimer -= dt; if (S.toastTimer <= 0) S.toastPill.classList.remove('visible'); }
   S.hudFrame = (S.hudFrame || 0) + 1;
-  if (!S.lite || S.hudFrame % 6 === 1) renderMinimap();
+  if (!S.lite || S.hudFrame % (S.hemat ? 12 : 6) === 1) renderMinimap();
 }
 
 // ==================== GAME FLOW ====================

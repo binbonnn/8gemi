@@ -6,7 +6,7 @@ import { S } from './state';
 export function initRenderer(glCanvas) {
   S.renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: !S.lite, powerPreference: 'high-performance' });
   // Dunia digambar pada resolusi CSS; di HP layar akhir tidak perlu 2x lebih padat.
-  S.renderer.setPixelRatio(S.lite ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+  S.renderer.setPixelRatio(S.hemat ? rasioHemat() : S.lite ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   S.renderer.shadowMap.enabled = !S.lite;
   S.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // Tone mapping dan sRGB dilakukan sekali saja di komposit; dunia digambar linear HDR.
@@ -120,15 +120,18 @@ export function initRenderer(glCanvas) {
   S.camShake = 0;
 }
 
-/** Grafik lemah? HP/tablet, grafis bawaan Intel (UHD/HD), atau tanpa GPU. */
-export function perluRingan() {
-  if (window.matchMedia('(pointer: coarse)').matches) return true;
+/**
+ * Tingkat grafik awal. 'hemat' untuk perangkat lemah (dan setelah balapan yang tersendat),
+ * 'ringan' untuk HP/tablet lain, 'penuh' untuk komputer bergrafis memadai.
+ */
+export function tingkatGrafik(pernahLambat) {
   const gl = document.createElement('canvas').getContext('webgl');
-  if (!gl) return true;
-  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const info = gl?.getExtension('WEBGL_debug_renderer_info');
   const gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
-  gl.getExtension('WEBGL_lose_context')?.loseContext();
-  return /Intel.*(UHD|HD Graphics)|llvmpipe|SwiftShader|Basic Render/i.test(gpu);
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  const lemah = /Intel.*(UHD|HD Graphics)|llvmpipe|SwiftShader|Basic Render|Mali-(4|T)|Adreno \(TM\) (2|3|4|50)|PowerVR/i.test(gpu);
+  if (pernahLambat || lemah || (navigator.deviceMemory || 8) <= 3 || (navigator.hardwareConcurrency || 8) <= 4) return 'hemat';
+  return window.matchMedia('(pointer: coarse)').matches ? 'ringan' : 'penuh';
 }
 
 /** Turun ke mode ringan di tengah balapan bila ternyata masih tersendat. */
@@ -139,7 +142,19 @@ export function jadiRingan() {
   S.scene.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
 }
 
+/** Sisi pendek gambar 3D dibatasi 480 piksel, lalu diskalakan turun bila masih berat. */
+function rasioHemat() {
+  return Math.min(1, 480 / Math.min(window.innerWidth, window.innerHeight)) * (S.renderScale || 1);
+}
+
 export function renderFrame() {
+  // Hemat: langsung ke layar, tanpa buffer perantara dan pasca-proses.
+  if (S.hemat) {
+    if (S.reflectPlaneObj) S.reflectPlaneObj.visible = false;
+    S.renderer.setRenderTarget(null);
+    S.renderer.render(S.scene, S.camera);
+    return;
+  }
   // === REAL-TIME PLANAR REFLECTION PASS ===
   if (S.lite) { if (S.reflectPlaneObj) S.reflectPlaneObj.visible = false; }
   else if (S.reflectPlaneObj && S.reflectUniforms) {
@@ -206,6 +221,7 @@ export function resize(w, h) {
   S.reflectCamera.aspect = w / h;
   S.reflectCamera.updateProjectionMatrix();
   const k = S.renderScale || 1;
+  if (S.hemat) { S.renderer.setPixelRatio(rasioHemat()); S.renderer.setSize(w, h, false); return; }
   S.bloomSceneRT.setSize(Math.round(w * k), Math.round(h * k));
   S.bloomRT1.setSize(Math.max(128, Math.floor(w / 2)), Math.max(128, Math.floor(h / 2)));
   S.bloomRT2.setSize(Math.max(128, Math.floor(w / 2)), Math.max(128, Math.floor(h / 2)));

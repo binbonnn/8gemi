@@ -4,11 +4,12 @@ import { AudioSys } from './audio';
 import { updateCamera } from './camera';
 import { RACE_HTML } from './dom';
 import { updateEnvironment } from './environment';
+import { gabungObjekDiam, materialSederhana } from './hemat';
 import { formatTime, getSortedCars, showToast, syncWeatherHUD, updateHUD } from './hud';
 import { bindControls, releaseKeys, syncSound } from './input';
 import { applyRealism } from './realism';
 import { resolveCarCollisions, spawnCars, updateCar } from './physics';
-import { disposeRenderer, initRenderer, jadiRingan, perluRingan, renderFrame, resize } from './renderer';
+import { disposeRenderer, initRenderer, jadiRingan, renderFrame, resize, tingkatGrafik } from './renderer';
 import { LAJU, resetState, S } from './state';
 import { buildTrack } from './world/build';
 
@@ -31,6 +32,8 @@ export interface RaceOpts {
 export interface Race { go(): void; result(finished: boolean): RaceResult; destroy(): void }
 
 const STEP = 1 / 30;
+/** Diingat selama halaman terbuka (tanpa penyimpanan): bila pernah tersendat, balapan berikutnya hemat. */
+let pernahLambat = false;
 
 export function createRace(o: RaceOpts): Race {
   const root = document.createElement('div');
@@ -43,13 +46,14 @@ export function createRace(o: RaceOpts): Race {
   const id = (x: string): HTMLElement => q('#' + x);
   const ac = new AbortController();
   const coarse = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  // Mode ringan: tanpa pantulan, bayangan, bloom, dan noise permukaan.
-  const lite = perluRingan();
+  // ringan: tanpa pantulan, bayangan, bloom. hemat: juga tanpa pasca-proses, material sederhana.
+  const tingkat = tingkatGrafik(pernahLambat);
+  const lite = tingkat !== 'penuh', hemat = tingkat === 'hemat';
   if (lite) root.classList.add('lite');
 
   resetState({
     root, selectedDiff: o.diff, selectedLaps: o.laps, camMode: 0, rearViewActive: false,
-    isTouchDevice: coarse, lite, renderScale: 1, autoGas: o.autoGas ?? (coarse || window.innerWidth <= 900),
+    isTouchDevice: coarse, lite, hemat, renderScale: 1, autoGas: o.autoGas ?? (coarse || window.innerWidth <= 900),
     gamePhase: 'countdown', countdownTimer: 3, raceTime: 0, toastTimer: 0, globalTime: 0,
     keys: { up: false, down: false, left: false, right: false, boost: false },
     cars: [], gantryLights: [], crowdMeshes: [], crewMeshes: [], sweeperObjs: [], coneObjs: [], boostPadObjs: [], themeAnimObjs: [],
@@ -70,7 +74,9 @@ export function createRace(o: RaceOpts): Race {
 
   buildTrack(o.trackIndex);
   spawnCars();
-  applyRealism({ scene: S.scene, cars: S.cars, extraCasters: !lite, detail: !lite });
+  gabungObjekDiam(hemat);
+  if (hemat) materialSederhana();
+  else applyRealism({ scene: S.scene, cars: S.cars, extraCasters: !lite, detail: !lite });
   if (o.duel) {
     for (const c of S.cars.slice(1)) S.worldGroup.remove(c.visual.group);
     S.cars = S.cars.slice(0, 1);
@@ -127,7 +133,7 @@ export function createRace(o: RaceOpts): Race {
     for (const c of S.cars) updateCar(c, dt, false);
     resolveCarCollisions();
   }
-  let slow = 0, frames = 0;
+  let slow = 0, frames = 0, batas30 = false;
   // Pengukur kelancaran (tampil di layar Jeda): 180 frame balapan terakhir.
   const jeda: number[] = [], kerja: number[] = [];
   const meter = (): string => {
@@ -135,18 +141,24 @@ export function createRace(o: RaceOpts): Race {
     const rata = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length;
     const gl = S.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
     const gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'tidak diketahui';
-    return `${Math.round(1000 / rata(jeda))} fps · terlama ${Math.round(Math.max(...jeda))} ms · proses ${rata(kerja).toFixed(1)} ms · ${S.lite ? 'mode ringan' : 'mode penuh'} ${Math.round(S.renderScale * 100)}% · ${gpu}`;
+    return `${Math.round(1000 / rata(jeda))} fps · terlama ${Math.round(Math.max(...jeda))} ms · proses ${rata(kerja).toFixed(1)} ms · ${hemat ? 'mode hemat' : S.lite ? 'mode ringan' : 'mode penuh'} ${Math.round(S.renderScale * 100)}% · ${gpu}`;
   };
   function frame(ts: number): void {
     if (dead) return;
     if (!last) last = ts;
+    // Perangkat yang tidak sanggup 60: kunci di 30 supaya jeda antar frame rata (tidak tersendat-sendat).
+    if (batas30 && ts - last < 30) { raf = requestAnimationFrame(frame); return; }
     // Masih berat: matikan efek dulu, lalu turunkan resolusi gambar 3D bertahap (HUD tetap tajam).
-    if (S.gamePhase === 'racing') {
+    if (S.gamePhase === 'racing' && !batas30) {
       slow += Math.min(100, ts - last); frames++;
       if (frames === 45) {
         const rata = slow / frames;
         if (!S.lite && rata > 28) { jadiRingan(); root.classList.add('lite'); fit(); }
-        else if (rata > 22 && S.renderScale > 0.56) { S.renderScale -= 0.15; fit(); }
+        else if (rata > 22) {
+          pernahLambat = true;
+          if (S.renderScale > 0.56) { S.renderScale -= 0.15; fit(); }
+          else batas30 = true;
+        }
         slow = frames = 0;
       }
     }
