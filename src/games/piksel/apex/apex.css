@@ -480,3 +480,6 @@
 }
 .apx .apx-meter { margin: 0; font-size: 0.75rem; color: #475569; font-variant-numeric: tabular-nums; }
 .apx.night-mode .apx-meter { color: #cbd5e1; }
+.apx.lite * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.apx .apx-pause__card h2 { color: inherit; }
+.apx.night-mode .apx-pause__card { color: #f8fafc; }

@@ -120,6 +120,25 @@ export function initRenderer(glCanvas) {
   S.camShake = 0;
 }
 
+/** Grafik lemah? HP/tablet, grafis bawaan Intel (UHD/HD), atau tanpa GPU. */
+export function perluRingan() {
+  if (window.matchMedia('(pointer: coarse)').matches) return true;
+  const gl = document.createElement('canvas').getContext('webgl');
+  if (!gl) return true;
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return /Intel.*(UHD|HD Graphics)|llvmpipe|SwiftShader|Basic Render/i.test(gpu);
+}
+
+/** Turun ke mode ringan di tengah balapan bila ternyata masih tersendat. */
+export function jadiRingan() {
+  S.lite = true;
+  S.renderer.setPixelRatio(1);
+  S.renderer.shadowMap.enabled = false;
+  S.scene.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
+}
+
 export function renderFrame() {
   // === REAL-TIME PLANAR REFLECTION PASS ===
   if (S.lite) { if (S.reflectPlaneObj) S.reflectPlaneObj.visible = false; }
