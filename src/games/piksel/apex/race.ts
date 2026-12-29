@@ -9,7 +9,7 @@ import { bindControls, releaseKeys, syncSound } from './input';
 import { applyRealism } from './realism';
 import { resolveCarCollisions, spawnCars, updateCar } from './physics';
 import { disposeRenderer, initRenderer, renderFrame, resize } from './renderer';
-import { resetState, S } from './state';
+import { LAJU, resetState, S } from './state';
 import { buildTrack } from './world/build';
 
 export type Diff = 'easy' | 'pro' | 'ace';
@@ -31,9 +31,6 @@ export interface RaceOpts {
 export interface Race { go(): void; result(finished: boolean): RaceResult; destroy(): void }
 
 const STEP = 1 / 30;
-/** Laju dunia: 1 = asli. Diperlambat seragam agar mata sempat mengikuti; waktu balapan solo ikut
- *  waktu dunia, jadi rekor dan papan skor lama tetap sebanding. */
-const LAJU = 0.75;
 
 export function createRace(o: RaceOpts): Race {
   const root = document.createElement('div');

@@ -3,7 +3,8 @@
 import { AudioSys } from './audio';
 import { CAR_PALETTES, createCarMesh } from './car';
 import { showToast } from './hud';
-import { S } from './state';
+import { LAJU, S } from './state';
+import { rampSteer, yawRate } from './steer';
 import { GLOW } from './realism';
 
 // ==================== SPAWN 3D CARS ====================
@@ -147,7 +148,12 @@ export function updateCar(car, dt, isDemo) {
   if (fwd > maxSpd) fwd += (maxSpd - fwd) * Math.min(1, dt * 6);
 
   const sf = Math.min(1, Math.abs(fwd) / 22);
-  car.angle += steer * 2.45 * sf * (fwd >= -2 ? 1 : -1) * dt;
+  if (car.isPlayer && !isDemo && !car.finished) {
+    // Angka STK berlaku dalam detik nyata, sedangkan dt adalah detik dunia (lebih lambat).
+    car.steer = rampSteer(car.steer || 0, steer, dt / LAJU);
+    steer = car.steer;
+    car.angle += steer * yawRate(fwd) * (fwd >= -2 ? 1 : -1) * (dt / LAJU);
+  } else car.angle += steer * 2.45 * sf * (fwd >= -2 ? 1 : -1) * dt;
   car.steerAngle += (steer * 0.42 - car.steerAngle) * Math.min(1, dt * 10);
 
   let grip = ((brake && Math.abs(steer) > 0.2) ? 2.4 : 6.0) * (S.currentWeather === 'hujan' ? 0.78 : 1.0);
@@ -308,6 +314,6 @@ export function resetToTrackCenter() {
   const p = S.cars[0];
   if (!p || S.gamePhase !== 'racing') return;
   const s = S.trackData.samples[p.sampleIdx];
-  p.x = s.x; p.z = s.z; p.angle = s.angle; p.vx = 0; p.vz = 0; p.speed = 0;
+  p.x = s.x; p.z = s.z; p.angle = s.angle; p.vx = 0; p.vz = 0; p.speed = 0; p.steer = 0;
   showToast('POSISI DIRESET');
 }
