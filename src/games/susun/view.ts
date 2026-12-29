@@ -15,7 +15,7 @@ import { loadDict } from './words';
 import { LABEL_MODE, barsHTML, boardHTML, clock, controlsHTML, entryHTML, foundHTML, hintHTML, jokerPickHTML, putStats, putSusun, susunPrefs, terlewatHTML } from './render';
 import type { SusunHost } from './host';
 import type { LbOpts } from '../../core/leaderboard';
-import { exitGame, lobbyBind, lobbyHtml, optBtn, type LobbyOpts } from '../../core/lobby';
+import { exitGame, lobbyBind, lobbyHtml, optBtn, type LobbyOpts, joinSheet } from '../../core/lobby';
 import { enabled as cloudEnabled, fetchDuelWins } from '../../core/cloud';
 
 /* Susun Kata: Latihan Bebas, Tantangan Harian, 30 Level, Kata Panjang, Statistik. Duel (Race, Co-op) di duel.ts. */
@@ -121,7 +121,7 @@ function mount(c: Ctl): void {
       help: { title: 'Cara bermain', html: `<ol><li>Pilih Main Solo, lalu ukuran rak 6, 7, atau 8 huruf.</li><li>Ketuk huruf di rak untuk menyusun kata, lalu tekan Kirim.</li><li>Gunakan Acak untuk mengocok rak, Hapus untuk membatalkan huruf.</li><li>Duel 1v1: Buat Room dan bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
       solo: () => ({ title: 'Pilih Jumlah', list: true, html: [6, 7, 8].map((n) => sizeBtn('mulai', n, '')).join('') }),
       duelCreate: () => ({ title: 'Pilih Jumlah', list: true, html: [6, 7, 8].map((n) => sizeBtn('buat', n, '')).join('') }),
-      duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode 5 karakter dari lawan.', html: `<label class="su-formlabel" for="suKodeL">Kode room<input id="suKodeL" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"></label><div class="su-actions"><button class="btn btn--primary" type="button" data-su="gabung">Gabung</button></div>` }),
+      duelJoin: () => joinSheet('suKodeL', 5, 'data-su="gabung"'),
       settings: () => { const q = susunPrefs(); return { title: 'Setting', html: `<div class="su-settings__group"><button class="su-toggle" type="button" data-su="toggle" data-v="colorBlind" aria-pressed="${q.colorBlind}">Pemandu buta warna</button><button class="su-toggle" type="button" data-su="toggle" data-v="haptics" aria-pressed="${q.haptics}">Getaran</button><button class="su-toggle" type="button" data-su="toggle" data-v="tinjau" aria-pressed="${q.tinjau}">Tinjau kata</button></div><p class="muted tiny">Tinjau kata: tampilkan kata terlewat terbaik di layar hasil.</p>` }; }
     };
     paint(lobbyHtml(o));

@@ -16,7 +16,7 @@ import '../styles/qo-extra.css';
 import '../styles/qo-arcade.css';
 
 type Name = 'solo' | 'duel' | 'settings' | 'help' | 'create' | 'join';
-export interface Sheet { title: string; html: string; hint?: string; /** isi berupa daftar count-option-button */ list?: boolean; footer?: string; /** dialog lebar (dua panel) */ wide?: boolean }
+export interface Sheet { /** dialog Gabung Room, sama persis dengan Game 1–3 */ join?: boolean; title: string; html: string; hint?: string; /** isi berupa daftar count-option-button */ list?: boolean; footer?: string; /** dialog lebar (dua panel) */ wide?: boolean }
 
 /** Tombol pilihan gaya Game 3 (count-option-button). `attrs` = atribut data-* untuk penangan game. */
 export const optBtn = (attrs: string, emoji: string, title: string, sub: string, cls = ''): string =>
@@ -27,6 +27,14 @@ export const ruleGoal = (text: string): string => `<p class="score-rules-goal">$
 export const ruleList = (sub: string, items: [string, string, ('loss' | 'hint' | 'win')?][], note = ''): string =>
   `<p class="score-rules-sub">${sub}</p><ul class="score-rules-grid">${items.map(([pts, txt, k]) =>
     `<li class="score-rule${k ? ' is-' + k : ''}"><span class="score-rule-points">${pts}</span><span class="score-rule-text">${txt}</span></li>`).join('')}</ul>${note ? `<p class="score-rules-note">${note}</p>` : ''}`;
+/** Banner "Gabung Room" untuk semua game, bentuknya sama dengan Game 1–3. `attrs` = atribut data-* tombol. */
+export const joinSheet = (id: string, maxlength: number, attrs: string, o: { disabled?: boolean; note?: string } = {}): Sheet => ({
+  title: '🔑 Gabung Room', join: true,
+  html: `<label for="${id}" class="save-record-label">Kode Room</label>
+    <input type="text" id="${id}" class="form-control playful-input duel-code-input" placeholder="K7Q2" maxlength="${maxlength}" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"${o.disabled ? ' disabled' : ''}>
+    ${o.note ? `<p class="duel-waiting-text" role="note">${esc(o.note)}</p>` : ''}`,
+  footer: `<button type="button" class="btn-playful btn-playful-success" ${attrs}${o.disabled ? ' disabled' : ''}>Gabung</button>`
+});
 export interface LobbyOpts {
   title: string;
   /** Id game untuk logo di samping judul. */
@@ -106,11 +114,7 @@ function openSheet(host: HTMLElement, b: Bound, name: Name): void {
   let s: Sheet | undefined;
   if (name === 'help') s = b.opts.help ? { title: '📚 ' + b.opts.help.title, html: b.opts.help.html, footer: '<button type="button" class="btn-playful btn-playful-primary" data-lobby-close>Oke, paham</button>' } : undefined;
   else if (name === 'create') s = b.opts.duelCreate?.();
-  else if (name === 'join') {
-    s = b.opts.duelJoin?.();
-    /* Bentuk formulir sama dengan Gabung Room Game 1–3 */
-    if (s) s = { ...s, html: s.html.replace(/<label class="su-formlabel" for="(\w+)">Kode room<input /, '<label class="save-record-label" for="$1">Kode Room</label><input class="form-control playful-input duel-code-input" ').replace('<div class="rf-join"><label for="rfCodeL">Kode room</label><input ', '<div><label class="save-record-label" for="rfCodeL">Kode Room</label><input class="form-control playful-input duel-code-input" ').replace('</label><div class="', '<div class="').replace(/class="btn btn--primary"/g, 'class="btn-playful btn-playful-success"') };
-  }
+  else if (name === 'join') s = b.opts.duelJoin?.();
   else if (name === 'duel' && b.opts.duelCreate) s = duelChoice();
   else s = b.opts[name]?.();
   if (!s) return;
@@ -120,8 +124,8 @@ function openSheet(host: HTMLElement, b: Bound, name: Name): void {
   el.className = 'qo qo-layer lobby-sheet';
   el.innerHTML = `<div class="modal-backdrop show" data-lobby-close></div>
     <div class="modal fade show" tabindex="-1" role="dialog" aria-modal="true" aria-label="${esc(s.title)}">
-      <div class="modal-dialog modal-dialog-centered${s.wide ? ' modal-lg' : ''}"><div class="modal-content playful-modal lobby-sheet__panel">
-        <div class="modal-header lobby-sheet__bar"><h1 class="modal-title fs-5">${s.title}</h1><button type="button" class="btn-close" data-lobby-close aria-label="Tutup"></button></div>
+      <div class="modal-dialog modal-dialog-centered${s.wide ? ' modal-lg' : ''}${s.join ? ' lobby-join' : ''}"><div class="modal-content playful-modal${s.join ? '' : ' lobby-sheet__panel'}">
+        <div class="modal-header${s.join ? '' : ' lobby-sheet__bar'}"><h1 class="modal-title fs-5">${s.title}</h1><button type="button" class="btn-close" data-lobby-close aria-label="Tutup"></button></div>
         <div class="modal-body${s.list ? ' count-option-list' : ''}">${s.hint ? `<p class="duel-waiting-text" role="note">${esc(s.hint)}</p>` : ''}${s.html}</div>
         ${s.footer ? `<div class="modal-footer">${s.footer}</div>` : ''}
       </div></div></div>`;
@@ -135,7 +139,8 @@ function openSheet(host: HTMLElement, b: Bound, name: Name): void {
   });
   mo.observe(host, { childList: true, subtree: true });
   b.opts.onOpen?.(name);
-  (el.querySelector('.modal-body button, .modal-body input, [data-lobby-close]') as HTMLElement | null)?.focus({ preventScroll: true });
+  // Gabung Room: kursor langsung di kolom kode, seperti Game 1–3.
+  (el.querySelector(s.join ? '.duel-code-input' : '.modal-body button, .modal-body input, [data-lobby-close]') as HTMLElement | null)?.focus({ preventScroll: true });
 }
 
 export function lobbyBind(host: HTMLElement, o: LobbyOpts, alive: () => boolean = () => host.isConnected): void {
@@ -148,6 +153,13 @@ export function lobbyBind(host: HTMLElement, o: LobbyOpts, alive: () => boolean 
   const self = b;
   self.keydown = (e: KeyboardEvent): void => { if (e.key === 'Escape' && self.open) closeSheet(host, self); };
   document.addEventListener('keydown', self.keydown);
+  // Enter di kolom kode = tekan Gabung, seperti Game 1–3.
+  host.addEventListener('keydown', (e) => {
+    const t = e.target as HTMLElement;
+    if (e.key !== 'Enter' || !t.matches('.lobby-sheet .duel-code-input')) return;
+    e.preventDefault(); e.stopPropagation();
+    t.closest('.modal-content')!.querySelector<HTMLButtonElement>('.modal-footer button')!.click();
+  });
   host.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     const act = t.closest<HTMLElement>('[data-lobby]');

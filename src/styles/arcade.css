@@ -700,7 +700,7 @@ html.is-gloom[data-theme="piksel"] body::after { -webkit-backdrop-filter: none; 
 .memo-shell .memo-facts > .is-update { grid-column: 1 / -1; }
 .memo-shell .memo-beats i:not(.is-on) { background: rgba(var(--primary-rgb, 80, 30, 80), .25); }
 /* Semua wadah pilihan sebelum bermain: lebar, judul, dan tombol yang sama */
-.qo.qo-layer .modal-dialog:has(.count-option-list), .qo.qo-layer.lobby-sheet .modal-dialog { width: min(calc(100% - 2rem), 22rem); max-width: 22rem; margin-inline: auto; }
+.qo.qo-layer .modal-dialog:has(.count-option-list), .qo.qo-layer.lobby-sheet .modal-dialog:not(.lobby-join) { width: min(calc(100% - 2rem), 22rem); max-width: 22rem; margin-inline: auto; }
 .qo.qo-layer .modal-content:has(.count-option-list) { width: 100%; }
 .qo.qo-layer .modal-body.count-option-list { display: flex; flex-direction: column; gap: .75rem; }
 .qo.qo-layer .count-option-list .count-option-button { min-height: 4rem; width: 100%; margin: 0; }

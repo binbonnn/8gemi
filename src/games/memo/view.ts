@@ -14,7 +14,7 @@ import * as Core from './core';
 import { MemoRun, makeCfg, type Style } from './session';
 import { Phases } from './phases';
 import type { LbOpts } from '../../core/leaderboard';
-import { exitGame, lobbyBind, lobbyHtml, type LobbyOpts } from '../../core/lobby';
+import { exitGame, lobbyBind, lobbyHtml, type LobbyOpts, joinSheet } from '../../core/lobby';
 import { ACH, remoteKey } from './data';
 import { endScreen } from '../../core/endscreen';
 import { qoCountdown, qoToast } from '../quiz/qo';
@@ -110,7 +110,7 @@ function lobby(c: Ctl): void {
     help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jenis tantangan, kesulitan, dan jumlah ronde.</li><li>Perhatikan pola yang ditampilkan, lalu ulangi atau kenali sesuai tantangan.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
     solo: () => ({ title: 'Pilih Tantangan', html: configPanels('start'), wide: true }),
     duelCreate: () => ({ title: 'Pilih Tantangan', html: configPanels('create'), wide: true }),
-    duelJoin: () => ({ title: 'Gabung Room', hint: 'Masukkan kode room dari lawan.', html: `<label class="su-formlabel" for="mmKode">Kode room<input id="mmKode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCDE"${cloudEnabled() && !guest ? '' : ' disabled'}></label><div class="su-actions"><button class="btn btn--primary" type="button" data-duel-join ${cloudEnabled() && !guest ? '' : 'disabled'}>Gabung</button></div>${guest ? '<p class="note" role="note">Buat profil di Beranda dulu untuk bermain duel online.</p>' : ''}` })
+    duelJoin: () => joinSheet('mmKode', 6, 'data-duel-join', { disabled: !cloudEnabled() || guest, note: guest ? 'Buat profil di Beranda dulu untuk bermain duel online.' : '' })
   };
   c.host.innerHTML = shell(lobbyHtml(o));
   lobbyBind(c.host, o, () => !c.dead);
