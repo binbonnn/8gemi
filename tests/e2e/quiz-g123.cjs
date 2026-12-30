@@ -24,7 +24,7 @@ async function profile(p, name) {
 
     /* ---- G1 */
     await open('multiply');
-    ok('G1 dashboard: judul, tab, CTA', (await p.locator('h1').innerText()).includes('Kuis Perkalian') && (await p.locator('.leaderboard-tab').count()) === 5 && (await p.locator('[data-solo]').count()) === 1 && (await p.locator('[data-duel]').count()) === 1);
+    ok('G1 dashboard: judul, tab, CTA', (await p.locator('h1').innerText()).includes('Perkalian 1–10') && (await p.locator('.leaderboard-tab').count()) === 5 && (await p.locator('[data-solo]').count()) === 1 && (await p.locator('[data-duel]').count()) === 1);
     ok('G1 dashboard: tema glass (judul biru sesuai logo)', await p.evaluate(() => { const c = getComputedStyle(document.querySelector('h1')).color.match(/\d+/g).map(Number); return c[2] > 180 && c[0] < 80; }));
     await p.click('.leaderboard-tab[data-count="10"]'); ok('G1 tab 10 aktif', (await p.locator('.leaderboard-tab.is-active').innerText()).includes('10'));
     await p.click('[data-help]'); await p.waitForSelector('.help-list'); await p.click('[data-dismiss] >> nth=-1'); await p.waitForTimeout(100);
@@ -115,7 +115,7 @@ async function profile(p, name) {
     try { await A.waitForSelector('.duel-winner-banner', { timeout: 12000 }); await B.waitForSelector('.duel-winner-banner', { timeout: 12000 }); }
     catch (e) { const d = await room(A, 'duels', code); console.log('DEBUG ERRS', errs.join(' | '), 'DEBUG', JSON.stringify({ st: d.status, h: d.host, g: d.guest }), '\nA:', (await A.locator('body').innerText()).slice(0, 300), '\nB:', (await B.locator('body').innerText()).slice(0, 300)); throw e; }
     const ta = await A.locator('.duel-winner-banner').innerText(), tb = await B.locator('.duel-winner-banner').innerText();
-    ok('G1 duel: A (selesai lebih dulu) menang', /kamu menang/.test(ta) && /Anto Menang/i.test(tb), `${ta} | ${tb}`);
+    ok('G1 duel: A (selesai lebih dulu) menang', /Kamu Menang/.test(ta) && /Kamu Kalah/.test(tb), `${ta} | ${tb}`);
     ok('G1 duel: status finished', (await room(A, 'duels', code)).status === 'finished');
     await A.waitForTimeout(600);
     const w1 = await wins(A, 'multiply_duel_wins');
@@ -153,7 +153,7 @@ async function profile(p, name) {
     }
     await A.waitForSelector('.duel-winner-banner', { timeout: 12000 });
     const f3 = await room(A, 'advmath_duels', c3);
-    ok('G3 duel: A menang (B kena penalti hint)', /kamu menang/.test(await A.locator('.duel-winner-banner').innerText()) && f3.winner === 'host' && f3.guest.penaltySec === 100, `winner=${f3.winner} pen=${f3.guest.penaltySec}`);
+    ok('G3 duel: A menang (B kena penalti hint)', /Kamu Menang/.test(await A.locator('.duel-winner-banner').innerText()) && f3.winner === 'host' && f3.guest.penaltySec === 100, `winner=${f3.winner} pen=${f3.guest.penaltySec}`);
     await A.waitForTimeout(800);
     const w3 = await wins(A, 'advmath_duel_wins'), lama = w3.find((x) => x.id === 'anto'), baru = w3.find((x) => x.id !== 'anto');
     ok('G3 duel: dokumen orang lain utuh, pemenang dapat dokumen sendiri', w3.length === 2 && lama.wins === 4 && lama.uid === 'orang-lain' && baru.name === 'Anto' && baru.wins === 1, JSON.stringify(w3));
@@ -165,7 +165,7 @@ async function profile(p, name) {
     /* ---- Host batal sebelum lawan masuk */
     await A.click('[data-duel]'); await A.click('[data-duel-create]'); await A.click('.qo-layer [data-count="10"]'); await A.waitForSelector('#duelRoomCodeDisplay');
     const c4 = (await A.locator('#duelRoomCodeDisplay').innerText()).trim();
-    await A.click('[data-cancel]'); await A.waitForSelector('.modal [data-yes]'); await A.click('.modal [data-yes]'); await A.waitForTimeout(500);
+    await A.click('[data-cancel]'); await A.waitForSelector('[data-solo]'); await A.waitForTimeout(500);
     ok('host batal -> room abandoned', (await room(A, 'advmath_duels', c4)).status === 'abandoned');
     await B.click('[data-duel]'); await B.click('[data-duel-join]'); await B.fill('#duelJoinCode', c4); await B.click('[data-go]');
     await B.waitForSelector('[data-err]:not([hidden])'); ok('gabung room tertutup ditolak', /tidak menerima/.test(await B.locator('[data-err]').innerText()));

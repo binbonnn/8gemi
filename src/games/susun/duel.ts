@@ -1,7 +1,7 @@
 import { recordDuelWin } from '../../core/duelwin';
 import { enabled as cloudEnabled } from '../../core/cloud';
 import { store } from '../../core/store';
-import { DuelModals, btn, resultBody, resultCard, roomCodeBlock, spinner } from '../../core/duelui';
+import { DuelModals, btn, cancelLabel, resultBody, resultCard, tanyaMainLagi, waitingBody, waitingTitle } from '../../core/duelui';
 
 import { toast } from '../../core/ui';
 import { copyText, esc } from '../../core/util';
@@ -76,7 +76,6 @@ class DuelCtl {
       const room = new MsgRoom(COLL), epoch = Date.now();
       const doc = await room.createRoom({ mode: this.mode, seed: Math.floor(Math.random() * 0x7fffffff), extra: extra(this.mode, epoch, false) });
       this.enter(room, doc);
-      toast({ type: 'success', title: 'Room dibuat', msg: `Bagikan kode ${doc.code} ke pasanganmu.` });
     } catch (e) { this.netError(e); }
   }
   async join(raw: string): Promise<void> {
@@ -161,10 +160,16 @@ class DuelCtl {
       toast({ type: 'info', title: 'Rematch', msg: `Room baru ${doc.code}. Menunggu pasangan bergabung.` });
     } catch (e) { this.rematching = false; this.netError(e); }
   }
-  private onRematch(d: { code?: string }): void {
+  private asked = '';
+  private async onRematch(d: { code?: string }): Promise<void> {
     const cur = this.m;
     if (!cur || !d.code || d.code === cur.code || !CODE_RE.test(String(d.code))) return;
     if (this.rematching && this.pendingSeat === 'host') return;
+    if (!this.rematching) {
+      if (this.asked === d.code) return;
+      this.asked = d.code;
+      if (!(await tanyaMainLagi(this.who(cur.opp))) || this.m !== cur) return;
+    }
     void this.join(String(d.code));
   }
 
@@ -237,21 +242,20 @@ class DuelCtl {
       return;
     }
     if (m.layar === 'lobby') {
-      const both = m.ready.host && m.ready.guest, opp = m.hasGuest || m.seat === 'guest';
-      const text = both ? 'Kedua pemain siap' : m.hasGuest ? (m.ready[m.seat] ? 'Menunggu pasangan siap' : 'Pasangan sudah bergabung') : 'Menunggu pasangan bergabung';
+      const opp = m.hasGuest || m.seat === 'guest', host = m.seat === 'host';
+      const joker = m.mode !== 'race' ? '' : m.isHost
+        ? `<button class="su-toggle" type="button" data-su="net-joker" aria-pressed="${m.joker}"${m.hasGuest ? ' disabled' : ''}>Joker di rak (satu ubin pengganti)</button>`
+        : `<p class="tiny muted">Joker: ${m.joker ? 'aktif' : 'mati'} (diatur tuan room)</p>`;
       this.dm.show({
-        sig: `lobby:${m.code}:${opp}:${m.ready.host}:${m.ready.guest}:${m.joker}`,
-        title: m.seat === 'host' ? '⚔️ Room Dibuat!' : `⚔️ Room ${esc(m.code)}`,
-        body: `${m.seat === 'host' ? roomCodeBlock(m.code) : ''}
-          <p>${esc(NAME[m.mode])}</p>
-          <div class="rf-versus"><div><span>Kamu</span><strong>${esc(me.avatar)} ${esc(me.name)}</strong></div><span class="rf-vs" aria-hidden="true">VS</span><div><span>Pasangan</span><strong>${opp ? esc(this.who(m.opp)) : '—'}</strong></div></div>
-          ${m.mode === 'race' ? (m.isHost ? `<button class="su-toggle" type="button" data-su="net-joker" aria-pressed="${m.joker}">Joker di rak (satu ubin pengganti)</button>` : `<p class="tiny muted">Joker: ${m.joker ? 'aktif' : 'mati'} (diatur tuan rumah)</p>`) : '<p class="tiny muted">Tanpa Joker dan Petunjuk.</p>'}
-          ${spinner(text + (both ? '. Segera dimulai...' : '...'))}`,
-        footer: `${btn(m.ready[m.seat] ? 'Siap ✓' : 'Siap', `data-su="net-siap"${m.hasGuest && !m.ready[m.seat] ? '' : ' disabled'}`, 'success')}${btn(m.seat === 'host' ? 'Batal' : 'Keluar', 'data-su="home"', 'danger')}`
+        sig: `lobby:${m.code}:${opp}:${m.joker}`, title: waitingTitle(host, m.code),
+        body: waitingBody({ code: m.code, host, info: NAME[m.mode], me: `${me.avatar} ${me.name}`, opp: opp ? this.who(m.opp) : '', peran: m.mode === 'coop' ? 'Pasangan' : 'Lawan', extra: joker }),
+        footer: btn(cancelLabel(host), 'data-su="home"', 'danger')
       });
+      // Mulai otomatis begitu lawan masuk (tanpa tombol Siap).
+      if (m.hasGuest && !m.ready[m.seat]) queueMicrotask(() => { if (this.m === m) m.sendReady(); });
       return;
     }
-    const again = btn('🔁 Main Lagi', `data-su="net-rematch"${m.peerGone ? ' disabled' : ''}`, 'success');
+    const again = btn('🔁 Main Lagi', `data-su="net-rematch"${m.peerGone ? ' disabled' : ''}`, 'secondary');
     if (m.layar === 'final') {
       const aku = m.skor[m.seat], lawan = m.skor[m.opp], iw = aku > lawan, draw = aku === lawan;
       this.dm.show({

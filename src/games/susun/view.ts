@@ -63,7 +63,7 @@ function mount(c: Ctl): void {
   };
   const stopTimers = (): void => { c.cleanups.forEach((f) => { try { f(); } catch { /* abaikan */ } }); c.cleanups.clear(); };
   const shell = (inner: string): string => `<div class="game-shell su-shell${susunPrefs().colorBlind ? ' is-colorblind' : ''}" data-game="susun">
-    <header class="game-bar"><button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke beranda">← Beranda</button><h1><span aria-hidden="true">🧩</span> Susun Kata</h1></header>
+    <header class="game-bar"><button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke lobi">← Lobi</button><h1><span aria-hidden="true">🧩</span> Susun Kata</h1></header>
     <div class="su-content" data-su-content>${inner}</div></div>`;
   const paint = (inner: string): void => { c.host.innerHTML = shell(inner); };
   const guard = (on: boolean): void => {
@@ -118,8 +118,8 @@ function mount(c: Ctl): void {
     const o: LobbyOpts = {
       gameId: 'susun', title: 'Susun Kata', desc: 'Susun kata sebanyak mungkin sebelum waktu habis.',
       note: store.isRegistered() ? undefined : GUEST_NOTE, lb,
-      rules: { title: 'Aturan permainan', goal: 'Susun dengan Cepat, Maximize Your Score!', html: `<ul><li>Susun kata dari huruf di rak sebelum waktu habis (90 detik).</li><li>Skor kata = jumlah nilai huruf × pengali panjang kata.</li><li>Memakai semua huruf rak memberi bonus kata kunci 50.</li><li>Huruf Emas bernilai ganda dan berpindah di detik 30 dan 60.</li><li>Duel 1v1: tiga ronde. Kata yang dicari sama dengan lawan tidak mendapat pengali ×1,5.</li></ul>` },
-      help: { title: 'Cara bermain', html: `<ol><li>Pilih Main Solo, lalu ukuran rak 6, 7, atau 8 huruf.</li><li>Ketuk huruf di rak untuk menyusun kata, lalu tekan Kirim.</li><li>Gunakan Acak untuk mengocok rak, Hapus untuk membatalkan huruf.</li><li>Duel 1v1: Buat Room dan bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
+      rules: { title: '📋 Aturan Permainan', goal: 'Susun dengan Cepat, Maximize Your Score!', html: `<ul><li>Susun kata dari huruf di rak sebelum waktu habis (90 detik).</li><li>Skor kata = jumlah nilai huruf × pengali panjang kata.</li><li>Memakai semua huruf rak memberi bonus kata kunci 50.</li><li>Huruf Emas bernilai ganda dan berpindah di detik 30 dan 60.</li><li>Duel 1v1: tiga ronde. Kata yang dicari sama dengan lawan tidak mendapat pengali ×1,5.</li></ul>` },
+      help: { title: 'Cara Bermain', html: `<ol><li>Pilih Main Solo, lalu ukuran rak 6, 7, atau 8 huruf.</li><li>Ketuk huruf di rak untuk menyusun kata, lalu tekan Kirim.</li><li>Gunakan Acak untuk mengocok rak, Hapus untuk membatalkan huruf.</li><li>Duel 1v1: Buat Room dan bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
       solo: () => ({ title: 'Pilih Jumlah', list: true, html: [6, 7, 8].map((n) => sizeBtn('mulai', n, '')).join('') }),
       duelCreate: () => ({ title: 'Pilih Jumlah', list: true, html: [6, 7, 8].map((n) => sizeBtn('buat', n, '')).join('') }),
       duelJoin: () => joinSheet('suKodeL', 'data-su="gabung"', (code) => new MsgRoom('susun_duels').peekRoom(code)),

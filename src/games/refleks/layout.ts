@@ -16,7 +16,7 @@ export function shell(inner: string, sub = ''): string {
   const cb = prefs().colorBlind ? ' rf--colorblind' : '';
   return `<div class="game-shell rf-shell${cb}" data-game="refleks">
   <header class="game-bar">
-    <button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke beranda">← Beranda</button>
+    <button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke lobi">← Lobi</button>
     <h1><span aria-hidden="true">⚡</span> Reaksi${sub ? ` <small class="muted">${esc(sub)}</small>` : ''}</h1>
   </header>
   <div class="rf-content" data-rf-content>${inner}</div></div>`;

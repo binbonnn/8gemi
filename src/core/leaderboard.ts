@@ -48,7 +48,7 @@ export interface LbOpts {
   groupLabels?: Record<string, string>;
 }
 
-const tabBtn = (t: LbTab, on: boolean): string => `<button class="leaderboard-tab lb__tab${t.icon ? ' lb__tab--ico' : ''}${on ? ' is-active is-on' : ''}" type="button" role="tab" aria-selected="${on}" data-lb-tab="${esc(t.key)}"${t.icon ? ` aria-label="${esc(t.label)}" title="${esc(t.label)}"` : ''}>${t.icon ? `<span aria-hidden="true">${t.icon}</span>` : esc(t.label)}</button>`;
+const tabBtn = (t: LbTab, on: boolean): string => `<button class="leaderboard-tab lb__tab${t.icon ? ' lb__tab--ico' : ''}${on ? ' is-active is-on' : ''}" type="button" role="tab" aria-selected="${on}" data-lb-tab="${esc(t.key)}"${t.icon ? ` aria-label="${esc(t.label)}" title="${esc(t.label)}"` : ''}>${t.icon ? `<span class="lb__ico" aria-hidden="true" title="${esc(t.label)}">${t.icon}</span><small>${esc(t.label)}</small>` : esc(t.label)}</button>`;
 function tabRows(o: LbOpts): string {
   const groups: LbTab[][] = [];
   for (const t of o.tabs) { const g = groups.find((x) => x[0]!.group === t.group); if (g) g.push(t); else groups.push([t]); }

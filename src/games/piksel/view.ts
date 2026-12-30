@@ -4,6 +4,7 @@ import { router, type Route } from '../../core/router';
 import { store } from '../../core/store';
 import { toast } from '../../core/ui';
 import { endScreen } from '../../core/endscreen';
+import { GUEST_NOTE } from '../../core/leaderboard';
 import { qoCountdown, type QoModal } from '../quiz/qo';
 import { esc } from '../../core/util';
 import { PikselDuel } from './duel';
@@ -77,7 +78,7 @@ function mount(c: Ctl): void {
 
   /* ---------- HTML ---------- */
   const shell = (inner: string): string => `<div class="game-shell pk-shell" data-game="piksel">
-    <header class="game-bar"><button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke beranda">← Beranda</button><h1><span aria-hidden="true">🏎️</span> Piksel Prix</h1></header>
+    <header class="game-bar"><button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke lobi">← Lobi</button><h1><span aria-hidden="true">🏎️</span> Piksel Prix</h1></header>
     <div class="pk-content" data-pk-content>${inner}</div></div>`;
   let lobbyOpts: LobbyOpts | null = null;
   const paint = (inner: string): void => {
@@ -112,12 +113,12 @@ function mount(c: Ctl): void {
       duel: { key: '__duel', label: 'Duel', fetch: () => fetchDuelWins('piksel') },
       value: (r) => detik(r.timeMs ?? 0), sub: (r) => (r.mistakes ? `${r.mistakes} tabrakan` : 'tanpa tabrakan')
     };
-    const rules = { title: '📋 Aturan Balapan', goal: 'Finish First — fastest lap wins!', html: `<ul><li>Balapan 3D melawan 5 bot. Selesaikan lap secepat mungkin; lintasan licin saat hujan (cuaca acak).</li><li>Peringkat dihitung dari waktu tercepat per sirkuit, hanya balapan ${LAP_TOTAL} lap. Makin singkat makin bagus.</li><li>Menabrak pagar atau palang memperlambat mobil dan tercatat sebagai tabrakan.</li></ul>` };
+    const rules = { title: '📋 Aturan Permainan', goal: 'Finish First — fastest time wins!', html: `<ul><li>Balapan 3D melawan 5 bot. Selesaikan lap secepat mungkin; lintasan licin saat hujan (cuaca acak).</li><li>Peringkat dihitung dari waktu tercepat per sirkuit, hanya balapan ${LAP_TOTAL} lap. Makin singkat makin bagus.</li><li>Menabrak pagar atau palang memperlambat mobil dan tercatat sebagai tabrakan.</li></ul>` };
     const help = { title: 'Cara Bermain', html: `<ol><li>Tekan Main Solo, pilih sirkuit, level bot, dan jumlah lap, lalu Mulai.</li><li>Keyboard: W/↑ gas, S/↓ rem, A/D belok, Spasi/Shift turbo, C kamera, B spion, R reset, P jeda, M suara.</li><li>Layar sentuh: belok di kiri, Turbo/Rem/Gas di kanan.</li><li>Lewati boost pad untuk turbo; hindari oli, palang, dan kerucut.</li></ol>` };
     lobbyOpts = {
       duelCreate: () => ({ title: 'Pilih Sirkuit', list: true, html: TRACKS.map((t) => `<button type="button" class="count-option-button" data-pk="duel-buat" data-track="${trackId(t)}"><span class="count-option-text"><strong>${esc(t.name)}</strong><small>${LAP_TOTAL} lap</small></span></button>`).join('') }),
       duelJoin: () => joinSheet('pkKode', 'data-pk="duel-gabung"', (code) => new MsgRoom('piksel_duels').peekRoom(code)),
-      gameId: 'piksel', title: 'Piksel Prix', desc: `Selesaikan ${LAP_TOTAL} lap secepat mungkin.`, lb, rules, help,
+      gameId: 'piksel', title: 'Piksel Prix', desc: 'Selesaikan balapan secepat mungkin.', note: store.isRegistered() ? undefined : GUEST_NOTE, lb, rules, help,
       solo: () => ({ title: 'Pilih Sirkuit', html: soloHtml() }),
       settings: () => ({ title: 'Setting', html: gasTombol(pikselPrefs().autoGas) })
     };

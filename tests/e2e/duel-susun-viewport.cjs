@@ -31,8 +31,6 @@ const AUD = () => {
       await A.click('[data-su="net-buat"]'); await A.waitForSelector('.su-code'); const code = (await A.locator('.su-code').innerText()).trim();
       if (aud) await audit(A, 'lobi-tuan-rumah');
       await B.fill('#suKode', code); await B.click('[data-su="net-gabung"]');
-      await A.waitForFunction(() => !!document.querySelector('[data-su="net-siap"]:not([disabled])'), null, { timeout: 8000 });
-      await A.click('[data-su="net-siap"]'); await B.waitForSelector('[data-su="net-siap"]:not([disabled])'); await B.click('[data-su="net-siap"]');
       await A.waitForSelector('.su-board', { timeout: 10000 }); await B.waitForSelector('.su-board', { timeout: 10000 });
     };
     const ff = async (ms) => { await A.clock.fastForward(ms); await B.clock.fastForward(ms); };

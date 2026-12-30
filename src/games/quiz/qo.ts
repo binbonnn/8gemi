@@ -71,13 +71,13 @@ export function qoModal(o: QoModalOpts): QoModal {
 }
 
 /** Dialog konfirmasi bergaya asli. Resolve true bila "ya". */
-export function qoConfirm(o: { title: string; body: string; yes: string; no?: string }): Promise<boolean> {
+export function qoConfirm(o: { title: string; body: string; yes: string; no?: string; aman?: boolean }): Promise<boolean> {
   return new Promise((resolve) => {
     let answer = false;
     const m = qoModal({
       title: o.title, body: o.body,
       footer: `<button type="button" class="btn-playful btn-playful-outline" data-dismiss>${esc(o.no ?? 'Batal')}</button>
-               <button type="button" class="btn-playful btn-playful-danger" data-yes>${esc(o.yes)}</button>`,
+               <button type="button" class="btn-playful btn-playful-${o.aman ? 'success' : 'danger'}" data-yes>${esc(o.yes)}</button>`,
       onClose: () => resolve(answer)
     });
     m.el.querySelector('[data-yes]')!.addEventListener('click', () => { answer = true; m.close(); });

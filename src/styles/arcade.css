@@ -704,3 +704,23 @@ html.is-gloom[data-theme="piksel"] body::after { -webkit-backdrop-filter: none; 
 .qo.qo-layer .modal-content:has(.count-option-list) { width: 100%; }
 .qo.qo-layer .modal-body.count-option-list { display: flex; flex-direction: column; gap: .75rem; }
 .qo.qo-layer .count-option-list .count-option-button { min-height: 4rem; width: 100%; margin: 0; }
+
+/* Tab papan berikon (Memo): ikon + nama, kisi 3 kolom */
+[data-lb] .leaderboard-tabs:has(> .lb__tab--ico) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; border-radius: 1.25rem; }
+.qo [data-lb] .lb__tab--ico { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .125rem; padding: .375rem .25rem; min-width: 0; }
+.qo [data-lb] .lb__tab--ico small { font-size: .6875rem; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+
+/* Ruang tunggu duel: satu susunan untuk 8 game */
+.duel-wait-info { margin: .75rem 0 .5rem; font-weight: 800; }
+.duel-versus { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .5rem; margin: .5rem 0 .75rem; }
+.duel-versus > div { display: flex; flex-direction: column; align-items: center; gap: .125rem; min-width: 0; padding: .5rem; border: 1px solid var(--edge); border-radius: 1rem; background: rgba(255,255,255,.55); }
+.duel-versus small { font-size: .75rem; opacity: .75; }
+.duel-versus strong { max-width: 100%; overflow-wrap: anywhere; }
+.modal-footer:has(> button:only-child) { justify-content: center; }
+[data-lb] .leaderboard-tabs:has(> :nth-child(7)) { border-radius: 1.25rem; }
+/* Layar lebar: satu baris supaya lobi Memo tetap pas satu layar; nama tampil pada tab terpilih (lainnya lewat tooltip) */
+@media (min-width: 64em) {
+  [data-lb] .leaderboard-tabs:has(> .lb__tab--ico) { display: flex; }
+  .qo [data-lb] .lb__tab--ico { flex: 1 0 auto; flex-direction: row; gap: .375rem; }
+  .qo [data-lb] .lb__tab--ico:not([aria-selected="true"]) small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

@@ -56,12 +56,21 @@ async function playAll(p, rs, wrongAt) {
   ok('profil A: duels=1, duelWins=1, ach duelwin', pA.st.duels === 1 && pA.st.duelWins === 1 && !!pA.ach.duelwin, JSON.stringify(pA.st).slice(0, 100));
   ok('profil B: duels=1, duelWins=0, tanpa duelwin', pB.st.duels === 1 && pB.st.duelWins === 0 && !pB.ach.duelwin);
   ok('A melihat pencapaian Pemenang Duel', /Pemenang Duel/.test(await A.locator('.modal').innerText()));
+  /* main lagi: ditolak, lalu diterima */
+  await A.click('.modal [data-ulang]'); await B.waitForSelector('.modal button:has-text("Nggak dulu")'); await B.click('.modal button:has-text("Nggak dulu")');
+  await A.waitForSelector('.modal .duel-winner-banner', { timeout: 8000 }); ok('ajakan ditolak -> kembali ke hasil', true);
+  await B.click('.modal [data-ulang]'); await A.waitForSelector('.modal button:has-text("Setuju")'); await A.click('.modal button:has-text("Setuju")');
+  await A.waitForSelector('.memo-stage', { timeout: 20000 }); await B.waitForSelector('.memo-stage', { timeout: 20000 });
+  const d9 = await ls(A, 'memo_duels/' + code); ok('main lagi Memo: ronde baru di room yang sama', d9.status === 'playing' && d9.rematch === null && d9.host.score === 0);
+  await Promise.all([playAll(A, d9.questions, []), playAll(B, d9.questions, [0])]);
+  await A.waitForSelector('.modal .duel-winner-banner', { timeout: 20000 }); await B.waitForSelector('.modal .duel-winner-banner', { timeout: 20000 });
+  ok('main lagi Memo: hasil kedua tampil', true);
   await A.click('[data-back]'); await A.waitForSelector('[data-lobby-root]'); await B.click('[data-back]'); await B.waitForSelector('[data-lobby-root]');
   ok('kembali ke menu Memo', true);
 
   /* batal oleh tuan room */
   await A.click('[data-lobby="duel"]'); await A.click('[data-lobby="create"]'); await A.click('[data-duel-create]'); await A.waitForSelector('#duelRoomCodeDisplay'); const c2 = (await A.locator('#duelRoomCodeDisplay').innerText()).trim();
-  await A.click('[data-cancel]'); await A.waitForSelector('.modal'); await A.click('.modal [data-yes], .modal [data-i="1"]'); await A.waitForSelector('.cards'); await A.waitForTimeout(300);
+  await A.click('[data-cancel]'); await A.waitForSelector('[data-lobby-root]'); await A.waitForTimeout(300);
   ok('host keluar dari lobby menandai abandoned', (await ls(A, 'memo_duels/' + c2)).status === 'abandoned');
   await B.click('[data-lobby="duel"]'); await B.click('[data-lobby="join"]'); await B.fill('#mmKode', c2); await B.click('[data-duel-join]');
   await B.waitForFunction(() => /tidak menerima/.test(document.body.innerText), null, { timeout: 5000 });

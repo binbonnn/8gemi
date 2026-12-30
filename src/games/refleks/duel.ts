@@ -5,7 +5,7 @@ import { store } from '../../core/store';
 import { toast } from '../../core/ui';
 import { copyText, esc } from '../../core/util';
 import { qoCountdown } from '../quiz/qo';
-import { DuelModals, btn, resultBody, resultCard, roomCodeBlock, spinner } from '../../core/duelui';
+import { DuelModals, btn, cancelLabel, duelBanner, resultBody, resultCard, tanyaMainLagi, waitingBody, waitingTitle } from '../../core/duelui';
 import { MsgRoom, normalizeCode, CODE_RE, type NetDoc, type Seat } from '../../engine/net';
 import { arenaShell, fmtMs, haptic, prefs, putPrefs } from './layout';
 import { CARD_IDS, CARD_INFO, Match, encodeSeed, type CardId, type Mode, type Plan, type RoundPayload, type MatchUi } from './match';
@@ -98,7 +98,6 @@ class DuelCtl {
       const room = new MsgRoom(COLL);
       const doc = await room.createRoom({ mode: 'campur' as Mode, seed: encodeSeed(total) });
       this.enter(room, doc);
-      toast({ type: 'success', title: 'Room dibuat', msg: `Bagikan kode ${doc.code} ke lawanmu.` });
     } catch (e) { this.netError(e); }
   }
   async join(raw: string): Promise<void> {
@@ -149,10 +148,16 @@ class DuelCtl {
     } catch (e) { this.rematching = false; this.netError(e); }
   }
   private pendingSeat: Seat | null = null;
-  private onRematch(d: { code?: string }): void {
+  private asked = '';
+  private async onRematch(d: { code?: string }): Promise<void> {
     const cur = this.match;
     if (!cur || !d.code || d.code === cur.code || !CODE_RE.test(String(d.code))) return;
     if (this.rematching && this.pendingSeat === 'host') return; // dua-duanya menekan: host lama menang
+    if (!this.rematching) {
+      if (this.asked === d.code) return;
+      this.asked = d.code;
+      if (!(await tanyaMainLagi(this.oppName())) || this.match !== cur) return;
+    }
     void this.join(String(d.code));
   }
 
@@ -177,20 +182,16 @@ class DuelCtl {
         if (!m || !doc) return;
         const opp = m.seat === 'host' ? doc.guest : doc.host;
         const me = store.profile();
-        const bestT1 = prefs().bestT1;
-        const text = m.ready.host && m.ready.guest ? 'Kedua pemain siap' : opp ? (m.ready[m.seat] ? 'Menunggu lawan siap' : 'Lawan sudah bergabung') : 'Menunggu lawan bergabung';
+        const host = m.seat === 'host';
         raw.paint('');
-        const both = m.ready.host && m.ready.guest;
         self.dm.show({
-          sig: `lobby:${m.code}:${!!opp}:${m.ready.host}:${m.ready.guest}`,
-          title: m.seat === 'host' ? '⚔️ Room Dibuat!' : `⚔️ Room ${esc(m.code)}`,
-          body: `${m.seat === 'host' ? roomCodeBlock(m.code) : ''}
-            <div class="rf-versus"><div><span>Kamu</span><strong>${esc(me.avatar)} ${esc(me.name)}</strong><small>${bestT1 ? fmtMs(bestT1) + ' rata-rata T1' : 'Belum ada rekor'}</small></div>
-            <span class="rf-vs" aria-hidden="true">VS</span>
-            <div><span>Lawan</span><strong>${esc(opp ? (opp.avatar ?? '') + ' ' + opp.name : '—')}</strong><small>${opp ? 'Bergabung' : 'Belum bergabung'}</small></div></div>
-            ${spinner(text + (both ? '. Segera dimulai...' : '...'))}`,
-          footer: `${btn(m.ready[m.seat] ? 'Siap ✓' : 'Siap', `data-rf-ready${opp && !m.ready[m.seat] ? '' : ' disabled'}`, 'success')}${btn(m.seat === 'host' ? 'Batal' : 'Keluar', 'data-rf-leave', 'danger')}`
+          sig: `lobby:${m.code}:${!!opp}`, title: waitingTitle(host, m.code),
+          body: waitingBody({ code: m.code, host, info: `${m.total} soal`, me: `${me.avatar} ${me.name}`, opp: opp ? `${opp.avatar ?? ''} ${opp.name}` : '' }),
+          footer: btn(cancelLabel(host), 'data-rf-leave', 'danger')
         });
+        // Mulai otomatis begitu lawan masuk (tanpa tombol Siap). Tamu lapor dulu, tuan room menyusul,
+        // supaya kedua pesan siap tidak ditulis bersamaan.
+        if (opp && !m.ready[m.seat] && (m.seat === 'guest' || m.ready.guest)) queueMicrotask(() => { if (self.match === m) m.sendReady(); });
       },
       practice(done) {
         h.paint('');
@@ -245,7 +246,7 @@ class DuelCtl {
         store.recordActivity({ game: 'refleks', label: 'Duel ' + MODE_INFO[m.mode].name, value: `${mine} – ${theirs}` });
         raw.paint('');
         const iw = winner === m.seat;
-        const banner = info.wo ? '🏆 Lawan terputus, kamu menang' : winner === 'draw' ? '🤝 Seri' : iw ? '🏆 GG, kamu menang' : `😅 ${self.oppName()} Menang`;
+        const banner = duelBanner(winner === 'draw' ? 'draw' : iw ? 'win' : 'lose', info.wo);
         self.dm.show({
           sig: `final:${m.code}`, title: '⚔️ Hasil Duel', finish: info.wo || iw ? 'win' : winner === 'draw' ? 'draw' : 'lose',
           body: resultBody(banner, iw, resultCard(me.avatar, me.name, 'Kamu', `${mine} ronde`, iw), resultCard('👤', self.oppName(), 'Lawan', `${theirs} ronde`, !iw && winner !== 'draw')),
@@ -254,7 +255,10 @@ class DuelCtl {
       },
       foot: (msg) => h.foot(msg),
       notify: (kind, title, msg) => toast({ type: kind === 'info' ? 'info' : kind === 'error' ? 'error' : 'warning', title, msg }),
-      leftLobby() { self.picker(); },
+      leftLobby() {
+        self.destroy(false);
+        self.dm.show({ sig: 'gone', title: '🚪 Lawan Keluar', body: '<p>Lawan keluar dari room.</p>', footer: btn('🏠 Lobi', 'data-rf-leave', 'success') });
+      },
       guard: (on) => { if (on) h.guard(true); else h.guard(false); }
     };
   }
@@ -272,7 +276,6 @@ class DuelCtl {
       void this.join(code); return;
     }
     if (t.hasAttribute('data-rf-copy')) { const c = this.match?.code; if (c) void copyText(c).then(() => toast({ type: 'success', title: 'Kode disalin', msg: c })).catch(() => toast({ type: 'info', title: 'Kode room', msg: c })); return; }
-    if (t.hasAttribute('data-rf-ready')) { this.match?.sendReady(); return; }
     if (t.hasAttribute('data-rf-card')) { const f = this.pick; if (f) { this.pick = null; f((t.dataset.rfCard || null) as CardId | null); } return; }
     if (t.hasAttribute('data-rf-rematch')) { void this.rematch(); return; }
     if (t.hasAttribute('data-rf-leave')) { this.destroy(true); const hb = document.createElement('button'); hb.setAttribute('data-rf-home', ''); hb.hidden = true; this.h.host.appendChild(hb); hb.click(); hb.remove(); return; }

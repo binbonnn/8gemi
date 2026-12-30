@@ -82,9 +82,9 @@ export function quizRoute(id: GameId): Route {
 
 /* ============================ Teks per game ============================ */
 const META: Record<GameId, { h1: string; sub: string; end: string; viewId: string; dashId: string }> = {
-  multiply: { h1: 'Kuis Perkalian', sub: 'Selesaikan perkalian secepat mungkin.', end: '', viewId: 'gameView', dashId: 'dashboardView' },
+  multiply: { h1: 'Perkalian 1–10', sub: 'Selesaikan perkalian secepat mungkin.', end: '', viewId: 'gameView', dashId: 'dashboardView' },
   knowledge: { h1: 'Pengetahuan Dasar', sub: 'Kumpulkan poin sebanyak mungkin dalam 60 detik.', end: '', viewId: 'knowledgeGameView', dashId: 'knowledgeDashboardView' },
-  advmath: { h1: 'Perkalian <span class="nowrap">1-10</span> Lanjutan', sub: 'Selesaikan soal cerita secepat dan seteliti mungkin.', end: '', viewId: 'advmathGameView', dashId: 'advmathDashboardView' }
+  advmath: { h1: 'Perkalian Lanjutan', sub: 'Selesaikan soal cerita secepat dan seteliti mungkin.', end: '', viewId: 'advmathGameView', dashId: 'advmathDashboardView' }
 };
 
 const HELP: Record<GameId, string> = {
@@ -110,7 +110,7 @@ const HELP: Record<GameId, string> = {
 
 import { ruleGoal } from '../../core/lobby';
 const RULES_G1 = `<details class="score-rules" open>
-  <summary class="score-rules-title">📋 Aturan Waktu <span class="score-rules-hint" aria-hidden="true"></span></summary>
+  <summary class="score-rules-title">📋 Aturan Permainan <span class="score-rules-hint" aria-hidden="true"></span></summary>
   ${ruleGoal('Race the Clock — waktu tercepat wins!')}
   <p class="score-rules-sub">Peringkat dihitung dari <b>total waktu</b> menyelesaikan semua soal. Makin singkat makin bagus.</p>
   <ul class="score-rules-grid">
@@ -121,7 +121,7 @@ const RULES_G1 = `<details class="score-rules" open>
 </details>`;
 
 const RULES_G2 = `<details class="score-rules" open>
-  <summary class="score-rules-title">📋 Aturan Skor <span class="score-rules-hint" aria-hidden="true"></span></summary>
+  <summary class="score-rules-title">📋 Aturan Permainan <span class="score-rules-hint" aria-hidden="true"></span></summary>
   ${ruleGoal('Know More, Score Higher!')}
   <ul class="score-rules-grid">
     <li class="score-rule is-gain"><span class="score-rule-points">+1</span><span class="score-rule-text">Benar di <b>klik 1</b></span></li>
@@ -137,7 +137,7 @@ const RULES_G2 = `<details class="score-rules" open>
 </details>`;
 
 const RULES_G3 = `<details class="score-rules" open>
-  <summary class="score-rules-title">📋 Aturan Waktu &amp; Penalti <span class="score-rules-hint" aria-hidden="true"></span></summary>
+  <summary class="score-rules-title">📋 Aturan Permainan <span class="score-rules-hint" aria-hidden="true"></span></summary>
   ${ruleGoal('Keep Your Time &amp; Penalties Low!')}
   <p class="score-rules-sub">Peringkat dihitung dari <b>total waktu</b> (waktu aktual + semua penalti). Makin singkat makin bagus.</p>
   <ul class="score-rules-grid">
@@ -303,7 +303,7 @@ async function start(cfg: QuizConfig, c: Ctl, count: number): Promise<void> {
 /* ============================ Bagian layar main ============================ */
 const topbar = (label: string, timerId: string, timer: string, barId: string, extra = '') => `
   <div class="game-topbar">
-    <button type="button" class="icon-button" data-back aria-label="Kembali ke dashboard">←</button>
+    <button type="button" class="breadcrumb-back" data-back aria-label="Kembali ke lobi">← Lobi</button>
     <div class="progress-info"><span data-prog>${label}</span><div class="progress-bar-track"><div class="progress-bar-fill" id="${barId}"></div></div></div>
     <span id="${timerId}" ${extra}>${timer}</span>
   </div>`;
@@ -827,7 +827,7 @@ async function endModal(cfg: QuizConfig, c: Ctl, count: number, cand: BoardRow, 
     body: `${o.stats}${insightHtml(ins)}${guest && enabled() && !useless ? '<p class="tiny muted" data-profile-note>Belum punya profil. Buat profil dulu supaya skormu bisa disimpan ke papan global.</p>' : ''}`,
     footer: `${useless ? '' : guest ? (enabled() ? '<button type="button" class="btn-playful btn-playful-success" data-profile>👤 Buat Profil &amp; Simpan Skor</button>' : '') : `<button type="button" class="btn-playful btn-playful-success" data-save>${o.saveLabel}</button>`}
       <button type="button" class="btn-playful btn-playful-secondary" data-again>🔁 Main Lagi</button>
-      <button type="button" class="btn-playful btn-playful-outline" data-dash>🏠 Dashboard</button>`
+      <button type="button" class="btn-playful btn-playful-outline" data-dash>🏠 Lobi</button>`
   }));
   /* Simpan langsung dengan identitas profil (tanpa isi nama/avatar lagi). */
   const doSave = async (sv: HTMLButtonElement): Promise<void> => {

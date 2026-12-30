@@ -29,8 +29,6 @@ const typeWord = async (p, w) => { await p.keyboard.type(w); await p.keyboard.pr
     await B.fill('#suKodeL', 'x'); await B.click('[data-su="gabung"]');
     ok('kode tidak valid ditolak', (await B.locator('[data-su="gabung"]').count()) === 1);
     await B.fill('#suKodeL', code.toLowerCase()); await B.click('[data-su="gabung"]');
-    await A.waitForFunction(() => !!document.querySelector('[data-su="net-siap"]:not([disabled])'), null, { timeout: 8000 });
-    await A.click('[data-su="net-siap"]'); await B.waitForSelector('[data-su="net-siap"]:not([disabled])'); await B.click('[data-su="net-siap"]');
     return code;
   };
   const ff = async (ms) => { await A.clock.fastForward(ms); await B.clock.fastForward(ms); };
@@ -81,7 +79,9 @@ const typeWord = async (p, w) => { await p.keyboard.type(w); await p.keyboard.pr
   const wd = wins.length ? await ls(A, wins[0].slice(7)) : null; ok('susun_duel_wins: wins=1 atas nama pemenang', !!wd && wd.wins === 1 && wd.name === 'Anto', JSON.stringify(wd));
   ok('final tanpa overflow', !(await overflow(A)) && !(await overflow(B)));
   await A.click('[data-su="net-rematch"]');
-  await A.waitForSelector('#duelRoomCodeDisplay'); await B.waitForFunction((c) => { const t = document.querySelector('.modal .modal-title')?.textContent || ''; return /Room [A-Z0-9]{5}/.test(t) && !t.includes(c); }, code, { timeout: 10000 });
+  await B.waitForSelector('.modal button:has-text("Setuju")', { timeout: 8000 }); ok('rematch: B ditanya dulu', true);
+  await B.click('.modal button:has-text("Setuju")');
+  for (const p of [A, B]) await p.waitForSelector('.su-board', { timeout: 12000 });
   ok('rematch: B pindah ke room baru', true);
 
   ok('tanpa galat konsol', errs.length === 0, errs.join(' | ').slice(0, 400));

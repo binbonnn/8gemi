@@ -307,7 +307,7 @@ export class Match {
   /* ---------- lawan pergi ---------- */
   /** Dipanggil saat pesan 'leave' / room ditandai ditinggalkan / dihapus. */
   onPeerLeft(reason: 'leave' | 'abandoned' | 'deleted'): void {
-    if (this.finished) return;
+    if (this.finished || this.disposed) return; // snapshot sisa dari room yang baru kita tinggalkan
     if (this.phase === 'lobby') { this.d.ui.notify('warning', 'Lawan keluar', reason === 'leave' ? 'Lawan meninggalkan room.' : 'Room ditutup.'); this.d.ui.leftLobby(); return; }
     this.declareWO();
   }

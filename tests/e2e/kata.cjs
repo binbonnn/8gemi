@@ -26,7 +26,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   ok('lobi: tanpa overflow', !(await overflow(p)));
   await p.click('details.lobby__rules summary'); await p.click('details.lobby__rules summary'); ok('rules: terbuka', await p.evaluate(() => document.querySelector('details.lobby__rules').open));
   await p.click('details.lobby__rules summary'); ok('rules: tertutup', !(await p.evaluate(() => document.querySelector('details.lobby__rules').open)));
-  await p.click('[data-lobby="help"]'); ok('help: lembar terbuka', (await p.locator('.lobby-sheet').count()) === 1 && /Cara bermain/.test(await p.locator('.lobby-sheet').innerText()));
+  await p.click('[data-lobby="help"]'); ok('help: lembar terbuka', (await p.locator('.lobby-sheet').count()) === 1 && /Cara Bermain/.test(await p.locator('.lobby-sheet').innerText()));
   await p.keyboard.press('Escape');
   await p.click('[data-lobby="solo"]'); ok('solo: 4/5/6 huruf', (await p.locator('.lobby-sheet [data-ka="mulai"]').count()) === 3);
   await p.keyboard.press('Escape');

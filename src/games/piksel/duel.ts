@@ -2,8 +2,7 @@
 import { MsgRoom, normalizeCode, CODE_RE, type NetDoc, type Seat } from '../../engine/net';
 import { recordDuelWin } from '../../core/duelwin';
 import { toast } from '../../core/ui';
-import { esc } from '../../core/util';
-import { DuelModals, btn, resultBody, resultCard, roomCodeBlock, spinner } from '../../core/duelui';
+import { DuelModals, btn, cancelLabel, duelBanner, resultBody, resultCard, spinner, waitingBody, waitingTitle } from '../../core/duelui';
 import { qoConfetti } from '../quiz/qo';
 import { TRACKS, trackIndex } from './apex/tracks';
 import { LAP_TOTAL } from './rules';
@@ -38,6 +37,7 @@ export class PikselDuel {
   private lastSent = 0;
   private won = false;
   private iv: ReturnType<typeof setInterval> | null = null;
+  private sudahSiap = '';
 
   constructor(private h: PikselDuelHost) {
     this.dm = new DuelModals(h.host);
@@ -105,7 +105,8 @@ export class PikselDuel {
     const racing = d.status === 'playing' && !(d.hasil?.host && d.hasil?.guest);
     this.h.stop();
     const r = this.room; this.room = null; r?.close(); // room selesai dipakai; abaikan pembaruan berikutnya
-    this.dm.show({ sig: 'gone', title: '🚪 Lawan keluar', body: racing ? '<p>Lawan meninggalkan balapan. Kamu menang.</p>' : '<p>Lawan sudah keluar dari room.</p>', footer: btn('Kembali ke lobi', 'data-pkd="keluar"', 'success'), finish: racing ? 'win' : undefined });
+    this.dm.show({ sig: 'gone', title: racing ? '⚔️ Hasil Duel' : '🚪 Lawan Keluar', finish: racing ? 'win' : undefined,
+      body: racing ? `<div class="duel-winner-banner is-win">${duelBanner('win', true)}</div>` : '<p>Lawan keluar dari room.</p>', footer: btn('🏠 Lobi', 'data-pkd="keluar"', 'success') });
     if (racing) this.saveWin();
   }
   private saveWin(): void {
@@ -118,7 +119,6 @@ export class PikselDuel {
     const d = this.seen, seat = this.room?.seat(); if (!d || !seat) return;
     if (d.status === 'abandoned') { this.peerGone(); return; }
     const opp: Seat = seat === 'host' ? 'guest' : 'host', me = d[seat]!, lawan = d[opp];
-    const nama = esc(TRACKS[trackIndex(d.track)]?.name ?? d.track);
     if (d.hasil?.host && d.hasil?.guest) { this.hasil(d, seat, opp); return; }
     if (trackIndex(d.track) < 0) { this.h.stop(); this.dm.show({ sig: 'lama', title: '⚠️ Versi berbeda', body: '<p>Lawan memakai versi game lama. Muat ulang halaman di kedua HP lalu buat room baru.</p>', footer: btn('Kembali ke lobi', 'data-pkd="keluar"', 'success') }); return; }
     if (d.ronde !== this.ronde && d.startAt) {
@@ -129,18 +129,17 @@ export class PikselDuel {
       if (d.hasil?.[seat]) this.dm.show({ sig: 'tunggu', title: '🏁 Menunggu lawan', body: spinner(`${lawan?.name ?? 'Lawan'} masih balapan...`), footer: btn('Keluar', 'data-pkd="keluar"', 'danger') });
       return;
     }
-    // Ruang tunggu
+    // Ruang tunggu: mulai otomatis begitu lawan masuk (tanpa tombol Siap).
     const siap = !!d.siap?.[seat];
     if (seat === 'host' && lawan && d.siap?.host && d.siap?.guest) { this.patch({ status: 'playing', startAt: Date.now() + 4000, prog: {}, hasil: {} }); return; }
+    const host = seat === 'host';
     this.dm.show({
-      sig: `lobi:${d.ronde}:${!!lawan}:${!!d.siap?.host}:${!!d.siap?.guest}`,
-      title: seat === 'host' ? '⚔️ Room Dibuat!' : `⚔️ Room ${esc(d.code)}`,
-      body: `${seat === 'host' ? roomCodeBlock(d.code) : ''}<p>${nama} · ${LAP_TOTAL} lap</p>
-        <div class="rf-versus"><div><span>Kamu</span><strong>${esc(me.avatar)} ${esc(me.name)}</strong><small>${siap ? 'Siap' : 'Belum siap'}</small></div><span class="rf-vs" aria-hidden="true">VS</span>
-        <div><span>Lawan</span><strong>${lawan ? esc(lawan.avatar + ' ' + lawan.name) : '—'}</strong><small>${lawan ? (d.siap?.[opp] ? 'Siap' : 'Belum siap') : 'Belum bergabung'}</small></div></div>
-        ${spinner(!lawan ? 'Menunggu lawan bergabung...' : siap ? 'Menunggu lawan siap...' : 'Tekan Siap untuk mulai.')}`,
-      footer: `${btn(siap ? 'Siap ✓' : 'Siap', `data-pkd="siap"${lawan && !siap ? '' : ' disabled'}`, 'success')}${btn(seat === 'host' ? 'Batal' : 'Keluar', 'data-pkd="keluar"', 'danger')}`
+      sig: `lobi:${d.ronde}:${!!lawan}`, title: waitingTitle(host, d.code),
+      body: waitingBody({ code: d.code, host, info: `${TRACKS[trackIndex(d.track)]!.name} · ${LAP_TOTAL} lap`, me: `${me.avatar} ${me.name}`, opp: lawan ? `${lawan.avatar} ${lawan.name}` : '' }),
+      footer: btn(cancelLabel(host), 'data-pkd="keluar"', 'danger')
     });
+    const kunci = `${d.code}:${d.ronde}`;
+    if (lawan && !siap && this.sudahSiap !== kunci) { this.sudahSiap = kunci; this.patch({ [`siap.${seat}`]: true }); }
   }
 
   private hasil(d: Doc, seat: Seat, opp: Seat): void {
@@ -152,9 +151,9 @@ export class PikselDuel {
     this.dm.show({
       sig: `hasil:${d.ronde}:${!!d.ulang?.[seat]}:${!!d.ulang?.[opp]}`,
       title: '⚔️ Hasil Duel',
-      body: resultBody(w === 'draw' ? '🤝 Seri' : menang ? '🏆 Kamu Menang!' : '😅 Lawan Menang', menang, kartu(seat, 'Kamu'), kartu(opp, 'Lawan'))
+      body: resultBody(duelBanner(w === 'draw' ? 'draw' : menang ? 'win' : 'lose'), menang, kartu(seat, 'Kamu'), kartu(opp, 'Lawan'))
         + (d.ulang?.[opp] && !d.ulang?.[seat] ? '<p class="duel-waiting-text">Lawan mengajak main lagi!</p>' : ''),
-      footer: `${btn(d.ulang?.[seat] ? 'Menunggu lawan...' : 'Main lagi', `data-pkd="ulang"${d.ulang?.[seat] ? ' disabled' : ''}`, 'success')}${btn('Kembali ke lobi', 'data-pkd="keluar"', 'secondary')}`,
+      footer: `${btn(d.ulang?.[seat] ? 'Menunggu lawan...' : '🔁 Main Lagi', `data-pkd="ulang"${d.ulang?.[seat] ? ' disabled' : ''}`, 'secondary')}${btn('🏠 Lobi', 'data-pkd="keluar"')}`,
       finish: w === 'draw' ? 'draw' : menang ? 'win' : 'lose'
     });
     if (menang && !this.won) { qoConfetti(); this.saveWin(); }
@@ -165,7 +164,6 @@ export class PikselDuel {
     if (!b) return;
     if (b.dataset.pkd === 'keluar') { this.destroy(); this.h.home(); return; }
     if (!seat) return;
-    if (b.dataset.pkd === 'siap') this.patch({ [`siap.${seat}`]: true });
     if (b.dataset.pkd === 'ulang') this.patch({ [`ulang.${seat}`]: true });
   };
 }

@@ -60,7 +60,7 @@ const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await p.keyboard.press('Escape');
   await p.click('[data-lobby="duel"]'); await p.click('[data-lobby="join"]'); ok('gabung room: tombol kode', (await p.locator('.lobby-sheet [data-duel-join]').count()) === 1); await p.keyboard.press('Escape');
   await p.click('details.lobby__rules summary'); await p.click('details.lobby__rules summary'); ok('rules: terbuka', await p.evaluate(() => document.querySelector('details.lobby__rules').open)); await p.click('details.lobby__rules summary');
-  await p.click('[data-lobby="help"]'); ok('help: lembar terbuka', /Cara bermain/.test(await p.locator('.lobby-sheet').innerText())); await p.keyboard.press('Escape');
+  await p.click('[data-lobby="help"]'); ok('help: lembar terbuka', /Cara Bermain/.test(await p.locator('.lobby-sheet').innerText())); await p.keyboard.press('Escape');
 
   // ---- Main Solo: sesi peringkat (3 nyawa, 3 petunjuk), keluar → LOBI
   await p.click('[data-lobby="solo"]'); await p.click('[data-start="standard"]'); await p.waitForSelector('.memo-stage');

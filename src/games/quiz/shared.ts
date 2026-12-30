@@ -51,7 +51,7 @@ export function reportSave(res: SaveResult): void {
 export function shell(cfg: QuizConfig, inner: string, extra = ''): string {
   return `<div class="game-shell" data-game="${cfg.id}">
     <header class="game-bar">
-      <button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke beranda">← Beranda</button>
+      <button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke lobi">← Lobi</button>
       <h1><span class="glogo-bar" aria-hidden="true">${gameLogo(cfg.id)}</span> ${esc(cfg.title)}</h1>
       ${extra}
     </header>${inner}</div>`;

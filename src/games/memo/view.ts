@@ -107,13 +107,13 @@ function lobby(c: Ctl): void {
     gameId: 'memo', title: 'Memo Mayhem', desc: 'Ingat polanya, lalu ulangi atau kenali.',
     note: guest ? GUEST_NOTE : undefined,
     lb: memoLb(),
-    rules: { title: 'Aturan permainan', goal: 'Remember It All, Score It All!', html: `<ul><li>Skor ronde: dasar 100 × kesulitan × kombo, ditambah bonus kecepatan dan bonus sempurna.</li><li>Solo: 3 nyawa dan 3 petunjuk.</li><li>Duel 1v1: dua pemain mendapat ronde yang sama, tanpa petunjuk dan tanpa nyawa. Skor tertinggi menang.</li></ul>` },
-    help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jenis tantangan, kesulitan, dan jumlah ronde.</li><li>Perhatikan pola yang ditampilkan, lalu ulangi atau kenali sesuai tantangan.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
+    rules: { title: '📋 Aturan Permainan', goal: 'Remember It All, Score It All!', html: `<ul><li>Skor ronde: dasar 100 × kesulitan × kombo, ditambah bonus kecepatan dan bonus sempurna.</li><li>Solo: 3 nyawa dan 3 petunjuk.</li><li>Duel 1v1: dua pemain mendapat ronde yang sama, tanpa petunjuk dan tanpa nyawa. Skor tertinggi menang.</li></ul>` },
+    help: { title: 'Cara Bermain', html: `<ol><li>Tekan Main Solo, pilih jenis tantangan, kesulitan, dan jumlah ronde.</li><li>Perhatikan pola yang ditampilkan, lalu ulangi atau kenali sesuai tantangan.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
     solo: () => ({ title: 'Pilih Tantangan', html: configPanels('start'), wide: true }),
     duelCreate: () => ({ title: 'Pilih Tantangan', html: configPanels('create'), wide: true }),
     duelJoin: () => joinSheet('mmKode', 'data-duel-join', (code) => peekRoom('memo', code), { disabled: !cloudEnabled() || guest, note: guest ? 'Buat profil di Beranda dulu untuk bermain duel online.' : '' })
   };
-  c.host.innerHTML = shell(lobbyHtml(o));
+  c.host.innerHTML = lobbyHtml(o);
   lobbyBind(c.host, o, () => !c.dead);
   c.host.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;

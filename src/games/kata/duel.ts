@@ -1,7 +1,7 @@
 import { recordDuelWin } from '../../core/duelwin';
 import { enabled as cloudEnabled } from '../../core/cloud';
 import { store } from '../../core/store';
-import { DuelModals, btn, resultBody, resultCard, roomCodeBlock, spinner } from '../../core/duelui';
+import { DuelModals, btn, cancelLabel, resultBody, resultCard, tanyaMainLagi, waitingBody, waitingTitle } from '../../core/duelui';
 import { toast } from '../../core/ui';
 import { copyText, esc } from '../../core/util';
 import { MsgRoom, CODE_RE, type NetDoc, type Seat } from '../../engine/net';
@@ -75,7 +75,6 @@ class DuelCtl {
       const room = new MsgRoom(COLL), epoch = Date.now();
       const doc = await room.createRoom({ mode: this.mode, seed: Math.floor(Math.random() * 0x7fffffff), extra: { game: 'kata', phase: 'lobby', epoch, ronde: 0, papan: {}, skor: { host: 0, guest: 0 }, selesai: {}, usul: [], reaksi: [], diam: this.mode === 'coop' && kataPrefs().diam } });
       this.enter(room, doc);
-      toast({ type: 'success', title: 'Room dibuat', msg: `Bagikan kode ${doc.code} ke pasanganmu.` });
     } catch (e) { this.netError(e); }
   }
   async join(raw: string): Promise<void> {
@@ -155,10 +154,16 @@ class DuelCtl {
       toast({ type: 'info', title: 'Rematch', msg: `Room baru ${doc.code}. Menunggu pasangan bergabung.` });
     } catch (e) { this.rematching = false; this.netError(e); }
   }
-  private onRematch(d: { code?: string }): void {
+  private asked = '';
+  private async onRematch(d: { code?: string }): Promise<void> {
     const cur = this.m;
     if (!cur || !d.code || d.code === cur.code || !CODE_RE.test(String(d.code))) return;
     if (this.rematching && this.pendingSeat === 'host') return;
+    if (!this.rematching) {
+      if (this.asked === d.code) return;
+      this.asked = d.code;
+      if (!(await tanyaMainLagi(this.who(cur.opp))) || this.m !== cur) return;
+    }
     void this.join(String(d.code));
   }
 
@@ -234,19 +239,14 @@ class DuelCtl {
       return;
     }
     if (m.layar === 'lobby') {
-      const both = m.ready.host && m.ready.guest;
-      const text = both ? 'Kedua pemain siap' : m.hasGuest ? (m.ready[m.seat] ? 'Menunggu pasangan siap' : 'Pasangan sudah bergabung') : 'Menunggu pasangan bergabung';
-      const opp = m.hasGuest || m.seat === 'guest';
+      const opp = m.hasGuest || m.seat === 'guest', host = m.seat === 'host';
       this.dm.show({
-        sig: `lobby:${m.code}:${opp}:${m.ready.host}:${m.ready.guest}:${m.diam}`,
-        title: m.seat === 'host' ? '⚔️ Room Dibuat!' : `⚔️ Room ${esc(m.code)}`,
-        body: `${m.seat === 'host' ? roomCodeBlock(m.code) : ''}
-          <p>${esc(NAME[m.mode])}</p>
-          <div class="rf-versus"><div><span>Kamu</span><strong>${esc(me.avatar)} ${esc(me.name)}</strong></div><span class="rf-vs" aria-hidden="true">VS</span><div><span>Pasangan</span><strong>${opp ? esc(this.who(m.opp)) : '—'}</strong></div></div>
-          ${m.mode === 'coop' ? `<p class="tiny muted">${m.diam ? 'Sandi Diam aktif: tanpa Usul.' : 'Pasangan bisa mengusulkan kata saat giliranmu.'}</p>` : ''}
-          ${spinner(text + (both ? '. Segera dimulai...' : '...'))}`,
-        footer: `${btn(m.ready[m.seat] ? 'Siap ✓' : 'Siap', `data-ka="siap"${m.hasGuest && !m.ready[m.seat] ? '' : ' disabled'}`, 'success')}${btn(m.seat === 'host' ? 'Batal' : 'Keluar', 'data-ka="home"', 'danger')}`
+        sig: `lobby:${m.code}:${opp}`, title: waitingTitle(host, m.code),
+        body: waitingBody({ code: m.code, host, info: NAME[m.mode], me: `${me.avatar} ${me.name}`, opp: opp ? this.who(m.opp) : '', peran: m.mode === 'coop' ? 'Pasangan' : 'Lawan' }),
+        footer: btn(cancelLabel(host), 'data-ka="home"', 'danger')
       });
+      // Mulai otomatis begitu lawan masuk (tanpa tombol Siap).
+      if (m.hasGuest && !m.ready[m.seat]) queueMicrotask(() => { if (this.m === m) m.sendReady(); });
       return;
     }
     if (m.mode === 'sandi') {
@@ -258,7 +258,7 @@ class DuelCtl {
         finish: r.final ? (draw ? 'draw' : iw ? 'win' : 'lose') : undefined,
         body: resultBody(banner, iw && !draw, resultCard(me.avatar, me.name, 'Kamu', `${r.skor[m.seat]} poin`, iw && !draw), resultCard('👤', this.who(m.opp), 'Pasangan', `${r.skor[m.opp]} poin`, !iw && !draw))
           + (r.final && r.kata ? `<p class="ka-answer">${esc(r.kata.toUpperCase())}</p>` : '<p class="muted">Kata rahasia dibuka setelah ronde terakhir.</p>'),
-        footer: r.final ? `${btn('🔁 Main Lagi', 'data-ka="rematch"', 'success')}${btn('🏠 Lobi', 'data-ka="home"')}`
+        footer: r.final ? `${btn('🔁 Main Lagi', 'data-ka="rematch"', 'secondary')}${btn('🏠 Lobi', 'data-ka="home"')}`
           : `${m.seat === 'host' ? btn(`Lanjut ronde ${r.ronde + 1}`, 'data-ka="lanjut-ronde"', 'success') : btn('Menunggu tuan rumah…', 'disabled', 'secondary')}${btn('🏠 Lobi', 'data-ka="home"')}`
       });
       return;
@@ -267,7 +267,7 @@ class DuelCtl {
     this.dm.show({
       sig: `coop:${r.total}:${r.bintang}`, title: '🤝 Hasil Co-op', finish: r.bintang >= 2 ? 'win' : 'lose',
       body: `<div class="duel-winner-banner is-win" aria-label="${r.bintang} dari 3 bintang">${'★'.repeat(r.bintang)}${'☆'.repeat(3 - r.bintang)}</div><p>Total ${r.total} percobaan untuk 3 kata.${r.gagal ? ' Ada kata yang tidak selesai.' : ''}</p>`,
-      footer: `${btn('🔁 Main Lagi', 'data-ka="rematch"', 'success')}${btn('🏠 Lobi', 'data-ka="home"')}`
+      footer: `${btn('🔁 Main Lagi', 'data-ka="rematch"', 'secondary')}${btn('🏠 Lobi', 'data-ka="home"')}`
     });
   }
   private miniBoard(m: KataMatch, rows: K.Mark[][], label: string): string {

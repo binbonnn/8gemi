@@ -29,8 +29,6 @@ const WRONG = ['abadi', 'abaka', 'abang', 'abdul', 'abjad', 'abses'];
     await B.fill('#kaKodeL', 'x'); await B.click('[data-ka="gabung"]');
     ok('kode tidak valid ditolak', (await B.locator('[data-ka="gabung"]').count()) === 1);
     await B.fill('#kaKodeL', code.toLowerCase()); await B.click('[data-ka="gabung"]');
-    await A.waitForSelector('[data-ka="siap"]:not([disabled])', { timeout: 8000 });
-    await A.click('[data-ka="siap"]'); await B.waitForSelector('[data-ka="siap"]:not([disabled])'); await B.click('[data-ka="siap"]');
     return code;
   };
 
@@ -68,7 +66,9 @@ const WRONG = ['abadi', 'abaka', 'abang', 'abdul', 'abjad', 'abses'];
   ok('hasil Sandi tanpa overflow', !(await overflow(A)) && !(await overflow(B)));
   // rematch
   await A.click('[data-ka="rematch"]');
-  await A.waitForSelector('#duelRoomCodeDisplay'); await B.waitForFunction((c) => { const t = document.querySelector('.modal .modal-title')?.textContent || ''; return /Room [A-Z0-9]{5}/.test(t) && !t.includes(c); }, code, { timeout: 10000 });
+  await B.waitForSelector('.modal button:has-text("Setuju")', { timeout: 8000 }); ok('rematch: B ditanya dulu', true);
+  await B.click('.modal button:has-text("Setuju")');
+  for (const p of [A, B]) await p.waitForSelector('.ka-board--main', { timeout: 12000 });
   ok('rematch: B pindah ke room baru', true);
 
   ok('tanpa galat konsol', errs.length === 0, errs.join(' | ').slice(0, 400));

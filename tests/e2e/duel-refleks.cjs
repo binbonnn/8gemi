@@ -48,16 +48,15 @@ async function runMatch(p, delay, opts = {}) {
   await B.fill('#rfCodeL', 'x'); await B.click('[data-rf-join-l]');
   ok('kode tidak valid ditolak (tetap di lembar gabung)', (await B.locator('[data-rf-join-l]').count()) === 1);
   await B.fill('#rfCodeL', code.toLowerCase()); await B.click('[data-rf-join-l]');
-  await A.waitForFunction(() => /Budi/.test(document.querySelector('.modal')?.textContent || ''), null, { timeout: 8000 });
-  ok('host melihat tamu bergabung', /Budi/.test(await A.locator('.modal').innerText()));
+  await A.waitForFunction(() => !document.querySelector('.modal #duelRoomCodeDisplay'), null, { timeout: 8000 });
+  ok('mulai otomatis begitu tamu bergabung (tanpa Siap)', (await A.locator('[data-rf-ready]').count()) === 0);
   const d1 = await ls(A, 'refleks_duels/' + code); ok('guest tertulis di room', d1.guest?.uid && d1.guest.name === 'Budi');
-  await A.click('[data-rf-ready]'); await B.click('[data-rf-ready]');
   // A cepat (200 ms), B lambat (700 ms) -> A menang ronde; klasik: best of 5
   const pa = runMatch(A, 120), pb = runMatch(B, 700);
   const [ra, rb] = await Promise.all([pa, pb]);
   ok('kedua tab mencapai hasil akhir', ra && rb);
   const ta = await A.locator('.modal .duel-winner-banner').first().innerText(), tb = await B.locator('.modal .duel-winner-banner').first().innerText();
-  ok('hasil konsisten: A menang, B kalah', /kamu menang/i.test(ta) && /Anto Menang/i.test(tb), `${ta} | ${tb}`);
+  ok('hasil konsisten: A menang, B kalah', /kamu menang/i.test(ta) && /kamu kalah/i.test(tb), `${ta} | ${tb}`);
   const fin = await ls(A, 'refleks_duels/' + code);
   ok('room finished + pemenang tercatat', fin.status === 'finished' || fin.winner === 'host' || /host/.test(String(fin.winner)), `${fin.status}/${fin.winner}`);
   ok('pesan ≤ 200', fin.messages.length <= 200, String(fin.messages.length));
@@ -67,17 +66,18 @@ async function runMatch(p, delay, opts = {}) {
   if (wk[0]) { const w = await ls(A, wk[0].slice(7)); ok('wins==1 dan uid milik A', w.wins === 1 && w.name === 'Anto', JSON.stringify(w)); }
   ok('final: tanpa overflow', !(await A.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)));
   // keluar
+  await A.click('[data-rf-rematch]'); await B.waitForSelector('.modal button:has-text("Setuju")', { timeout: 8000 });
+  ok('main lagi: lawan ditanya dulu', true);
+  await B.click('.modal button:has-text("Nggak dulu")'); await B.waitForTimeout(500);
   await B.click('[data-rf-leave]'); await B.waitForSelector('[data-lobby-root]');
   await A.click('[data-rf-leave]'); await A.waitForSelector('[data-lobby-root]');
 
-  // Duel kedua: keluar sengaja di lobi -> lawan kembali ke picker
+  // Duel kedua: main lagi harus ditanya dulu, lalu tuan room batal sebelum lawan masuk
   await A.click('[data-lobby="duel"]'); await A.click('[data-lobby="create"]'); await A.click('[data-rf-buat="8"]'); await A.waitForSelector('#duelRoomCodeDisplay');
   const code2 = (await A.locator('#duelRoomCodeDisplay').innerText()).trim();
-  await B.click('[data-lobby="duel"]'); await B.click('[data-lobby="join"]'); await B.fill('#rfCodeL', code2); await B.click('[data-rf-join-l]'); await A.waitForSelector('text=Budi');
-  await B.click('[data-rf-leave]');
-  await A.waitForTimeout(4000);
+  await A.click('[data-rf-leave]'); await A.waitForTimeout(1500);
   const r2 = await ls(A, 'refleks_duels/' + code2);
-  ok('keluar sengaja menandai room abandoned', r2.status === 'abandoned', r2.status);
+  ok('tuan room batal menandai room abandoned', r2.status === 'abandoned', r2.status);
   ok('tanpa pageerror/console error', errs.length === 0, errs.slice(0, 3).join(' | '));
   console.log(log.join('\n')); if (fails.length) { console.log(fails.join('\n')); process.exitCode = 1; }
   console.log(`\n${log.length} OK, ${fails.length} FAIL`);

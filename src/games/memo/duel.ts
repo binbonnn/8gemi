@@ -3,16 +3,17 @@ import { router } from '../../core/router';
 import { store } from '../../core/store';
 import { audio } from '../../core/audio';
 import { enabled as cloudEnabled } from '../../core/cloud';
-import { abandonRoom, createRoom, finishRoom, joinRoom, patchSlot, startRoom, watchRoom, RoomError, type RoomDoc } from '../../core/room';
+import { abandonRoom, answerRematch, createRoom, requestRematch, restartRoom, finishRoom, joinRoom, patchSlot, startRoom, watchRoom, RoomError, type RoomDoc } from '../../core/room';
 import { confetti, toast } from '../../core/ui';
 import { qoModal, type QoModal } from '../quiz/qo';
-import { btn, resultBody, resultCard, roomCodeBlock, spinner } from '../../core/duelui';
+import { btn, cancelLabel, duelBanner, resultBody, resultCard, spinner, tanyaMainLagi, waitingBody, waitingTitle } from '../../core/duelui';
 import { copyText, esc } from '../../core/util';
 import { normalizeCode, opponentGone, resultFromSlot, validCode, winnerSide, type DuelResult, type Side } from '../../engine/duel';
 import { ACH } from './data';
 import { saveSession, type MemoSave } from './cloud';
 import { formatScore, shell } from './layout';
 import { buildDuelRounds, makeCfg } from './session';
+import * as Core from './core';
 import type { Round, Session } from './types';
 
 /* Duel online Memo: ronde identik dibuat tuan room (seed tetap), skor tertinggi menang, seri bila sama. */
@@ -79,6 +80,10 @@ class MemoDuel {
   private stop: (() => void) | null = null;
   private poll: ReturnType<typeof setInterval> | null = null;
   private readonly count: number;
+  private hasil: { side: Side | null; dnf: boolean; iWon: boolean } | null = null;
+  private saved = '';
+  private seen = '';
+  private restarting = false;
   private mod: QoModal | null = null;
   private msig = '';
 
@@ -114,8 +119,9 @@ class MemoDuel {
   }
 
   private onDoc(d: RoomDoc | null): void {
-    if (this.c.dead || !d || this.finalized) return;
+    if (this.c.dead || !d) return;
     this.last = d;
+    if (this.finalized) { this.onAfterResult(d); return; }
     if (d.status === 'abandoned') {
       toast({ title: 'Room dibatalkan', msg: 'Tuan room menutup pertandingan.', type: 'warning' });
       this.close(); this.hideModal(); router.clearGuard(); this.deps.back(); return;
@@ -169,14 +175,13 @@ class MemoDuel {
   private lobby(): void {
     const d = this.last, me = store.profile();
     this.c.host.innerHTML = shell('', 'Duel');
-    const opp = d.guest ? this.opponentName() : '';
-    this.showModal(`lobby:${d.code}:${!!d.guest}`, this.side === 'host' ? '⚔️ Room Dibuat!' : `⚔️ Room ${esc(d.code)}`,
-      `${this.side === 'host' ? roomCodeBlock(d.code) : ''}<p>${d.questions.length} ronde · ${esc(String((d.questions[0] as Round | undefined)?.mode ?? ''))}</p>
-       <div class="rf-versus"><div><span>Kamu</span><strong>${esc(me.avatar)} ${esc(me.name)}</strong></div><span class="rf-vs" aria-hidden="true">VS</span><div><span>Lawan</span><strong>${opp ? esc(opp) : '—'}</strong></div></div>
-       ${spinner(d.guest ? 'Pertandingan segera dimulai...' : 'Menunggu lawan bergabung...')}`,
-      btn(this.side === 'host' ? 'Batal' : 'Keluar', 'data-cancel', 'danger'),
+    const opp = d.guest ? this.opponentName() : '', host = this.side === 'host';
+    const mode = String((d.questions[0] as Round | undefined)?.mode ?? '');
+    this.showModal(`lobby:${d.code}:${!!d.guest}`, waitingTitle(host, d.code),
+      waitingBody({ code: d.code, host, info: `${d.questions.length} ronde · ${((n) => n.charAt(0) + n.slice(1).toLowerCase())((Core.MODE_INFO as Record<string, { name: string }>)[mode]?.name ?? mode)}`, me: `${me.avatar} ${me.name}`, opp }),
+      btn(cancelLabel(host), 'data-cancel', 'danger'),
       (t) => {
-        if (t.closest('[data-cancel]')) { void router.go('hub'); return; }
+        if (t.closest('[data-cancel]')) { router.clearGuard(); this.leave(); this.hideModal(); this.deps.back(); return; }
         if (t.closest('[data-copy]')) void copyText(d.code).then(() => toast({ title: 'Kode disalin', type: 'success' }), () => toast({ title: 'Tidak bisa menyalin', msg: `Catat kodenya: ${d.code}`, type: 'warning' }));
       });
     this.bind((t) => { if (t.closest('[data-exit]')) { this.leave(); void router.go('hub'); } });
@@ -215,7 +220,10 @@ class MemoDuel {
     const b = resultFromSlot(this.last.guest);
     const side: Side | null = dnf ? this.side : winnerSide('memo', a, b);
     if (this.side === 'host') void finishRoom('memo', this.last.code, side ?? 'draw').catch(() => {});
-    this.close(); router.clearGuard();
+    if (this.poll) clearInterval(this.poll); this.poll = null;
+    router.clearGuard();
+    this.hasil = { side, dnf, iWon: side === this.side };
+    this.saved = '';
     const win = side ? (side === 'host' ? a : b) : null;
     store.recordActivity({ game: 'memo', label: `Duel online Memo · ${a.name} vs ${b.name}`, value: dnf ? 'Lawan terputus' : win ? `${win.name} menang` : 'Seri' });
     const iWon = side === this.side;
@@ -227,23 +235,79 @@ class MemoDuel {
   private resultScreen(a: DuelResult, b: DuelResult, side: Side | null, dnf: boolean, iWon: boolean): void {
     const me = this.side === 'host' ? a : b, op = this.side === 'host' ? b : a;
     const draw = !side;
-    const banner = dnf ? '🏆 Lawan terputus. Kamu menang!' : draw ? '🤝 Seri!' : iWon ? '🏆 Kamu Menang!' : '😅 Kamu Kalah';
+    const banner = duelBanner(draw ? 'draw' : iWon ? 'win' : 'lose', dnf);
     const det = (r: DuelResult) => `${formatScore(r.score)} poin · ${r.correct} benar`;
     this.c.host.innerHTML = shell('', 'Duel');
     this.hideModal();
     this.showModal('result', '⚔️ Hasil Duel',
       resultBody(banner, iWon, resultCard(me.avatar, me.name, 'Kamu', det(me), iWon), resultCard(op.avatar, op.name, 'Lawan', det(op), !iWon && !draw)) + '<div data-save role="status"></div>',
-      `${btn('🏠 Lobi', 'data-back', 'success')}`,
-      (t) => { if (t.closest('[data-retry]')) upload(); else if (t.closest('[data-back]')) { this.hideModal(); this.deps.back(); } });
+      `${btn('🔁 Main Lagi', `data-ulang${dnf ? ' disabled' : ''}`, 'secondary')}${btn('🏠 Lobi', 'data-back')}`,
+      (t) => {
+        if (t.closest('[data-retry]')) upload();
+        else if (t.closest('[data-ulang]:not([disabled])')) void requestRematch('memo', this.last.code, this.side).then(() => this.rematchWaiting(), (e: unknown) => toast({ title: 'Ajakan gagal terkirim', msg: msg(e), type: 'error', ms: 5000 }));
+        else if (t.closest('[data-back]')) { this.close(); this.hideModal(); this.deps.back(); }
+      });
     const box = this.mod!.el.querySelector<HTMLElement>('[data-save]')!;
     const upload = (): void => {
       if (!this.mine) { box.innerHTML = '<p class="tiny muted">Sesi tidak tersedia untuk disimpan.</p>'; return; }
       box.innerHTML = '<p class="tiny muted">Menyimpan sesi ke profil Memo…</p>';
       const p = store.profile();
-      void saveSession(this.mine, { uid: p.uid!, name: p.name, avatar: p.avatar, won: iWon }).then((res) => { if (res.ok && iWon) invalidateChampions(); if (box.isConnected) box.innerHTML = saveHtml(res); });
+      void saveSession(this.mine, { uid: p.uid!, name: p.name, avatar: p.avatar, won: iWon }).then((res) => { if (res.ok && iWon) invalidateChampions(); const html = saveHtml(res); if (res.ok) this.saved = html; if (box.isConnected) box.innerHTML = html; });
     };
-    upload();
-    this.bind((t) => { if (t.closest('[data-exit]')) { this.hideModal(); void router.go('hub'); } });
+    if (this.saved) box.innerHTML = this.saved; else upload();
+    this.bind((t) => { if (t.closest('[data-exit]')) { this.close(); this.hideModal(); void router.go('hub'); } });
+  }
+
+  /* ---- main lagi ---- */
+  private showResult(): void {
+    const h = this.hasil; if (!h) return;
+    this.resultScreen(resultFromSlot(this.last.host), resultFromSlot(this.last.guest), h.side, h.dnf, h.iWon);
+  }
+  private rematchWaiting(): void {
+    this.showModal('ajak', '🔁 Ngajak main lagi...', spinner('Menunggu lawan setuju...'), btn('Batal', 'data-cancel'), (t) => {
+      if (!t.closest('[data-cancel]')) return;
+      void answerRematch('memo', this.last.code, 'declined', this.side).catch(() => {});
+      this.showResult();
+    });
+  }
+  private onAfterResult(d: RoomDoc): void {
+    const r = d.rematch;
+    if (d.status === 'countdown' && !r) { this.restartLocal(d); return; }
+    const key = r ? `${r.requestedBy}:${r.status}` : '';
+    if (key === this.seen) return;
+    this.seen = key;
+    if (!r) return;
+    if (r.status === 'pending' && r.requestedBy !== this.side) void this.ditanya(r.requestedBy);
+    else if (r.status === 'accepted' && this.side === 'host') void this.hostRestart();
+    else if (r.status === 'declined' && r.requestedBy === this.side) { toast({ title: 'Lawan belum mau main lagi.', type: 'warning' }); this.showResult(); }
+  }
+  private async ditanya(by: Side): Promise<void> {
+    const ya = await tanyaMainLagi(this.opponentName());
+    if (this.c.dead || !this.stop) return;
+    if (!ya) { void answerRematch('memo', this.last.code, 'declined', by).catch(() => {}); return; }
+    if (this.side === 'host') { void this.hostRestart(); return; }
+    void answerRematch('memo', this.last.code, 'accepted', by).catch((e: unknown) => toast({ title: 'Gagal menyetujui', msg: msg(e), type: 'error' }));
+    this.showModal('siapkan', '🔁 Menyiapkan duel...', spinner('Tuan room menyiapkan ronde baru...'), btn('Keluar', 'data-cancel', 'danger'), (t) => {
+      if (t.closest('[data-cancel]')) { this.close(); this.hideModal(); this.deps.back(); }
+    });
+  }
+  private async hostRestart(): Promise<void> {
+    if (this.restarting || !this.last.guest) return;
+    this.restarting = true;
+    try {
+      const q = this.last.questions[0] as Round;
+      const rounds = this.count;
+      const cfg = makeCfg('duel', { mode: q.mode, diff: q.diff, rounds, seed: `memo-duel-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}` });
+      await restartRoom('memo', this.last.code, buildDuelRounds(cfg, rounds), this.last.host, this.last.guest);
+    } catch (e) { this.restarting = false; toast({ title: 'Gagal main lagi', msg: msg(e), type: 'error', ms: 5000 }); }
+  }
+  private restartLocal(d: RoomDoc): void {
+    this.finalized = false; this.playing = false; this.awaiting = false; this.started = false; this.restarting = false;
+    this.seen = ''; this.mine = null; this.hasil = null; this.saved = '';
+    this.hideModal();
+    router.setGuard({ title: 'Tinggalkan duel?', body: 'Duel akan dibatalkan dan lawan diberi tahu.', confirmLabel: 'Ya, keluar', onAbort: () => this.leave() });
+    this.poll ??= setInterval(() => this.checkGone(), 3000);
+    this.onDoc(d);
   }
 }
 

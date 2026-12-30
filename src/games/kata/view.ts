@@ -61,7 +61,7 @@ function mount(c: Ctl, code?: string): void {
   };
   const stopTimers = (): void => { c.cleanups.forEach((f) => { try { f(); } catch { /* abaikan */ } }); c.cleanups.clear(); };
   const shell = (inner: string, sub = ''): string => `<div class="game-shell ka-shell" data-game="kata">
-    <header class="game-bar"><button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke beranda">← Beranda</button>
+    <header class="game-bar"><button class="btn btn--ghost" type="button" data-exit aria-label="Kembali ke lobi">← Lobi</button>
     <h1><span aria-hidden="true">🚀</span> Katakunci${sub ? ` <small class="muted">${esc(sub)}</small>` : ''}</h1></header>
     <div class="ka-content" data-ka-content>${inner}</div></div>`;
   const paint = (inner: string, sub = ''): void => { c.host.innerHTML = shell(inner, sub); };
@@ -86,8 +86,8 @@ function mount(c: Ctl, code?: string): void {
     const o: LobbyOpts = {
       gameId: 'kata', title: 'Katakunci', desc: 'Tebak kata rahasia dari petunjuk warna.',
       note: store.isRegistered() ? undefined : GUEST_NOTE, lb,
-      rules: { title: 'Aturan permainan', goal: 'Find More Words, Get More Points!', html: `<ul><li>Percobaan: 5, 6, atau 7 untuk 4, 5, atau 6 huruf.</li><li>Hijau: huruf benar di tempat benar. Kuning: huruf ada tapi salah tempat. Abu-abu: tidak ada.</li><li>Tebakan harus kata yang ada di daftar. Tebakan tidak valid tidak memakai percobaan.</li><li>Skor hanya untuk kata yang tertebak: dasar 200, +100 per percobaan tersisa, kecepatan 300 (−2 per detik).</li><li>Ketajaman tebakan (rata-rata): Tajam 200, Cukup 100, Boros 0. Tajam = memangkas minimal 70% kandidat, Boros = di bawah 30%.</li><li>Bonus Konsisten +50: semua petunjuk selalu dipakai. Bonus Bersih +50: tanpa kata di luar daftar.</li><li>Peringkat: skor tertinggi per jumlah huruf; skor sama ditentukan waktu tercepat.</li><li>Duel 1v1: tiga ronde, rumus skor yang sama.</li></ul>` },
-      help: { title: 'Cara bermain', html: `<ol><li>Tekan Main Solo, pilih jumlah huruf.</li><li>Ketik tebakan dengan keyboard layar atau keyboard perangkat, lalu Enter.</li><li>Pakai petunjuk warna untuk menebak kata berikutnya.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
+      rules: { title: '📋 Aturan Permainan', goal: 'Find More Words, Get More Points!', html: `<ul><li>Percobaan: 5, 6, atau 7 untuk 4, 5, atau 6 huruf.</li><li>Hijau: huruf benar di tempat benar. Kuning: huruf ada tapi salah tempat. Abu-abu: tidak ada.</li><li>Tebakan harus kata yang ada di daftar. Tebakan tidak valid tidak memakai percobaan.</li><li>Skor hanya untuk kata yang tertebak: dasar 200, +100 per percobaan tersisa, kecepatan 300 (−2 per detik).</li><li>Ketajaman tebakan (rata-rata): Tajam 200, Cukup 100, Boros 0. Tajam = memangkas minimal 70% kandidat, Boros = di bawah 30%.</li><li>Bonus Konsisten +50: semua petunjuk selalu dipakai. Bonus Bersih +50: tanpa kata di luar daftar.</li><li>Peringkat: skor tertinggi per jumlah huruf; skor sama ditentukan waktu tercepat.</li><li>Duel 1v1: tiga ronde, rumus skor yang sama.</li></ul>` },
+      help: { title: 'Cara Bermain', html: `<ol><li>Tekan Main Solo, pilih jumlah huruf.</li><li>Ketik tebakan dengan keyboard layar atau keyboard perangkat, lalu Enter.</li><li>Pakai petunjuk warna untuk menebak kata berikutnya.</li><li>Duel 1v1: Buat Room lalu bagikan kode, atau Gabung Room dengan kode lawan.</li></ol>` },
       solo: () => ({ title: 'Pilih Jumlah', list: true, html: [4, 5, 6].map((n) => lenBtn('mulai', n)).join('') }),
       duelCreate: () => ({ title: 'Pilih Jumlah', list: true, html: [4, 5, 6].map((n) => lenBtn('buat', n)).join('') }),
       duelJoin: () => joinSheet('kaKodeL', 'data-ka="gabung"', (code) => new MsgRoom('kata_duels').peekRoom(code))

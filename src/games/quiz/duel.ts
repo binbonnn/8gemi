@@ -1,4 +1,5 @@
 import { CODE_RE } from '../../engine/net';
+import { cancelLabel, duelBanner, waitingBody, waitingTitle } from '../../core/duelui';
 import { recordDuelWin } from '../../core/duelwin';
 import { router } from '../../core/router';
 import { store } from '../../core/store';
@@ -255,19 +256,16 @@ class Duel {
       this.waitingUpdate(); return;
     }
     if (this.modal?.el.isConnected && this.modal.el.dataset.lobby === `${d.code}:${guestIn}`) return;
+    const host = this.side === 'host', p = store.profile();
     const m = this.open({
-      title: this.side === 'host' ? '⚔️ Room Dibuat!' : `⚔️ Room ${esc(d.code)}`, cls: 'text-center',
-      body: this.side === 'host'
-        ? `<p>Kirim kode ini ke temanmu:</p><div class="duel-room-code" id="duelRoomCodeDisplay">${esc(d.code)}</div>
-           <button type="button" class="btn-playful btn-playful-outline" data-copy>📋 Salin Kode</button>
-           <p class="duel-waiting-text"><span class="duel-spinner" aria-hidden="true"></span>${guestIn ? `Lawan: ${esc(this.oppName())}. Segera dimulai...` : 'Nunggu lawan join...'}</p>`
-        : `<p class="duel-waiting-text"><span class="duel-spinner" aria-hidden="true"></span>Terhubung. Lawan: ${esc(this.oppName())}. Segera dimulai...</p>`,
-      footer: `<button type="button" class="btn-playful btn-playful-danger" data-cancel>${this.side === 'host' ? 'Batal' : 'Keluar'}</button>`
+      title: waitingTitle(host, d.code), cls: 'text-center',
+      body: waitingBody({ code: d.code, host, info: this.rapid() ? '60 detik' : `${this.count} soal`, me: `${p.avatar} ${p.name}`, opp: guestIn ? this.oppName() : '' }),
+      footer: `<button type="button" class="btn-playful btn-playful-danger" data-cancel>${cancelLabel(host)}</button>`
     });
     m.el.dataset.lobby = `${d.code}:${guestIn}`;
     m.el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
-      if (t.closest('[data-cancel]')) { void router.go('hub'); return; }
+      if (t.closest('[data-cancel]')) { router.clearGuard(); this.leave(); this.deps.back(); return; }
       if (t.closest('[data-copy]')) void copyText(d.code).then(() => qoToast('success', 'Kode disalin 📋'), () => qoToast('danger', `Catat kodenya: ${d.code}`));
     });
   }
@@ -314,7 +312,7 @@ class Duel {
   private result(): void {
     const a = resultFromSlot(this.last.host), b = resultFromSlot(this.last.guest);
     const side = this.winSide, iWon = side === this.side;
-    const banner = this.dnf ? '🏆 Lawan terputus, kamu menang' : side ? (iWon ? '🏆 GG, kamu menang' : `😅 ${(side === 'host' ? a : b).name} Menang`) : '🤝 Seri';
+    const banner = duelBanner(!side ? 'draw' : iWon ? 'win' : 'lose', this.dnf);
     const card = (r: DuelResult, s: Side) => {
       const stat = this.rapid() ? `${formatScore(r.score)} poin · ${r.correct} benar`
         : `${formatDuration(r.totalMs / 1000)} · ${r.mistakes} salah${this.cfg.id === 'advmath' ? ` · ${r.burned} hangus` : ''}`;
@@ -325,7 +323,7 @@ class Duel {
     const m = this.open({
       title: '⚔️ Hasil Duel',
       body: `<div class="duel-winner-banner ${iWon ? 'is-win' : 'is-lose'}">${esc(banner)}</div><div class="duel-result-grid">${card(mine === 'host' ? a : b, mine)}${card(mine === 'host' ? b : a, this.other())}</div>`,
-      footer: '<button type="button" class="btn-playful btn-playful-secondary" data-rematch>🔁 Main Lagi</button><button type="button" class="btn-playful btn-playful-outline" data-dash>🏠 Dashboard</button>',
+      footer: '<button type="button" class="btn-playful btn-playful-secondary" data-rematch>🔁 Main Lagi</button><button type="button" class="btn-playful btn-playful-outline" data-dash>🏠 Lobi</button>',
       footerCls: 'flex-wrap justify-content-center gap-2'
     });
     m.el.addEventListener('click', (e) => {

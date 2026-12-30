@@ -3,7 +3,7 @@
  * rematch, lawan keluar. Modal ada di luar `host`, jadi tombolnya dirutekan ulang ke penangan klik host
  * lewat elemen sementara yang membawa atribut data-* yang sama (penangan game memakai closest('[data-…]')).
  */
-import { qoModal, qoToast, type QoModal } from '../games/quiz/qo';
+import { qoConfirm, qoModal, qoToast, type QoModal } from '../games/quiz/qo';
 import { esc, copyText } from './util';
 import { audio } from './audio';
 
@@ -26,6 +26,21 @@ export const resultCard = (avatar: string, name: string, label: string, stat: st
 export const resultBody = (banner: string, win: boolean, mine: string, theirs: string): string =>
   `<div class="duel-winner-banner ${win ? 'is-win' : 'is-lose'}">${esc(banner)}</div><div class="duel-result-grid">${mine}${theirs}</div>`;
 export const btn = (label: string, attrs: string, kind: 'success' | 'secondary' | 'outline' | 'danger' = 'outline'): string => `<button type="button" class="btn-playful btn-playful-${kind}" ${attrs}>${label}</button>`;
+
+/** Isi ruang tunggu, sama untuk semua game duel. `opp` kosong = lawan belum masuk. */
+export const waitingBody = (o: { code: string; host: boolean; info: string; me: string; opp: string; peran?: 'Lawan' | 'Pasangan'; extra?: string }): string => {
+  const peran = o.peran ?? 'Lawan';
+  return `${o.host ? roomCodeBlock(o.code) : ''}<p class="duel-wait-info">${esc(o.info)}</p>
+    <div class="duel-versus"><div><small>Kamu</small><strong>${esc(o.me)}</strong></div><span class="rf-vs" aria-hidden="true">VS</span><div><small>${peran}</small><strong>${o.opp ? esc(o.opp) : '—'}</strong></div></div>
+    ${o.extra ?? ''}${spinner(o.opp ? 'Segera dimulai...' : `Menunggu ${peran.toLowerCase()} bergabung...`)}`;
+};
+export const waitingTitle = (host: boolean, code: string): string => (host ? '⚔️ Room Dibuat!' : `⚔️ Room ${esc(code)}`);
+export const cancelLabel = (host: boolean): string => (host ? 'Batal' : 'Keluar');
+export const duelBanner = (hasil: 'win' | 'lose' | 'draw', wo = false): string =>
+  wo ? '🏆 Lawan keluar, kamu menang!' : hasil === 'draw' ? '🤝 Seri!' : hasil === 'win' ? '🏆 Kamu Menang!' : '😅 Kamu Kalah';
+/** Lawan mengajak main lagi: selalu ditanya dulu. */
+export const tanyaMainLagi = (nama: string): Promise<boolean> =>
+  qoConfirm({ title: '🔁 Diajak main lagi!', body: `${esc(nama)} ngajak duel lagi. Gas?`, yes: 'Setuju', no: 'Nggak dulu', aman: true });
 
 export class DuelModals {
   private m: QoModal | null = null;
