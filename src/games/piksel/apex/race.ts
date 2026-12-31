@@ -9,6 +9,7 @@ import { formatTime, getSortedCars, showToast, syncWeatherHUD, updateHUD } from 
 import { bindControls, releaseKeys, syncSound } from './input';
 import { applyRealism } from './realism';
 import { resolveCarCollisions, spawnCars, updateCar } from './physics';
+import { kemas, labelNama, PANJANG, terapkan } from './remote';
 import { disposeRenderer, initRenderer, jadiRingan, renderFrame, resize, tingkatGrafik } from './renderer';
 import { LAJU, resetState, S } from './state';
 import { buildTrack } from './world/build';
@@ -19,14 +20,21 @@ export interface RaceResult {
   ms: number; finished: boolean; hits: number; lap: number; bestLapMs: number | null; topKmh: number;
   position: number; standings: { name: string; color: string; isPlayer: boolean; status: string }[];
 }
+/** Data dari HP lawan. `b` (bot) hanya dikirim host; `umur*` dalam detik sejak diterima. */
+export interface Jauh { c?: number[]; umurC: number; b?: number[]; umurB: number; hasil?: { selesai: boolean; ms: number } }
+export interface DuelLink {
+  host: boolean; lawan: string;
+  kirim(isi: () => { c: number[]; b?: number[] }, lap: number, ms: number): void;
+  baca(): Jauh;
+  teks(): string;
+}
 export interface RaceOpts {
   trackIndex: number; diff: Diff; laps: number; weather: Weather;
-  /** Duel: tanpa bot, tanpa jeda, waktu mengikuti jam dinding. */
-  duel: boolean;
+  /** Duel: lawan menggantikan 1 bot, tanpa jeda, waktu mengikuti jam dinding. */
+  duel?: DuelLink;
   autoGas: boolean | null; muted: boolean;
   onAutoGas(v: boolean): void; onMute(v: boolean): void;
   onTick(ms: number, lap: number): void;
-  opponentText(): string;
   onFinish(): void; onQuit(): void; onRestart(): void;
 }
 export interface Race { go(): void; result(finished: boolean): RaceResult; destroy(): void }
@@ -74,13 +82,25 @@ export function createRace(o: RaceOpts): Race {
 
   buildTrack(o.trackIndex);
   spawnCars();
+  // Duel: urutan = saya, 4 bot (milik host), lawan. Keduanya start sejajar di baris yang sama.
+  let lawan: any = null, bots: any[] = [];
+  if (o.duel) {
+    const [saya, ...lain] = S.cars;
+    lawan = lain.splice(2, 1)[0]; bots = lain;
+    lawan.palette = { ...lawan.palette, name: o.duel.lawan }; lawan.name = o.duel.lawan; lawan.remote = true;
+    const s = S.trackData.samples[saya.sampleIdx], sisi = o.duel.host ? 5.4 : -5.4;
+    for (const [c, lat] of [[saya, sisi], [lawan, -sisi]] as const) {
+      c.x = s.x + s.nx * lat; c.z = s.z + s.nz * lat; c.angle = s.angle;
+      c.sampleIdx = c.prevIdx = saya.sampleIdx; c.totalProg = saya.totalProg;
+      c.visual.group.position.set(c.x, 0.08, c.z); c.visual.group.rotation.y = c.angle;
+    }
+    S.cars = [saya, ...bots, lawan];
+  }
   gabungObjekDiam(hemat);
   if (hemat) materialSederhana();
   else applyRealism({ scene: S.scene, cars: S.cars, extraCasters: !lite, detail: !lite });
   if (o.duel) {
-    for (const c of S.cars.slice(1)) S.worldGroup.remove(c.visual.group);
-    S.cars = S.cars.slice(0, 1);
-    q('[data-apx-pos]').hidden = true;
+    labelNama(lawan, o.duel.lawan);
     q('[data-apx-lawan]').hidden = false;
     q('[data-apx="quit"].hud-quit').hidden = false;
     id('pauseBtn').hidden = true;
@@ -130,8 +150,21 @@ export function createRace(o: RaceOpts): Race {
     updateEnvironment(dt);
     if (phase === 'countdown') { S.countdownTimer = Math.max(0, S.countdownTimer - dt / LAJU); return; }
     if (!o.duel && (phase === 'racing' || S.cars.some((c: { finished: boolean }) => !c.finished))) S.raceTime += dt * 1000;
-    for (const c of S.cars) updateCar(c, dt, false);
+    for (const c of S.cars) if (!c.remote) updateCar(c, dt, false);
     resolveCarCollisions();
+  }
+  /** Gerakkan lawan (dan, di HP tamu, bot) memakai data terakhir. */
+  function sinkron(link: DuelLink, dt: number): void {
+    const j = link.baca();
+    // Lawan sudah finis/menyerah: mobilnya disingkirkan dari lintasan.
+    if (j.hasil) {
+      lawan.hidden = true; lawan.visual.group.visible = false;
+      if (j.hasil.selesai) { lawan.finished = true; lawan.finishTimeMs = j.hasil.ms; }
+    } else if (j.c?.length === PANJANG) terapkan(lawan, j.c, j.umurC, dt);
+    if (link.host) return;
+    // Data host basi (host sudah selesai atau HP-nya di latar belakang): bot dijalankan di HP ini.
+    const segar = j.b?.length === PANJANG * bots.length && j.umurB < 2.5;
+    bots.forEach((c, i) => { c.remote = segar; if (segar) terapkan(c, j.b!.slice(i * PANJANG, (i + 1) * PANJANG), j.umurB, dt); });
   }
   let slow = 0, frames = 0, batas30 = false;
   // Pengukur kelancaran (tampil di layar Jeda): 180 frame balapan terakhir.
@@ -171,14 +204,16 @@ export function createRace(o: RaceOpts): Race {
     rest *= LAJU;
     while (rest > 0.0005) { const s = Math.min(STEP, rest); step(s); rest -= s; }
     const player = S.cars[0];
+    if (o.duel && S.gamePhase === 'racing') sinkron(o.duel, dt);
     if (S.gamePhase !== 'paused') updateCamera(dt);
     updateHUD(dt);
     const racing = S.gamePhase === 'racing';
     if (racing) {
       top = Math.max(top, Math.round(player.speed * 3.1));
       o.onTick(S.raceTime, player.lap);
+      o.duel?.kirim(() => ({ c: kemas(player), ...(o.duel!.host ? { b: bots.flatMap(kemas) } : {}) }), player.lap, S.raceTime);
     }
-    if (o.duel) { const el = q('[data-apx-lawan-val]'), t = o.opponentText(); if (el.textContent !== t) el.textContent = t; }
+    if (o.duel) { const el = q('[data-apx-lawan-val]'), t = o.duel.teks(); if (el.textContent !== t) el.textContent = t; }
     AudioSys.update(racing ? player.speed / 82 : 0.15, racing && player.drifting ? 0.45 : 0, racing && player.boosting, racing || S.gamePhase === 'countdown');
     renderFrame();
     if (racing) {

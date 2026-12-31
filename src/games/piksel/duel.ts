@@ -1,22 +1,27 @@
-/** Duel 1v1 Piksel Prix: sirkuit sama, mobil & setelan bawaan, balapan serentak. Progres lawan tampil di HUD. */
+/** Duel 1v1 Piksel Prix: host memilih sirkuit, level bot, dan lap. Lawan mengisi 1 tempat bot; posisi mobil dikirim lewat room. */
 import { MsgRoom, normalizeCode, CODE_RE, type NetDoc, type Seat } from '../../engine/net';
 import { recordDuelWin } from '../../core/duelwin';
 import { toast } from '../../core/ui';
 import { DuelModals, btn, cancelLabel, duelBanner, resultBody, resultCard, spinner, waitingBody, waitingTitle } from '../../core/duelui';
 import { qoConfetti } from '../quiz/qo';
 import { TRACKS, trackIndex } from './apex/tracks';
-import { LAP_TOTAL } from './rules';
+import type { Diff, DuelLink, Jauh } from './apex/race';
+import { DIFF, LAP_PILIHAN, LAP_TOTAL } from './rules';
 
 export const COLL = 'piksel_duels';
 interface Prog { lap: number; ms: number }
+interface Pos { n: number; c: number[]; b?: number[] }
+/** Jeda kirim posisi. Lebih sering = lebih halus, tapi kuota tulis Firestore lebih cepat habis. */
+const JEDA_KIRIM = 500;
+export interface Setelan { track: string; diff: Diff; laps: number }
 export interface Hasil { ms: number; tabrakan: number; selesai: boolean }
-type Doc = NetDoc & { track: string; ronde: number; siap: Partial<Record<Seat, boolean>>; prog: Partial<Record<Seat, Prog>>; hasil: Partial<Record<Seat, Hasil>>; ulang: Partial<Record<Seat, boolean>>; startAt: number };
+type Doc = NetDoc & { track: string; diff?: Diff; laps?: number; pos?: Partial<Record<Seat, Pos>>; ronde: number; siap: Partial<Record<Seat, boolean>>; prog: Partial<Record<Seat, Prog>>; hasil: Partial<Record<Seat, Hasil>>; ulang: Partial<Record<Seat, boolean>>; startAt: number };
 
 export interface PikselDuelHost {
   host: HTMLElement;
   addCleanup(f: () => void): void;
   /** Mulai balapan duel; hitung mundur selesai pada `startAt`. */
-  race(trackId: string, startAt: number): void;
+  race(s: Setelan, startAt: number, link: DuelLink): void;
   stop(): void;
   home(): void;
 }
@@ -38,6 +43,9 @@ export class PikselDuel {
   private won = false;
   private iv: ReturnType<typeof setInterval> | null = null;
   private sudahSiap = '';
+  private urut = 0;
+  private sibuk = false;
+  private terima = { c: { n: 0, at: 0 }, b: { n: 0, at: 0 } };
 
   constructor(private h: PikselDuelHost) {
     this.dm = new DuelModals(h.host);
@@ -56,10 +64,13 @@ export class PikselDuel {
   }
   private err = (e: unknown): void => { toast({ type: 'error', title: 'Duel online', msg: (e as Error)?.message || 'Gagal terhubung ke room.' }); };
 
-  async create(track: string): Promise<boolean> {
+  private setelan(d: Doc): Setelan {
+    return { track: d.track, diff: DIFF.some(([v]) => v === d.diff) ? d.diff! : 'pro', laps: LAP_PILIHAN.includes(d.laps!) ? d.laps! : LAP_TOTAL };
+  }
+  async create({ track, diff, laps }: Setelan): Promise<boolean> {
     try {
       const room = new MsgRoom(COLL);
-      await room.createRoom({ mode: 'balap', seed: 0, extra: { track, ronde: 0, siap: {}, prog: {}, hasil: {}, ulang: {}, startAt: 0 } });
+      await room.createRoom({ mode: 'balap', seed: 0, extra: { track, diff, laps, pos: {}, ronde: 0, siap: {}, prog: {}, hasil: {}, ulang: {}, startAt: 0 } });
       this.enter(room); return true;
     } catch (e) { this.err(e); return false; }
   }
@@ -72,7 +83,7 @@ export class PikselDuel {
 
   private enter(room: MsgRoom): void {
     this.room = room;
-    room.on('doc', (d: Doc | null) => { if (d) { this.seen = d; this.render(); } });
+    room.on('doc', (d: Doc | null) => { if (d) { this.seen = d; this.catat(d); this.render(); } });
     room.on('gone', () => this.peerGone()); room.on('leave', () => this.peerGone()); room.on('error', this.err);
     this.iv = setInterval(() => { if ((this.room?.peerQuietMs() ?? 0) > 30000 && this.seen?.status === 'playing') this.peerGone(); }, 2000);
     this.seen = room.snapshot() as Doc;
@@ -81,18 +92,39 @@ export class PikselDuel {
 
   private patch(u: Record<string, unknown>): void { void this.room?.patch(u).catch(this.err); }
 
-  /** Kirim progres sendiri (paling sering sekali per detik). */
-  progress(lap: number, ms: number): void {
+  /** Kirim posisi mobil (dan bot bila host) secara berkala; dilewati bila kiriman sebelumnya belum selesai. */
+  private kirim(isi: () => { c: number[]; b?: number[] }, lap: number, ms: number): void {
     const seat = this.room?.seat(), now = Date.now();
-    if (!seat || now - this.lastSent < 1000) return;
-    this.lastSent = now;
-    this.patch({ [`prog.${seat}`]: { lap, ms: Math.round(ms) } });
+    if (!seat || this.sibuk || now - this.lastSent < JEDA_KIRIM) return;
+    this.lastSent = now; this.sibuk = true;
+    // Satu kiriman hilang tidak perlu diberitahukan; kiriman berikutnya menggantikannya.
+    void this.room!.patch({ [`pos.${seat}`]: { n: ++this.urut, ...isi() }, [`prog.${seat}`]: { lap, ms: Math.round(ms) } })
+      .catch((e) => console.warn('kirim posisi gagal', e)).finally(() => { this.sibuk = false; });
   }
-  lawanText(): string {
+  private link(d: Doc, seat: Seat, opp: Seat): DuelLink {
+    const umur = (at: number): number => (at ? (performance.now() - at) / 1000 : Infinity);
+    return {
+      host: seat === 'host', lawan: d[opp]?.name ?? 'Lawan',
+      kirim: (isi, lap, ms) => this.kirim(isi, lap, ms),
+      baca: (): Jauh => {
+        const p = this.seen?.pos?.[opp];
+        return { c: p?.c, umurC: umur(this.terima.c.at), b: p?.b, umurB: umur(this.terima.b.at), hasil: this.seen?.hasil?.[opp] };
+      },
+      teks: () => this.lawanText()
+    };
+  }
+  /** Catat kapan data baru lawan tiba (jam lokal, tidak bergantung jam HP lawan). */
+  private catat(d: Doc): void {
+    const seat = this.room?.seat(); if (!seat) return;
+    const p = d.pos?.[seat === 'host' ? 'guest' : 'host']; if (!p) return;
+    if (p.n !== this.terima.c.n) this.terima.c = { n: p.n, at: performance.now() };
+    if (p.b && p.n !== this.terima.b.n) this.terima.b = { n: p.n, at: performance.now() };
+  }
+  private lawanText(): string {
     const d = this.seen, seat = this.room?.seat(); if (!d || !seat) return '';
-    const o = seat === 'host' ? 'guest' : 'host', h = d.hasil?.[o], p = d.prog?.[o];
+    const o = seat === 'host' ? 'guest' : 'host', h = d.hasil?.[o], p = d.prog?.[o], { laps } = this.setelan(d);
     if (h) return h.selesai ? `finis ${detik(h.ms)}` : 'berhenti';
-    return p ? `lap ${Math.min(LAP_TOTAL, p.lap)}/${LAP_TOTAL}` : `lap 1/${LAP_TOTAL}`;
+    return `lap ${Math.min(laps, p?.lap ?? 1)}/${laps}`;
   }
   finish(res: Hasil): void {
     const seat = this.room?.seat(); if (!seat) return;
@@ -122,8 +154,8 @@ export class PikselDuel {
     if (d.hasil?.host && d.hasil?.guest) { this.hasil(d, seat, opp); return; }
     if (trackIndex(d.track) < 0) { this.h.stop(); this.dm.show({ sig: 'lama', title: '⚠️ Versi berbeda', body: '<p>Lawan memakai versi game lama. Muat ulang halaman di kedua HP lalu buat room baru.</p>', footer: btn('Kembali ke lobi', 'data-pkd="keluar"', 'success') }); return; }
     if (d.ronde !== this.ronde && d.startAt) {
-      this.ronde = d.ronde; this.won = false; this.lastSent = 0;
-      this.dm.hide(); this.h.race(d.track, d.startAt); return;
+      this.ronde = d.ronde; this.won = false; this.lastSent = 0; this.urut = 0; this.terima = { c: { n: 0, at: 0 }, b: { n: 0, at: 0 } };
+      this.dm.hide(); this.h.race(this.setelan(d), d.startAt, this.link(d, seat, opp)); return;
     }
     if (d.startAt) {
       if (d.hasil?.[seat]) this.dm.show({ sig: 'tunggu', title: '🏁 Menunggu lawan', body: spinner(`${lawan?.name ?? 'Lawan'} masih balapan...`), footer: btn('Keluar', 'data-pkd="keluar"', 'danger') });
@@ -131,11 +163,11 @@ export class PikselDuel {
     }
     // Ruang tunggu: mulai otomatis begitu lawan masuk (tanpa tombol Siap).
     const siap = !!d.siap?.[seat];
-    if (seat === 'host' && lawan && d.siap?.host && d.siap?.guest) { this.patch({ status: 'playing', startAt: Date.now() + 4000, prog: {}, hasil: {} }); return; }
+    if (seat === 'host' && lawan && d.siap?.host && d.siap?.guest) { this.patch({ status: 'playing', startAt: Date.now() + 4000, pos: {}, prog: {}, hasil: {} }); return; }
     const host = seat === 'host';
     this.dm.show({
       sig: `lobi:${d.ronde}:${!!lawan}`, title: waitingTitle(host, d.code),
-      body: waitingBody({ code: d.code, host, info: `${TRACKS[trackIndex(d.track)]!.name} · ${LAP_TOTAL} lap`, me: `${me.avatar} ${me.name}`, opp: lawan ? `${lawan.avatar} ${lawan.name}` : '' }),
+      body: waitingBody({ code: d.code, host, info: `${TRACKS[trackIndex(d.track)]!.name} · Bot ${DIFF.find(([v]) => v === this.setelan(d).diff)![1]} · ${this.setelan(d).laps} lap`, me: `${me.avatar} ${me.name}`, opp: lawan ? `${lawan.avatar} ${lawan.name}` : '' }),
       footer: btn(cancelLabel(host), 'data-pkd="keluar"', 'danger')
     });
     const kunci = `${d.code}:${d.ronde}`;
@@ -146,7 +178,7 @@ export class PikselDuel {
     const w = pemenang(d.hasil.host, d.hasil.guest), menang = w === seat;
     this.h.stop();
     if (seat === 'host' && d.status === 'playing') this.patch({ status: 'finished', winner: w });
-    if (seat === 'host' && d.ulang?.host && d.ulang?.guest) { this.patch({ status: 'waiting', startAt: 0, ronde: d.ronde + 1, siap: {}, prog: {}, hasil: {}, ulang: {}, winner: null }); return; }
+    if (seat === 'host' && d.ulang?.host && d.ulang?.guest) { this.patch({ status: 'waiting', startAt: 0, ronde: d.ronde + 1, pos: {}, siap: {}, prog: {}, hasil: {}, ulang: {}, winner: null }); return; }
     const kartu = (s: Seat, label: string) => { const h = d.hasil[s]!; return resultCard(d[s]!.avatar, d[s]!.name, label, h.selesai ? `${detik(h.ms)} · ${h.tabrakan} tabrakan` : 'tidak finis', w === s); };
     this.dm.show({
       sig: `hasil:${d.ronde}:${!!d.ulang?.[seat]}:${!!d.ulang?.[opp]}`,

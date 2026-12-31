@@ -13,15 +13,20 @@ const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log((c ? 'OK   ' : '
     await p.waitForFunction((x) => document.querySelector('.chip')?.textContent.includes(x), n); await p.click('a[data-go="piksel"]').catch(() => p.goto(URL + '#/piksel'));
     await p.waitForSelector('[data-lobby="duel"]');
   }
-  await A.click('[data-lobby="duel"]'); await A.click('[data-lobby="create"]'); await A.locator('[data-pk="duel-buat"]').first().click();
-  await A.waitForSelector('#duelRoomCodeDisplay'); const code = (await A.innerText('#duelRoomCodeDisplay')).trim();
+  await A.click('[data-lobby="duel"]'); await A.click('[data-lobby="create"]'); await A.locator('.lobby-sheet [data-pk="diff"][data-val="easy"]').click(); await A.locator('.lobby-sheet [data-pk="laps"][data-val="5"]').click(); await A.click('[data-pk="duel-buat"]');
+  await A.waitForSelector('#duelRoomCodeDisplay'); ok('info room: level & lap', /Bot Santai · 5 lap/.test(await A.textContent('body'))); const code = (await A.innerText('#duelRoomCodeDisplay')).trim();
   ok('room dibuat', /^[A-Z0-9]{5}$/.test(code), code);
   await B.click('[data-lobby="duel"]'); await B.click('[data-lobby="join"]'); await B.fill('#pkKode', code.toLowerCase()); await B.click('[data-pk="duel-gabung"]');
   const race = async (label) => {
     for (const p of [A, B]) await p.waitForSelector('[data-apx-canvas]');
     ok(label + ': cuaca sama di kedua HP', (await A.innerText('#hudWeather')) === (await B.innerText('#hudWeather')));
     await A.waitForTimeout(6500);
-    ok(label + ': progres lawan tampil', /lap \d\/3/.test(await A.innerText('[data-apx-lawan-val]')), await A.innerText('[data-apx-lawan-val]'));
+    ok(label + ': progres lawan tampil', /lap \d\/5/.test(await A.innerText('[data-apx-lawan-val]')), await A.innerText('[data-apx-lawan-val]'));
+    ok(label + ': lap mengikuti pilihan host', /\/5/.test(await B.innerText('#hudLap')));
+    ok(label + ': posisi dari 6 mobil', /\/6/.test(await B.innerText('[data-apx-pos]')));
+    const pos = await A.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.startsWith('fakefs:piksel_duels/')); return JSON.parse(localStorage.getItem(k)).pos; });
+    ok(label + ': host kirim 4 bot + mobil, tamu kirim mobil', pos?.host?.b?.length === 40 && pos.host.c.length === 10 && pos.guest?.c.length === 10 && !pos.guest.b, JSON.stringify({ h: pos?.host?.b?.length, g: pos?.guest?.n }));
+    await B.screenshot({ path: process.env.SHOT || '/tmp/duel-g8.png' });
     ok(label + ': tanpa tombol jeda', !(await A.locator('#pauseBtn').isVisible()));
     await A.click('.hud-quit'); await A.waitForFunction(() => document.body.textContent.includes('Menunggu lawan'));
     await B.click('.hud-quit');
@@ -35,7 +40,7 @@ const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log((c ? 'OK   ' : '
   ok('lawan keluar diberi tahu', true);
   await A.click('.modal [data-pkd="keluar"]'); await A.waitForSelector('[data-lobby-root]'); ok('kembali ke lobi', true);
   // lawan keluar saat balapan = menang
-  await A.click('[data-lobby="duel"]'); await A.click('[data-lobby="create"]'); await A.locator('[data-pk="duel-buat"]').first().click();
+  await A.click('[data-lobby="duel"]'); await A.click('[data-lobby="create"]'); await A.click('[data-pk="duel-buat"]');
   await A.waitForSelector('#duelRoomCodeDisplay'); const c2 = (await A.innerText('#duelRoomCodeDisplay')).trim();
   await B.click('[data-lobby="duel"]'); await B.click('[data-lobby="join"]'); await B.fill('#pkKode', c2); await B.click('[data-pk="duel-gabung"]');
   await B.waitForSelector('[data-apx-canvas]'); await B.waitForTimeout(5000);

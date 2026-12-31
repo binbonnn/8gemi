@@ -14,8 +14,8 @@ import { MsgRoom } from '../../engine/net';
 import type { BoardRow } from '../../engine/rank';
 import { TRACKS, trackId, trackIndex } from './apex/tracks';
 import { trackSvg } from './apex/preview';
-import { createRace, type Diff, type Race, type RaceResult } from './apex/race';
-import { LAP_PILIHAN, LAP_TOTAL } from './rules';
+import { createRace, type Diff, type DuelLink, type Race, type RaceResult } from './apex/race';
+import { DIFF, LAP_PILIHAN, LAP_TOTAL } from './rules';
 
 /* Piksel Prix: lobi + alur balapan. Permainan 3D-nya ada di folder apex/. */
 
@@ -34,7 +34,6 @@ function dispose(c: Ctl): void {
   c.cleanups.clear(); c.ac.abort(); router.clearGuard();
 }
 
-const DIFF: [Diff, string][] = [['easy', 'Santai'], ['pro', 'Pro'], ['ace', 'Ace']];
 const WAKTU: Record<string, string> = { PAGI: 'Pagi', SIANG: 'Siang', SORE: 'Sore', MALAM: 'Malam' };
 
 interface Prefs { trackId: string; diff: Diff; laps: number; autoGas: boolean | null; rekor: Record<string, number>; stats: Record<string, number> }
@@ -91,7 +90,7 @@ function mount(c: Ctl): void {
   /** Belum pernah dipilih: ikut perangkat (sama dengan bawaan di balapan). */
   const gasAktif = (v: boolean | null): boolean => v ?? ('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900);
   const gasTombol = (v: boolean | null): string => `<button class="btn btn--ghost" type="button" data-pk="gas" aria-pressed="${gasAktif(v)}">Gas otomatis: ${gasAktif(v) ? 'aktif' : 'mati'}</button>`;
-  function soloHtml(): string {
+  function soloHtml(buatRoom = false): string {
     const p = pikselPrefs();
     const kartu = TRACKS.map((t) => {
       const id = trackId(t), rekor = p.rekor[id];
@@ -103,8 +102,8 @@ function mount(c: Ctl): void {
     return `<div class="pk-track-list">${kartu}</div>
       <div class="pk-setelan"><fieldset class="pk-opts"><legend>Level bot</legend><div>${DIFF.map(([d, l]) => pilihan('diff', d, l, d === p.diff)).join('')}</div></fieldset>
       <fieldset class="pk-opts"><legend>Jumlah lap</legend><div>${LAP_PILIHAN.map((n) => pilihan('laps', String(n), String(n), n === p.laps)).join('')}</div></fieldset>
-      <p class="tiny muted">Hanya balapan ${LAP_TOTAL} lap yang masuk papan skor.</p>
-      <div class="row pk-hero__actions"><button class="btn btn--primary btn--lg" type="button" data-pk="drive">Mulai</button></div></div>`;
+      <p class="tiny muted">${buatRoom ? 'Lawan mengisi 1 tempat, jadi bot ada 4.' : `Hanya balapan ${LAP_TOTAL} lap yang masuk papan skor.`}</p>
+      <div class="row pk-hero__actions"><button class="btn btn--primary btn--lg" type="button" data-pk="${buatRoom ? 'duel-buat">Buat Room' : 'drive">Mulai'}</button></div></div>`;
   }
   function homeHtml(): string {
     const lb: LbOpts = {
@@ -114,9 +113,9 @@ function mount(c: Ctl): void {
       value: (r) => detik(r.timeMs ?? 0), sub: (r) => (r.mistakes ? `${r.mistakes} tabrakan` : 'tanpa tabrakan')
     };
     const rules = { title: '📋 Aturan Permainan', goal: 'Finish First — fastest time wins!', html: `<ul><li>Balapan 3D melawan 5 bot. Selesaikan lap secepat mungkin; lintasan licin saat hujan (cuaca acak).</li><li>Peringkat dihitung dari waktu tercepat per sirkuit, hanya balapan ${LAP_TOTAL} lap. Makin singkat makin bagus.</li><li>Menabrak pagar atau palang memperlambat mobil dan tercatat sebagai tabrakan.</li></ul>` };
-    const help = { title: 'Cara Bermain', html: `<ol><li>Tekan Main Solo, pilih sirkuit, level bot, dan jumlah lap, lalu Mulai.</li><li>Keyboard: W/↑ gas, S/↓ rem, A/D belok, Spasi/Shift turbo, C kamera, B spion, R reset, P jeda, M suara.</li><li>Layar sentuh: belok di kiri, Turbo/Rem/Gas di kanan.</li><li>Lewati boost pad untuk turbo; hindari oli, palang, dan kerucut.</li></ol>` };
+    const help = { title: 'Cara Bermain', html: `<ol><li>Tekan Main Solo, pilih sirkuit, level bot, dan jumlah lap, lalu Mulai.</li><li>Keyboard: W/↑ gas, S/↓ rem, A/D belok, Spasi/Shift turbo, C kamera, B spion, R reset, P jeda, M suara.</li><li>Layar sentuh: belok di kiri, Turbo/Rem/Gas di kanan.</li><li>Lewati boost pad untuk turbo; hindari oli, palang, dan kerucut.</li><li>Duel: pembuat room memilih sirkuit, level bot, dan jumlah lap; lawan masuk dengan kode. Balapan bersama 4 bot, pemenangnya yang finis lebih cepat di antara kalian berdua.</li></ol>` };
     lobbyOpts = {
-      duelCreate: () => ({ title: 'Pilih Sirkuit', list: true, html: TRACKS.map((t) => `<button type="button" class="count-option-button" data-pk="duel-buat" data-track="${trackId(t)}"><span class="count-option-text"><strong>${esc(t.name)}</strong><small>${LAP_TOTAL} lap</small></span></button>`).join('') }),
+      duelCreate: () => ({ title: 'Atur Balapan', html: soloHtml(true) }),
       duelJoin: () => joinSheet('pkKode', 'data-pk="duel-gabung"', (code) => new MsgRoom('piksel_duels').peekRoom(code)),
       gameId: 'piksel', title: 'Piksel Prix', desc: 'Selesaikan balapan secepat mungkin.', note: store.isRegistered() ? undefined : GUEST_NOTE, lb, rules, help,
       solo: () => ({ title: 'Pilih Sirkuit', html: soloHtml() }),
@@ -126,24 +125,23 @@ function mount(c: Ctl): void {
   }
 
   /* ---------- alur ---------- */
-  function startRace(id?: string, startAt?: number): void {
-    adu = startAt !== undefined;
+  function startRace(id?: string, ronde?: { startAt: number; diff: Diff; laps: number; link: DuelLink }): void {
+    adu = !!ronde;
     stopRace();
     const p = pikselPrefs();
     const track = id && trackIndex(id) >= 0 ? id : p.trackId;
-    const laps = adu ? LAP_TOTAL : p.laps;
+    const laps = ronde?.laps ?? p.laps, startAt = ronde?.startAt;
     paint('');
     if (!adu && laps === LAP_TOTAL) gl = gloomWatch(() => fetchBoard('piksel:' + track), (r) => r.timeMs ?? 0, true);
     try {
       const r: Race = createRace({
-        trackIndex: trackIndex(track), diff: p.diff, laps, duel: adu,
+        trackIndex: trackIndex(track), diff: ronde?.diff ?? p.diff, laps, duel: ronde?.link,
         // Duel: cuaca diturunkan dari waktu mulai yang sama di kedua HP.
         weather: (adu ? Math.floor(startAt! / 1000) % 2 === 0 : Math.random() < 0.5) ? 'hujan' : 'cerah',
         autoGas: p.autoGas, muted: !store.settings().sound,
         onAutoGas: (v) => putPrefs({ autoGas: v }),
         onMute: (v) => store.setSetting('sound', !v),
-        onTick: (ms, lap) => { gl?.check(ms); if (adu) duel?.progress(lap, ms); },
-        opponentText: () => duel?.lawanText() ?? '—',
+        onTick: (ms) => gl?.check(ms),
         onFinish: () => selesai(track, laps, true),
         onQuit: () => selesai(track, laps, false),
         onRestart: () => startRace(track)
@@ -195,7 +193,7 @@ function mount(c: Ctl): void {
     duel?.destroy();
     return (duel = new PikselDuel({
       host, addCleanup: (f) => c.cleanups.add(f),
-      race: (track, startAt) => startRace(track, startAt),
+      race: (s, startAt, link) => startRace(s.track, { startAt, diff: s.diff, laps: s.laps, link }),
       stop: () => { stopRace(); guard(false); },
       home: () => { duel = null; gotoHome(); }
     }));
@@ -216,7 +214,7 @@ function mount(c: Ctl): void {
     switch (el.dataset.pk) {
       case 'drive': startRace(); break;
       case 'gas': { const g = !gasAktif(pikselPrefs().autoGas); putPrefs({ autoGas: g }); el.setAttribute('aria-pressed', String(g)); el.textContent = 'Gas otomatis: ' + (g ? 'aktif' : 'mati'); break; }
-      case 'duel-buat': void masukDuel((d) => d.create(el.dataset.track || '')); break;
+      case 'duel-buat': { const p = pikselPrefs(); void masukDuel((d) => d.create({ track: p.trackId, diff: p.diff, laps: p.laps })); break; }
       case 'duel-gabung': { const kode = $<HTMLInputElement>('#pkKode')?.value ?? ''; void masukDuel((d) => d.join(kode)); break; }
       case 'pilih': if (trackIndex(val) >= 0) { putPrefs({ trackId: val }); tandai(); } break;
       case 'diff': putPrefs({ diff: val }); tandai(); break;

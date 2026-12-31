@@ -280,23 +280,27 @@ export function resolveCarCollisions() {
   for (let i = 0; i < S.cars.length; i++) {
     for (let j = i + 1; j < S.cars.length; j++) {
       const a = S.cars[i], b = S.cars[j];
+      // Mobil dari HP lain tidak digeser di sini; hanya mobil lokal yang terpental.
+      if (a.hidden || b.hidden || (a.remote && b.remote)) continue;
+      const wa = a.remote ? 0 : b.remote ? 2 : 1, wb = b.remote ? 0 : a.remote ? 2 : 1;
       const dx = b.x - a.x, dz = b.z - a.z;
       const d = Math.hypot(dx, dz);
       if (d > 0.001 && d < 3.85) {
         const nx = dx / d, nz = dz / d;
         const ov = (3.85 - d) * 0.52;
-        a.x -= nx * ov; a.z -= nz * ov;
-        b.x += nx * ov; b.z += nz * ov;
+        a.x -= nx * ov * wa; a.z -= nz * ov * wa;
+        b.x += nx * ov * wb; b.z += nz * ov * wb;
         // Relative velocity separation impulse to prevent wedging
         const rvx = b.vx - a.vx, rvz = b.vz - a.vz;
         const sepVel = rvx * nx + rvz * nz;
         if (sepVel < 0) {
           const imp = -sepVel * 0.58;
-          a.vx -= nx * imp; a.vz -= nz * imp;
-          b.vx += nx * imp; b.vz += nz * imp;
+          a.vx -= nx * imp * wa; a.vz -= nz * imp * wa;
+          b.vx += nx * imp * wb; b.vz += nz * imp * wb;
         }
         // Clamp both back inside guardrails immediately after separation!
         for (const c of [a, b]) {
+          if (c.remote) continue;
           const nsmp = samples[c.sampleIdx];
           const dLat = (c.x - nsmp.x) * nsmp.nx + (c.z - nsmp.z) * nsmp.nz;
           if (Math.abs(dLat) > limit) {
